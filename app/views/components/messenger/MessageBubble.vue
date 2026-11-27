@@ -25,9 +25,7 @@
       :aria-label="$t('messenger.select')"
       @click.stop="$emit('toggle-select', message.id)"
     >
-      <svg v-if="selected" class="msg-select-check" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
+      <SolarIcon v-if="selected" name="check" class="msg-select-check" />
     </button>
 
     <div
@@ -73,9 +71,7 @@
           />
         </svg>
         <span class="msg-reply-orb">
-          <svg class="msg-reply-ico" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="currentColor" d="M10 9V5.5a.5.5 0 00-.85-.35L3.4 10.9a1.25 1.25 0 000 1.7l5.75 5.75a.5.5 0 00.85-.35V14.5c5.2 0 8.85 1.65 11.1 5.05.15.22.48.1.45-.16C20.7 13.2 17.05 9 10 9z" />
-          </svg>
+          <SolarIcon name="replyBold" class="msg-reply-ico" />
         </span>
       </span>
 
@@ -133,10 +129,7 @@
           @click.stop="onForwardHeaderTap"
         >
           <div class="msg-fwd-row">
-            <!-- Telegram-style forward / share arrow -->
-            <svg class="msg-fwd-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12.5 5.5v3.4C8.15 9.35 5.2 10.9 3.5 14.85c.9-2.55 3.05-4.2 6.5-4.5v3.15L16.5 9.5 12.5 5.5z" />
-            </svg>
+            <SolarIcon name="forwardBold" class="msg-fwd-icon" />
             <span class="msg-fwd-label">{{ $t('messenger.forwardedFrom') }}</span>
           </div>
           <button
@@ -193,48 +186,24 @@
                 :height="132"
               />
             </button>
-            <div
+            <MessageMetaBadge
               v-if="!hasMediaCaption"
-              data-msg-menu-hit
-              class="msg-meta msg-meta--on-media msg-meta--menu-hit"
-              :style="mediaTimeBadgeStyle"
-              @click.stop="onMetaMenuTap"
-            >
-              <span v-if="postAuthorLabel" class="msg-meta-text msg-meta-author" dir="auto">{{ postAuthorLabel }}</span>
-              <span v-if="showViews" class="msg-meta-views">
-                <svg class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-                <span class="msg-meta-text">{{ viewsLabel }}</span>
-              </span>
-              <svg v-if="pinned" class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"
-                :title="$t('messenger.pinned')" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16.05 5.32l2.63 2.63c.39.39.39 1.02 0 1.41l-1.2 1.2c-.28.28-.68.36-1.04.22l-1.88-.75-3.6 3.6.75 1.88c.14.36.06.76-.22 1.04l-1.2 1.2c-.39.39-1.02.39-1.41 0L6.25 14.5c-.39-.39-.39-1.02 0-1.41l1.2-1.2c.28-.28.68-.36 1.04-.22l1.55.62 3.6-3.6-.62-1.55c-.14-.36-.06-.76.22-1.04l1.2-1.2c.39-.39 1.02-.39 1.41 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 14.5L4 20" />
-              </svg>
-              <span v-if="message.edited_at" class="msg-meta-text" dir="auto">{{ $t('messenger.edited') }}</span>
-              <span class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-              <template v-if="isMine">
-                <PendingClockIcon v-if="showPendingClock" />
-                <template v-else-if="showSendTicks">
-                  <svg v-if="message.read_at" class="msg-meta-icon text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2.5" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                  </svg>
-                  <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                  </svg>
-                  <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    stroke-width="2.5" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                  </svg>
-                </template>
-              </template>
-            </div>
+              variant="overlay"
+              :positioned="true"
+              :interactive="true"
+              :is-mine="isMine"
+              :pinned="pinned"
+              :edited="!!message.edited_at"
+              :show-views="showViews"
+              :views-label="viewsLabel"
+              :post-author-label="postAuthorLabel"
+              :formatted-time="formattedTime"
+              :show-pending-clock="showPendingClock"
+              :show-send-ticks="showSendTicks"
+              :is-read="!!message.read_at"
+              :is-delivered="!!message.delivered_at"
+              @menu-tap="onMetaMenuTap"
+            />
           </div>
         </div>
 
@@ -251,44 +220,24 @@
             @cancel-upload="$emit('cancel-upload', $event)"
             @open-menu="onMediaMenu"
           />
-          <div
+          <MessageMetaBadge
             v-if="!hideAudioBubbleMeta"
-            class="msg-meta"
-            dir="ltr"
-            data-msg-menu-hit
-            @click.stop="onMetaMenuTap"
-          >
-            <span v-if="postAuthorLabel" class="msg-meta-text msg-meta-author" dir="auto">{{ postAuthorLabel }}</span>
-            <span v-if="showViews" class="msg-meta-views">
-              <svg class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              <span class="msg-meta-text">{{ viewsLabel }}</span>
-            </span>
-            <svg v-if="pinned" class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-<path stroke-linecap="round" stroke-linejoin="round" d="M16.05 5.32l2.63 2.63c.39.39.39 1.02 0 1.41l-1.2 1.2c-.28.28-.68.36-1.04.22l-1.88-.75-3.6 3.6.75 1.88c.14.36.06.76-.22 1.04l-1.2 1.2c-.39.39-1.02.39-1.41 0L6.25 14.5c-.39-.39-.39-1.02 0-1.41l1.2-1.2c.28-.28.68-.36 1.04-.22l1.55.62 3.6-3.6-.62-1.55c-.14-.36-.06-.76.22-1.04l1.2-1.2c.39-.39 1.02-.39 1.41 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 14.5L4 20" />
-            </svg>
-            <span v-if="message.edited_at" class="msg-meta-text" dir="auto">{{ $t('messenger.edited') }}</span>
-            <span class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-            <template v-if="isMine">
-              <PendingClockIcon v-if="showPendingClock" />
-              <template v-else-if="showSendTicks">
-                <svg v-if="message.read_at" class="msg-meta-icon text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                </svg>
-              </template>
-            </template>
-          </div>
+            variant="bubble"
+            :stacked="true"
+            :interactive="true"
+            :is-mine="isMine"
+            :pinned="pinned"
+            :edited="!!message.edited_at"
+            :show-views="showViews"
+            :views-label="viewsLabel"
+            :post-author-label="postAuthorLabel"
+            :formatted-time="formattedTime"
+            :show-pending-clock="showPendingClock"
+            :show-send-ticks="showSendTicks"
+            :is-read="!!message.read_at"
+            :is-delivered="!!message.delivered_at"
+            @menu-tap="onMetaMenuTap"
+          />
         </div>
 
         <div
@@ -303,44 +252,20 @@
             @open-menu="onMediaMenu"
             @cancel-upload="$emit('cancel-upload', $event)"
           />
-          <div
-            class="msg-meta msg-meta--badge msg-meta--emoji-badge"
-            dir="ltr"
-          >
-            <span v-if="postAuthorLabel" class="msg-meta-text msg-meta-author" dir="auto">{{ postAuthorLabel }}</span>
-            <span v-if="showViews" class="msg-meta-views">
-              <svg class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              <span class="msg-meta-text">{{ viewsLabel }}</span>
-            </span>
-            <svg v-if="pinned" class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-              :title="$t('messenger.pinned')" aria-hidden="true">
-<path stroke-linecap="round" stroke-linejoin="round" d="M16.05 5.32l2.63 2.63c.39.39.39 1.02 0 1.41l-1.2 1.2c-.28.28-.68.36-1.04.22l-1.88-.75-3.6 3.6.75 1.88c.14.36.06.76-.22 1.04l-1.2 1.2c-.39.39-1.02.39-1.41 0L6.25 14.5c-.39-.39-.39-1.02 0-1.41l1.2-1.2c.28-.28.68-.36 1.04-.22l1.55.62 3.6-3.6-.62-1.55c-.14-.36-.06-.76.22-1.04l1.2-1.2c.39-.39 1.02-.39 1.41 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 14.5L4 20" />
-            </svg>
-            <span class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-            <template v-if="isMine">
-              <PendingClockIcon v-if="showPendingClock" />
-              <template v-else-if="showSendTicks">
-                <svg v-if="message.read_at" class="msg-meta-icon text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                </svg>
-              </template>
-            </template>
-          </div>
+          <MessageMetaBadge
+            variant="overlay"
+            :is-mine="isMine"
+            :pinned="pinned"
+            :edited="!!message.edited_at"
+            :show-views="showViews"
+            :views-label="viewsLabel"
+            :post-author-label="postAuthorLabel"
+            :formatted-time="formattedTime"
+            :show-pending-clock="showPendingClock"
+            :show-send-ticks="showSendTicks"
+            :is-read="!!message.read_at"
+            :is-delivered="!!message.delivered_at"
+          />
         </div>
 
         <div
@@ -364,53 +289,31 @@
               :hide-caption="isFullBleedMedia && hasMediaCaption"
               :round-media="isFullBleedMedia && hasMediaCaption"
               :show-menu-btn="showMediaMenuBtn"
+              :pinned="pinned"
+              :hide-inline-meta="hasMediaCaption || !!postAuthorLabel || showViews"
               @open-link="onMediaLink"
               @open-lightbox="$emit('open-lightbox', $event)"
               @cancel-upload="$emit('cancel-upload', $event)"
               @open-menu="onMediaMenu"
             >
               <template v-if="isFullBleedMedia && !hasMediaCaption" #overlay>
-                <div
-                  data-msg-menu-hit
-                  class="msg-meta msg-meta--on-media msg-meta--menu-hit"
-                  :style="mediaTimeBadgeStyle"
-                  @click.stop="onMetaMenuTap"
-                >
-                  <span v-if="postAuthorLabel" class="msg-meta-text msg-meta-author" dir="auto">{{ postAuthorLabel }}</span>
-                  <span v-if="showViews" class="msg-meta-views">
-                    <svg class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                    <span class="msg-meta-text">{{ viewsLabel }}</span>
-                  </span>
-                  <svg v-if="pinned" class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-                    :title="$t('messenger.pinned')" aria-hidden="true">
-<path stroke-linecap="round" stroke-linejoin="round" d="M16.05 5.32l2.63 2.63c.39.39.39 1.02 0 1.41l-1.2 1.2c-.28.28-.68.36-1.04.22l-1.88-.75-3.6 3.6.75 1.88c.14.36.06.76-.22 1.04l-1.2 1.2c-.39.39-1.02.39-1.41 0L6.25 14.5c-.39-.39-.39-1.02 0-1.41l1.2-1.2c.28-.28.68-.36 1.04-.22l1.55.62 3.6-3.6-.62-1.55c-.14-.36-.06-.76.22-1.04l1.2-1.2c.39-.39 1.02-.39 1.41 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 14.5L4 20" />
-                  </svg>
-                  <span v-if="message.edited_at" class="msg-meta-text" dir="auto">{{ $t('messenger.edited') }}</span>
-                  <span class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-                  <template v-if="isMine">
-                    <PendingClockIcon v-if="showPendingClock" />
-                    <template v-else-if="showSendTicks">
-                      <svg v-if="message.read_at" class="msg-meta-icon text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.5" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                      </svg>
-                      <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                      </svg>
-                      <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.5" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                      </svg>
-                    </template>
-                  </template>
-                </div>
+                <MessageMetaBadge
+                  variant="overlay"
+                  :positioned="true"
+                  :interactive="true"
+                  :is-mine="isMine"
+                  :pinned="pinned"
+                  :edited="!!message.edited_at"
+                  :show-views="showViews"
+                  :views-label="viewsLabel"
+                  :post-author-label="postAuthorLabel"
+                  :formatted-time="formattedTime"
+                  :show-pending-clock="showPendingClock"
+                  :show-send-ticks="showSendTicks"
+                  :is-read="!!message.read_at"
+                  :is-delivered="!!message.delivered_at"
+                  @menu-tap="onMetaMenuTap"
+                />
               </template>
             </MediaMessageCard>
           </div>
@@ -426,52 +329,28 @@
                 class="msg-body-link"
                 rel="noopener noreferrer"
                 @click="onBodyLinkClick(part, $event)"
-              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></a>
-              <span v-else-if="part.styles && part.styles.length" :class="formatClass(part)"><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></span>
-              <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></template>
+              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></a>
+              <span v-else-if="part.styles && part.styles.length" :class="formatClass(part)"><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></span>
+              <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
             </template>
           </p>
-          <div
+          <MessageMetaBadge
             v-if="(!isFullBleedMedia || hasMediaCaption) && !hideAudioBubbleMeta"
-            class="msg-meta msg-meta--badge"
-            :class="isFullBleedMedia ? 'msg-meta--media' : ''"
-            dir="ltr"
-          >
-            <span v-if="postAuthorLabel" class="msg-meta-text msg-meta-author" dir="auto">{{ postAuthorLabel }}</span>
-            <span v-if="showViews" class="msg-meta-views">
-              <svg class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              <span class="msg-meta-text">{{ viewsLabel }}</span>
-            </span>
-            <svg v-if="pinned" class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-              :title="$t('messenger.pinned')" aria-hidden="true">
-<path stroke-linecap="round" stroke-linejoin="round" d="M16.05 5.32l2.63 2.63c.39.39.39 1.02 0 1.41l-1.2 1.2c-.28.28-.68.36-1.04.22l-1.88-.75-3.6 3.6.75 1.88c.14.36.06.76-.22 1.04l-1.2 1.2c-.39.39-1.02.39-1.41 0L6.25 14.5c-.39-.39-.39-1.02 0-1.41l1.2-1.2c.28-.28.68-.36 1.04-.22l1.55.62 3.6-3.6-.62-1.55c-.14-.36-.06-.76.22-1.04l1.2-1.2c.39-.39 1.02-.39 1.41 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 14.5L4 20" />
-            </svg>
-            <span v-if="message.edited_at" class="msg-meta-text" dir="auto">{{ $t('messenger.edited') }}</span>
-            <span v-if="!isAudioMessage" class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-            <template v-if="isMine && !isAudioMessage">
-              <PendingClockIcon v-if="showPendingClock" />
-              <template v-else-if="showSendTicks">
-                <svg v-if="message.read_at" class="msg-meta-icon text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                </svg>
-              </template>
-            </template>
-          </div>
+            variant="bubble"
+            :stacked="true"
+            :media-caption="isFullBleedMedia || hasMediaCaption"
+            :is-mine="isMine"
+            :pinned="pinned"
+            :edited="!!message.edited_at"
+            :show-views="showViews"
+            :views-label="viewsLabel"
+            :post-author-label="postAuthorLabel"
+            :formatted-time="formattedTime"
+            :show-pending-clock="showPendingClock"
+            :show-send-ticks="showSendTicks"
+            :is-read="!!message.read_at"
+            :is-delivered="!!message.delivered_at"
+          />
         </div>
 
         <div v-else :class="[
@@ -496,59 +375,32 @@
                 :class="['msg-body-link', formatClass(part)]"
                 rel="noopener noreferrer"
                 @click="onBodyLinkClick(part, $event)"
-              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></a>
+              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></a>
               <span
                 v-else-if="part.styles && part.styles.length"
                 :class="formatClass(part)"
-              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></span>
-              <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></template>
+              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></span>
+              <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
             </template>
           </p>
 
-          <!-- Channel: always bottom badge. Others: float beside text, wrap down if needed. -->
-          <div
-            class="msg-meta"
-            :class="[
-              metaStacked ? 'msg-meta--badge' : 'msg-meta--inline',
-              isSingleEmojiOnly ? 'msg-meta--emoji-badge' : '',
-            ]"
-            dir="ltr"
-          >
-            <span v-if="postAuthorLabel" class="msg-meta-text msg-meta-author" dir="auto">{{ postAuthorLabel }}</span>
-            <span v-if="showViews" class="msg-meta-views">
-              <svg class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              <span class="msg-meta-text">{{ viewsLabel }}</span>
-            </span>
-            <svg v-if="pinned" class="msg-meta-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
-              :title="$t('messenger.pinned')" aria-hidden="true">
-<path stroke-linecap="round" stroke-linejoin="round" d="M16.05 5.32l2.63 2.63c.39.39.39 1.02 0 1.41l-1.2 1.2c-.28.28-.68.36-1.04.22l-1.88-.75-3.6 3.6.75 1.88c.14.36.06.76-.22 1.04l-1.2 1.2c-.39.39-1.02.39-1.41 0L6.25 14.5c-.39-.39-.39-1.02 0-1.41l1.2-1.2c.28-.28.68-.36 1.04-.22l1.55.62 3.6-3.6-.62-1.55c-.14-.36-.06-.76.22-1.04l1.2-1.2c.39-.39 1.02-.39 1.41 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 14.5L4 20" />
-            </svg>
-            <span v-if="message.edited_at" class="msg-meta-text" dir="auto">{{ $t('messenger.edited') }}</span>
-            <span class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-            <template v-if="isMine">
-              <PendingClockIcon v-if="showPendingClock" />
-              <template v-else-if="showSendTicks">
-                <svg v-if="message.read_at" class="msg-meta-icon text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                </svg>
-              </template>
-            </template>
-          </div>
+          <!-- Channel: always bottom row. Others: float beside text, wrap down if needed. -->
+          <MessageMetaBadge
+            :variant="isSingleEmojiOnly ? 'overlay' : 'bubble'"
+            :inline="!metaStacked"
+            :stacked="metaStacked && !isSingleEmojiOnly"
+            :is-mine="isMine"
+            :pinned="pinned"
+            :edited="!!message.edited_at"
+            :show-views="showViews"
+            :views-label="viewsLabel"
+            :post-author-label="postAuthorLabel"
+            :formatted-time="formattedTime"
+            :show-pending-clock="showPendingClock"
+            :show-send-ticks="showSendTicks"
+            :is-read="!!message.read_at"
+            :is-delivered="!!message.delivered_at"
+          />
         </div>
       </div>
 
@@ -580,7 +432,8 @@ import MediaMessageCard from './MediaMessageCard.vue';
 import StickerMessageCard from './StickerMessageCard.vue';
 import DocumentMessageCard from './DocumentMessageCard.vue';
 import ReplyQuotePreview from './ReplyQuotePreview.vue';
-import PendingClockIcon from './PendingClockIcon.vue';
+import MessageMetaBadge from './MessageMetaBadge.vue';
+import SolarIcon from './SolarIcon.vue';
 import { shapeUiDigits } from './appearance';
 import { CLOCK_REVEAL_MS } from './sendPipeline';
 import { classifyMessageHref } from './messageLinks';
@@ -588,6 +441,7 @@ import { formatMessageBody, stripFormatMarkers } from './messageFormat';
 import { openLocationInMaps } from './geolocation';
 import { isMediaType } from './mediaHelpers';
 import { splitHighlight } from './textHelpers';
+import { splitEmojiSegments, emojiImgUrl, onEmojiImgError } from './emojiRender';
 import { isAutoDownloadEnabled, isAutoPlayEnabled } from './autoDownloadSettings';
 import { peerDisplayName } from '@/utils/messengerPeerName';
 import {
@@ -608,7 +462,8 @@ export default {
     StickerMessageCard,
     DocumentMessageCard,
     ReplyQuotePreview,
-    PendingClockIcon,
+    MessageMetaBadge,
+    SolarIcon,
   },
   props: {
     message: { type: Object, required: true },
@@ -782,10 +637,10 @@ export default {
     gutterMenuEnabled() {
       return !this.static && (this.isAudioMessage || this.isFile || this.isFullBleedMedia || this.isSticker);
     },
-    /** Audio/voice: time + ticks live inside the media card to keep bubble height tight. */
+    /** Audio/voice: inline meta lives inside MediaMessageCard unless caption / views / post author push it below. */
     hideAudioBubbleMeta() {
       if (!this.isAudioMessage) return false;
-      return !this.postAuthorLabel && !this.showViews && !this.pinned && !this.message?.edited_at;
+      return !this.hasMediaCaption && !this.postAuthorLabel && !this.showViews;
     },
     /** Photo / video / location fill the bubble; corners clip to bubbleShape (tail stays outside). */
     isFullBleedMedia() {
@@ -1423,6 +1278,9 @@ export default {
     highlightSegs(text) {
       return splitHighlight(text, this.highlightQuery);
     },
+    splitEmojiSegments,
+    emojiImgUrl,
+    onEmojiImgError,
   },
 };
 </script>
@@ -1534,43 +1392,6 @@ export default {
   min-width: 0;
 }
 
-.msg-meta {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 3px;
-  width: max-content;
-  max-width: 100%;
-  color: inherit;
-  user-select: none;
-}
-
-.msg-meta--inline {
-  margin-inline-start: auto;
-  flex-shrink: 0;
-  opacity: 0.55;
-  padding: 0;
-  background: transparent;
-}
-
-.msg-meta--badge {
-  align-self: flex-end;
-  margin-top: 3px;
-  margin-inline-start: auto;
-  margin-inline-end: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.07);
-  opacity: 0.72;
-}
-
-/* Full-bleed media: time under media when a caption is present. */
-.msg-meta--media {
-  margin-top: 2px;
-  margin-bottom: 0;
-  margin-inline-end: 2px;
-  padding: 1px 5px;
-}
 
 /*
   Inner media frame: uniform 12px (≈ bubble rounded-2xl minus p-0.5).
@@ -1602,41 +1423,6 @@ export default {
   word-break: break-word;
 }
 
-/* Time chip on photo / video / map — same trailing edge as text meta (RTL = left). */
-.msg-meta--on-media {
-  position: absolute;
-  bottom: 5px;
-  inset-inline-end: 5px;
-  inset-inline-start: auto;
-  left: auto;
-  right: auto;
-  z-index: 5;
-  align-self: auto;
-  margin: 0;
-  padding: 2px 6px;
-  border-radius: 10px;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.55);
-  opacity: 1;
-  pointer-events: none;
-  backdrop-filter: blur(4px);
-}
-
-/* Tappable time chip — opens the message menu without opening the lightbox. */
-.msg-meta--menu-hit {
-  pointer-events: auto;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.msg-meta--on-media .msg-meta-text,
-.msg-meta--on-media .msg-meta-icon {
-  color: inherit;
-}
-
-.msg-meta--on-media .text-sky-400 {
-  color: #7dd3fc;
-}
 
 .msg-media-frame {
   min-width: 0;
@@ -1669,49 +1455,6 @@ export default {
   gap: 2px;
 }
 
-.msg-sticker-frame .msg-meta--emoji-badge {
-  align-self: flex-end;
-  margin-top: 2px;
-  margin-inline-start: auto;
-}
-
-.dark .msg-meta--badge {
-  background: rgba(0, 0, 0, 0.22);
-}
-
-.msg-meta-views {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.msg-meta-icon {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-  display: block;
-}
-
-.msg-meta-text {
-  font-size: 10.5px;
-  line-height: 13px;
-  height: 13px;
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  unicode-bidi: isolate;
-  direction: ltr;
-  transform: none;
-}
-
-.msg-meta-author {
-  max-width: 6.5rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin-inline-end: 1px;
-}
 
 .msg-body-link {
   color: #3390ec;
@@ -1817,22 +1560,7 @@ export default {
 .msg-body-text--big-emoji.is-spinning {
   animation: msg-emoji-coin 0.7s cubic-bezier(0.33, 1, 0.68, 1) both;
 }
-.msg-body--big-emoji .msg-meta,
-.msg-body-stack.msg-body--big-emoji .msg-meta,
-.msg-body-float.msg-body--big-emoji .msg-meta,
-.msg-meta--emoji-badge {
-  align-self: inherit;
-  margin-top: 0 !important;
-  background: rgba(15, 23, 42, 0.5) !important;
-  color: #fff !important;
-  border-radius: 999px !important;
-  padding: 2px 7px !important;
-  opacity: 1 !important;
-}
-.msg-meta--emoji-badge .msg-meta-text,
-.msg-meta--emoji-badge .msg-meta-icon {
-  color: inherit !important;
-}
+
 @keyframes msg-big-emoji-in {
   0% {
     opacity: 0;

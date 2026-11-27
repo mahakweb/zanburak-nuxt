@@ -379,7 +379,7 @@ export const ADMIN_MENU_ITEMS = [
                         },
                         {
                             key: "tickets",
-                            title: "صندوق ایمیل",
+                            title: "مدیریت ایمیل‌ها",
                             link: "admin-inbox",
                             icon: ``,
                         },

@@ -86,7 +86,7 @@ definePageMeta({
 											{{ $t('profile.login.device') }}
 											<span class="ms-1 font-bold">{{ current_token.device.os.name + " " + current_token.device.os.version + "-" + current_token.device.browser.name }}</span>
 										</div>
-										<div v-if="current_token.ipInfo.countryName.length > 2" class="my-0.5 md:my-1 flex items-center text-xs text-gray-500 dark:text-gray-400">
+										<div v-if="current_token?.ipInfo?.countryName?.length > 2" class="my-0.5 md:my-1 flex items-center text-xs text-gray-500 dark:text-gray-400">
 											<country-flag class="ms-2 rtl:order-2 mask mask-circle" :country="current_token.ipInfo.countryCode" size="small" />
 											<span class="rtl:order-1 rtl:mt-1">{{ current_token.ipInfo.countryName + " " + current_token.ipInfo.cityName }}</span>
 										</div>
@@ -149,7 +149,7 @@ definePageMeta({
 											{{ $t('profile.login.device') }}
 											<span class="ms-1 font-bold">{{ access_token.device.os.name + " " + access_token.device.os.version + "-" + access_token.device.browser.name }}</span>
 										</div>
-										<div v-if="access_token.ipInfo.countryName.length > 2" class="my-0.5 md:my-1 flex items-center text-xs text-gray-500 dark:text-gray-400">
+										<div v-if="access_token?.ipInfo?.countryName?.length > 2" class="my-0.5 md:my-1 flex items-center text-xs text-gray-500 dark:text-gray-400">
 											<country-flag class="ms-2 rtl:order-2 mask mask-circle" :country="access_token.ipInfo.countryCode" size="small" />
 											<span class="rtl:order-1 rtl:mt-1">{{ access_token.ipInfo.countryName + " " + access_token.ipInfo.cityName }}</span>
 										</div>
@@ -322,7 +322,7 @@ definePageMeta({
 						});
 					})
 					.catch((error) => {
-						console.error(error.response.data.message);
+						console.error(error.response?.data?.message || error.message);
 
 						if (error.response) {
 							if (error.response.status === 404) {
@@ -381,7 +381,7 @@ definePageMeta({
 						});
 					})
 					.catch((error) => {
-						console.error(error.response.data.message);
+						console.error(error.response?.data?.message || error.message);
 						if (error.response) {
 							if (error.response.status === 403) {
 								toast.error(this.$t('profile.login.securityError'), {

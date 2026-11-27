@@ -138,10 +138,13 @@ import {
 } from './stickerPacks';
 import { listRecentStickers } from './stickerGifLibrary';
 import ConfirmDialog from './ConfirmDialog.vue';
-import { uninstallStickerPackApi } from '@/services/messenger';
+import { useAuthStore } from '@/stores/auth';
+import { deleteStickerPackApi, uninstallStickerPackApi } from '@/services/messenger';
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
 
 export default {
   name: 'StickerSettingsSheet',
+  setup() { return { authStore: useAuthStore() }; },
   components: { ConfirmDialog },
   props: {
     open: { type: Boolean, default: false },
@@ -154,6 +157,7 @@ export default {
       dragIndex: null,
       dropIndex: null,
       pendingDelete: null,
+      assetTick: 0,
     };
   },
   computed: {
@@ -211,8 +215,12 @@ export default {
       return packTitleLocalized(pack, this.$i18n?.locale);
     },
     packPreview(pack) {
+      void this.assetTick;
       const first = (pack?.stickers || []).find((s) => s.kind === 'image' && s.src);
-      return first?.src || null;
+      if (!first?.src) return null;
+      return resolveRenderableAssetUrl(first.src, () => {
+        this.assetTick += 1;
+      }) || null;
     },
     stickersCountLabel(count) {
       const n = Number(count) || 0;
@@ -265,15 +273,23 @@ export default {
       if (!pack?.id) return;
       this.pendingDelete = pack;
     },
-    confirmDelete() {
+    async confirmDelete() {
       const pack = this.pendingDelete;
       this.pendingDelete = null;
       if (!pack?.id) return;
+      const meId = this.authStore?.status?.userInfo?.id;
+      const isOwner = pack.ownerId != null && meId != null
+        ? Number(pack.ownerId) === Number(meId)
+        : !!pack.custom;
       deleteCustomPack(pack.id);
       uninstallPack(pack.id);
-      uninstallStickerPackApi(pack.id).catch(() => {});
       this.reload();
       this.$emit('changed');
+      if (isOwner) {
+        deleteStickerPackApi(pack.id).catch(() => uninstallStickerPackApi(pack.id).catch(() => {}));
+      } else {
+        uninstallStickerPackApi(pack.id).catch(() => {});
+      }
     },
   },
 };
@@ -297,6 +313,13 @@ export default {
   backdrop-filter: blur(10px) saturate(1.2);
 }
 .stk-settings-panel {
+  --stk-set-fg: #111827;
+  --stk-set-muted: #64748b;
+  --stk-set-divider: rgba(15, 23, 42, 0.08);
+  --stk-set-surface: rgba(15, 23, 42, 0.06);
+  --stk-set-surface-hover: rgba(15, 23, 42, 0.1);
+  --stk-set-handle: #64748b;
+  --stk-set-handle-hover: #334155;
   position: relative;
   width: min(420px, 100%);
   max-height: min(640px, calc(100vh - 48px));
@@ -304,13 +327,26 @@ export default {
   flex-direction: column;
   border-radius: 14px;
   overflow: hidden;
-  background: var(--tg-confirm-bg, rgba(28, 36, 47, 0.62));
-  color: #f5f5f5;
-  box-shadow: var(--tg-shadow-dialog, 0 16px 48px rgba(0, 0, 0, 0.45));
-  border: 1px solid var(--tg-menu-border, rgba(255, 255, 255, 0.12));
+  background: var(--tg-confirm-bg, rgba(255, 255, 255, 0.88));
+  color: var(--stk-set-fg);
+  box-shadow: var(--tg-shadow-dialog, 0 16px 48px rgba(15, 23, 42, 0.18));
+  border: 1px solid var(--tg-menu-border, rgba(15, 23, 42, 0.1));
   -webkit-backdrop-filter: var(--tg-glass-blur, blur(44px) saturate(1.9));
   backdrop-filter: var(--tg-glass-blur, blur(44px) saturate(1.9));
+  font-family: 'YekanBakh', 'MsgUiDigits', var(--msg-font-ui, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 13px;
+}
+:global(.dark) .stk-settings-panel {
+  --stk-set-fg: #f5f5f5;
+  --stk-set-muted: #8b98a5;
+  --stk-set-divider: rgba(255, 255, 255, 0.08);
+  --stk-set-surface: rgba(255, 255, 255, 0.06);
+  --stk-set-surface-hover: rgba(255, 255, 255, 0.1);
+  --stk-set-handle: #6b7682;
+  --stk-set-handle-hover: #a2acb4;
+  background: var(--tg-confirm-bg, rgba(28, 36, 47, 0.88));
+  box-shadow: var(--tg-shadow-dialog, 0 16px 48px rgba(0, 0, 0, 0.45));
+  border-color: var(--tg-menu-border, rgba(255, 255, 255, 0.12));
 }
 .stk-settings-head {
   flex-shrink: 0;
@@ -322,18 +358,19 @@ export default {
   font-weight: 600;
   letter-spacing: -0.01em;
   text-align: start;
+  color: var(--stk-set-fg);
 }
 .stk-settings-tabs {
   display: flex;
   gap: 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--stk-set-divider);
 }
 .stk-settings-tab {
   position: relative;
   padding: 0 2px 10px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #8b98a5;
+  color: var(--stk-set-muted);
 }
 .stk-settings-tab.is-active {
   color: var(--tg-blue, #3390ec);
@@ -414,15 +451,15 @@ export default {
   height: 36px;
   display: grid;
   place-items: center;
-  color: #6b7682;
+  color: var(--stk-set-handle);
   cursor: grab;
   flex-shrink: 0;
   border-radius: 6px;
   transition: color 0.14s ease, background 0.14s ease;
 }
 .stk-settings-handle:hover {
-  color: #a2acb4;
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--stk-set-handle-hover);
+  background: var(--stk-set-surface);
 }
 .stk-settings-handle:active {
   cursor: grabbing;
@@ -434,7 +471,7 @@ export default {
 }
 .stk-settings-handle.is-disabled:hover {
   background: transparent;
-  color: #6b7682;
+  color: var(--stk-set-handle);
 }
 .stk-settings-handle svg {
   width: 16px;
@@ -448,7 +485,7 @@ export default {
   place-items: center;
   font-size: 26px;
   line-height: 1;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--stk-set-surface);
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -460,12 +497,12 @@ export default {
 .stk-settings-name {
   font-size: 13px;
   font-weight: 600;
-  color: #f0f2f5;
+  color: var(--stk-set-fg);
 }
 .stk-settings-sub {
   margin-top: 2px;
   font-size: 12px;
-  color: #8b98a5;
+  color: var(--stk-set-muted);
 }
 .stk-settings-trash {
   width: 36px;
@@ -473,12 +510,12 @@ export default {
   border-radius: 10px;
   display: grid;
   place-items: center;
-  color: #8b98a5;
+  color: var(--stk-set-muted);
   flex-shrink: 0;
   transition: color 0.14s ease, background 0.14s ease;
 }
 .stk-settings-trash:hover {
-  color: #ff8a80;
+  color: #e53935;
   background: rgba(223, 63, 64, 0.12);
 }
 .stk-settings-trash svg {
@@ -490,7 +527,7 @@ export default {
   display: flex;
   justify-content: flex-end;
   padding: 10px 16px 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--stk-set-divider);
 }
 .stk-settings-done {
   font-size: 13px;

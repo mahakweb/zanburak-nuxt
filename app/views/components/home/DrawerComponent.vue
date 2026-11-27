@@ -4,7 +4,6 @@ import { useMessengerStore } from '@/stores/messenger'
 const cartStore = useCartStore()
 const messengerStore = useMessengerStore()
 import { ref, onMounted, onBeforeUnmount, computed, watch } from "vue";
-import { defineEmits } from "vue";
 import { useRoute } from "vue-router";
 import { Disclosure, DisclosureButton, DisclosurePanel } from "@headlessui/vue";
 // import { ChevronUpIcon } from "@heroicons/vue/20/solid";

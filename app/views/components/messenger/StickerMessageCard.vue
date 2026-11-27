@@ -9,10 +9,13 @@
   >
     <div v-if="!ready" class="sticker-msg__skel" aria-hidden="true" />
     <img
-      v-show="ready && displaySrc"
+      v-if="displaySrc"
+      v-show="ready"
       :src="displaySrc"
       alt=""
       class="sticker-msg__img"
+      loading="eager"
+      decoding="async"
       draggable="false"
       @load="onImgLoad"
       @error="onImgError"
@@ -20,6 +23,7 @@
     <div v-if="isUploading" class="sticker-msg__upload">
       <UploadProgressRing size="sm" :percent="uploadPercent" />
     </div>
+    <div v-else-if="message.failed" class="sticker-msg__failed" :title="$t('messenger.sendError')">!</div>
   </button>
 </template>
 
@@ -67,12 +71,15 @@ export default {
       return this.message?.meta || {};
     },
     isUploading() {
-      return !!(this.message?.pending && !this.message?.failed);
+      if (!this.message?.pending || this.message?.failed) return false;
+      // Reused server pack media does not upload a file — never paint 99% upload progress.
+      if ((this.message?.media_id || this.meta?.media_id) && this.uploadPercent >= 100) return false;
+      return true;
     },
     uploadPercent() {
       const p = Number(this.message?.upload_progress);
       if (!Number.isFinite(p)) return 0;
-      return Math.max(0, Math.min(99, Math.round(p)));
+      return Math.max(0, Math.min(100, Math.round(p)));
     },
     stickerId() {
       return this.meta.sticker_id || this.message?.client_id || this.message?.id;
@@ -95,11 +102,15 @@ export default {
           const changed = !prev
             || next?.id !== prev?.id
             || next?.client_id !== prev?.client_id
+            || next?._e2e_locked !== prev?._e2e_locked
             || n.cdn_url !== p.cdn_url
             || n.url !== p.url
             || n.local_url !== p.local_url
             || n.sticker_id !== p.sticker_id
-            || n.media_id !== p.media_id;
+            || n.sticker_url !== p.sticker_url
+            || n.media_id !== p.media_id
+            || n.file_key !== p.file_key
+            || n.file_iv !== p.file_iv;
           if (changed) this.load();
         },
       },
@@ -121,12 +132,12 @@ export default {
       }
       this.objectUrl = null;
     },
-    setDisplay(src, { objectUrl = null } = {}) {
+    setDisplay(src, { objectUrl = null, awaitImgLoad = false } = {}) {
       this.revoke();
       if (objectUrl) this.objectUrl = objectUrl;
       else if (src && String(src).startsWith('blob:')) this.objectUrl = src;
       this.displaySrc = src;
-      this.ready = !!src;
+      this.ready = !!src && !awaitImgLoad;
     },
     async load() {
       const token = ++this.loadToken;
@@ -166,20 +177,19 @@ export default {
 
       if (!keepVisible) this.ready = false;
 
-      // 4) Public sticker CDN first when available (pack / public sticker uploads).
-      const cdn = this.meta.cdn_url;
-      if (cdn && /^https?:\/\//i.test(String(cdn))) {
+      // 4) Avoid direct CDN loads when protected proxy exists; only resolve protected sticker asset URL if no message proxy.
+      const cdn = this.meta.cdn_url || this.meta.sticker_url;
+      if (cdn && !this.proxyUrl && (/^https?:\/\//i.test(String(cdn)) || String(cdn).startsWith('/'))) {
         if (token !== this.loadToken) return;
-        this.setDisplay(cdn);
+        this.setDisplay(cdn, { awaitImgLoad: keepVisible ? false : true });
         return;
       }
 
-      // 5) Authenticated message media proxy — stickers always download (Telegram-like).
-      // Recipients lack local pack/blob cache; photo auto-download must not hide stickers.
+      // 5) Authenticated message media proxy — stickers are lightweight and always load immediately.
       const remote = this.proxyUrl || this.meta.url || null;
-      if (remote && (this.autoUnlock || this.isMine || !!this.meta.sticker)) {
+      if (remote) {
         try {
-          const { blobUrl } = await downloadMedia(remote, { message: this.message });
+          const { blobUrl } = await downloadMedia(remote, { message: this.message, background: false });
           if (token !== this.loadToken) return;
           if (blobUrl) {
             try {
@@ -226,12 +236,20 @@ export default {
       this.ready = true;
     },
     async onImgError() {
-      // Broken http/static preview → retry via authenticated media proxy.
+      // Broken http/static preview → retry via authenticated media proxy and cache locally.
       const remote = this.proxyUrl;
       if (remote && this.displaySrc !== remote && !String(this.displaySrc || '').startsWith('blob:')) {
         try {
-          const { blobUrl } = await downloadMedia(remote, { message: this.message });
+          const { blobUrl } = await downloadMedia(remote, { message: this.message, background: false });
           if (blobUrl) {
+            const id = this.stickerId;
+            if (id) {
+              try {
+                const res = await fetch(blobUrl);
+                const blob = await res.blob();
+                if (blob) await putCachedStickerBlob(id, blob);
+              } catch (err) { /* noop */ }
+            }
             this.setDisplay(blobUrl, { objectUrl: blobUrl });
             return;
           }
@@ -306,6 +324,21 @@ export default {
   justify-content: center;
   background: rgba(0, 0, 0, 0.18);
   border-radius: 12px;
+}
+.sticker-msg__failed {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.45);
 }
 
 @keyframes sticker-skel {

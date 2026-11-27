@@ -64,7 +64,7 @@
           <header
             v-if="selectionMode"
             key="sel"
-            class="chat-chrome-panel absolute inset-0 flex items-center gap-0.5 px-1.5 chat-chrome bg-[#f4f4f5] dark:bg-[#0e1621]"
+            class="chat-chrome-panel absolute inset-0 flex items-center gap-1 px-2.5 chat-chrome bg-[#f4f4f5] dark:bg-[#0e1621]"
           >
             <button
               type="button"
@@ -73,9 +73,7 @@
               :aria-label="$t('messenger.cancel')"
               @click="exitSelection"
             >
-              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <SolarIcon name="close" class="w-[21px] h-[21px]" />
             </button>
             <span class="flex-1 min-w-0 text-[16px] font-semibold text-gray-800 dark:text-gray-100 tabular-nums truncate ps-1.5">
               {{ selectedCount }}
@@ -85,23 +83,20 @@
               type="button"
               class="sel-action"
               :title="$t('messenger.reply')"
+              :aria-label="$t('messenger.reply')"
               @click="replySelected"
             >
-              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17l-5-5 5-5" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 12h10.5a5.5 5.5 0 015.5 5.5V20" />
-              </svg>
+              <SolarIcon name="reply" class="w-[21px] h-[21px]" />
             </button>
             <button
               type="button"
               class="sel-action"
               :disabled="!selectedCount"
               :title="$t('messenger.copy')"
+              :aria-label="$t('messenger.copy')"
               @click="copySelected"
             >
-              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 8V6a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2h-2M6 10h8a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8a2 2 0 012-2z" />
-              </svg>
+              <SolarIcon name="copy" class="w-[21px] h-[21px]" />
             </button>
             <button
               v-if="canMessengerFeature('saved_messages')"
@@ -109,11 +104,10 @@
               class="sel-action"
               :disabled="!selectedCount"
               :title="$t('messenger.save')"
+              :aria-label="$t('messenger.save')"
               @click="saveSelected"
             >
-              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 4a2 2 0 012-2h8a2 2 0 012 2v17l-6-3.5L6 21V4z" />
-              </svg>
+              <SolarIcon name="bookmark" class="w-[21px] h-[21px]" />
             </button>
             <button
               v-if="canMessengerFeature('forward')"
@@ -121,12 +115,10 @@
               class="sel-action"
               :disabled="!selectedCount"
               :title="$t('messenger.forward')"
+              :aria-label="$t('messenger.forward')"
               @click="forwardSelected"
             >
-              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17l5-5-5-5" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H9.5A5.5 5.5 0 004 17.5V20" />
-              </svg>
+              <SolarIcon name="forward" class="w-[21px] h-[21px]" />
             </button>
             <button
               v-if="selectionAllMine || canDeleteOthersMessages"
@@ -134,11 +126,10 @@
               class="sel-action sel-action--danger"
               :disabled="!selectedCount"
               :title="$t('messenger.delete')"
+              :aria-label="$t('messenger.delete')"
               @click="deleteSelected"
             >
-              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3" />
-              </svg>
+              <SolarIcon name="trash" class="w-[21px] h-[21px]" />
             </button>
           </header>
 
@@ -150,10 +141,7 @@
             <button type="button" @click="exitSearchMode"
               class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
               :title="$t('messenger.back')">
-              <svg class="w-5 h-5 ltr:rotate-180" viewBox="0 0 24 24" fill="none">
-                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M4 12h16m0 0l-6 6m6-6l-6-6" />
-              </svg>
+              <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
             </button>
             <div class="relative flex-1 min-w-0">
               <input
@@ -181,9 +169,7 @@
                 :title="$t('messenger.clearSearch')"
                 @click="clearChatSearchQuery"
               >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <SolarIcon name="close" class="w-4 h-4" />
               </button>
             </div>
           </header>
@@ -196,41 +182,64 @@
           >
             <button @click="$emit('back')"
               class="lg:hidden p-1.5 -ms-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500">
-              <svg class="w-5 h-5 ltr:rotate-180" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none">
-                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M4 12h16m0 0l-6 6m6-6l-6-6"></path>
-              </svg>
+              <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
             </button>
-            <button class="flex items-center gap-3 flex-1 min-w-0 text-start"
-              @click="$emit('open-profile', isCommunity || isSaved ? conversation : partner)">
+            <div
+              role="button"
+              tabindex="0"
+              class="flex items-center gap-3 flex-1 min-w-0 text-start cursor-pointer"
+              @click="$emit('open-profile', isCommunity || isSaved ? conversation : partner)"
+              @keydown.enter.prevent="$emit('open-profile', isCommunity || isSaved ? conversation : partner)"
+            >
               <MessengerAvatar :user="partner" size="sm" :saved="isSaved" :online="showPeerOnlineDot" />
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-sm font-bold text-gray-800 dark:text-gray-100 truncate">{{ partnerName }}</h4>
-                  <svg v-if="conversation?.is_verified" class="w-3.5 h-3.5 text-[#3390ec] flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2l2.4 4.9L20 8l-4 3.9.9 5.4L12 14.9 7.1 17.3 8 11.9 4 8l5.6-1.1L12 2z" />
-                  </svg>
-                  <svg v-if="isMuted" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor"
-                    stroke-width="2" viewBox="0 0 24 24" :title="$t('messenger.muted')">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                      d="M13.73 21a2 2 0 01-3.46 0M18.63 13A17.89 17.89 0 0118 8M6.26 6.26A5.86 5.86 0 006 8c0 7-3 9-3 9h14M18 8a6 6 0 00-9.33-5M1 1l22 22" />
-                  </svg>
+                  <SolarIcon v-if="conversation?.is_verified" name="verified" class="w-3.5 h-3.5 text-[#3390ec] flex-shrink-0" />
+                  <SolarIcon v-if="isMuted" name="bellOff" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" :title="$t('messenger.muted')" />
                 </div>
                 <p class="text-xs truncate">
                   <span v-if="isSaved" class="text-gray-400">{{ $t('messenger.savedMessagesHint') }}</span>
                   <span
                     v-else-if="showHeaderConnectionStatus"
-                    class="messenger-header-conn-status"
+                    class="messenger-header-conn-status inline-flex items-center gap-1.5"
                     role="status"
                     aria-live="polite"
                   >
-                    {{ headerConnectionText
-                    }}<span
-                      v-if="headerConnectionDots"
-                      class="messenger-status-dots"
-                      aria-hidden="true"
-                      ><span>.</span><span>.</span><span>.</span></span
+                    <span>
+                      {{ headerConnectionText
+                      }}<span
+                        v-if="headerConnectionDots"
+                        class="messenger-status-dots"
+                        aria-hidden="true"
+                        ><span>.</span><span>.</span><span>.</span></span
+                      >
+                    </span>
+                    <button
+                      type="button"
+                      class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[#3390ec] dark:text-[#60b4ff] bg-[#3390ec]/10 hover:bg-[#3390ec]/20 transition flex-shrink-0 active:scale-90"
+                      :class="{ 'animate-spin': retryingConnection }"
+                      :disabled="retryingConnection"
+                      :title="$te?.('messenger.retryConnection') ? $t('messenger.retryConnection') : 'تلاش مجدد برای اتصال'"
+                      :aria-label="$te?.('messenger.retryConnection') ? $t('messenger.retryConnection') : 'تلاش مجدد برای اتصال'"
+                      @click.stop="onRetryConnection"
                     >
+                      <svg
+                        class="w-3.5 h-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                        <path d="M3 3v5h5" />
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                        <path d="M21 21v-5h-5" />
+                      </svg>
+                    </button>
                   </span>
                   <span
                     v-else-if="typingLabel"
@@ -250,79 +259,65 @@
                   <span v-else class="text-gray-400">{{ $t('messenger.lastSeenRecently') }}</span>
                 </p>
               </div>
-            </button>
+            </div>
             <button
               type="button"
               class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500"
               :title="$t('messenger.search')"
               @click="enterSearchMode"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
+              <SolarIcon name="search" class="w-5 h-5" />
             </button>
             <div ref="headerMenuWrap" class="relative">
-              <button type="button" @click.stop="showMenu = !showMenu"
+              <button ref="headerMenuBtn" type="button" @click.stop="toggleHeaderMenu"
                 class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500">
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <rect width="4" height="4" x="10" y="3" rx="2"></rect>
-                  <rect width="4" height="4" x="10" y="10" rx="2"></rect>
-                  <rect width="4" height="4" x="10" y="17" rx="2"></rect>
-                </svg>
+                <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
               </button>
-              <div v-if="showMenu"
-                class="tg-menu absolute top-full mt-1 start-0 z-[200]"
-                @click.stop>
+              <Teleport to="body">
+                <div v-if="showMenu"
+                  ref="headerMenuPanel"
+                  class="tg-menu fixed"
+                  :style="headerMenuStyle"
+                  @click.stop>
                 <button type="button" @click="headerAction('profile')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
-                    <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path v-for="(d, di) in menuIconPaths('edit')" :key="'hp'+di" :d="d" />
-                    </svg>
+                    <SolarIcon name="edit" class="tg-menu-item-icon" />
                   </span>
                   <span class="tg-menu-item-label">{{ profileMenuLabel }}</span>
                 </button>
                 <button type="button" @click="headerAction('mute')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
-                    <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path v-for="(d, di) in menuIconPaths(isMuted ? 'bell' : 'bellOff')" :key="'hm'+di" :d="d" />
-                    </svg>
+                    <SolarIcon :name="isMuted ? 'bell' : 'bellOff'" class="tg-menu-item-icon" />
                   </span>
                   <span class="tg-menu-item-label">{{ isMuted ? $t('messenger.unmute') : $t('messenger.mute') }}</span>
                 </button>
                 <button type="button" @click="headerAction('select')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
-                    <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path v-for="(d, di) in menuIconPaths('select')" :key="'hs'+di" :d="d" />
-                    </svg>
+                    <SolarIcon name="select" class="tg-menu-item-icon" />
                   </span>
                   <span class="tg-menu-item-label">{{ $t('messenger.selectMessages') }}</span>
                 </button>
                 <button type="button" @click="headerAction('wallpaper')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
-                    <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path v-for="(d, di) in menuIconPaths('wallpaper')" :key="'hw'+di" :d="d" />
-                    </svg>
+                    <SolarIcon name="wallpaper" class="tg-menu-item-icon" />
                   </span>
                   <span class="tg-menu-item-label">{{ $t('messenger.chatBackground') }}</span>
                 </button>
                 <div class="tg-menu-divider" />
                 <button type="button" @click="headerAction('clear')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
-                    <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path v-for="(d, di) in menuIconPaths('eraser')" :key="'hc'+di" :d="d" />
-                    </svg>
+                    <SolarIcon name="eraser" class="tg-menu-item-icon" />
                   </span>
                   <span class="tg-menu-item-label">{{ $t('messenger.clearConversation') }}</span>
                 </button>
                 <button type="button" @click="headerAction('delete')" class="tg-menu-item is-danger">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
-                    <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path v-for="(d, di) in menuIconPaths('trash')" :key="'hd'+di" :d="d" />
-                    </svg>
+                    <SolarIcon name="trash" class="tg-menu-item-icon" />
                   </span>
                   <span class="tg-menu-item-label">{{ $t('messenger.deleteConversation') }}</span>
                 </button>
-              </div>
+                </div>
+              </Teleport>
             </div>
           </header>
         </transition>
@@ -350,23 +345,11 @@
               :key="activePin?.id || pinCursor"
               class="pin-bar-preview text-xs text-gray-600 dark:text-gray-300 truncate flex items-center gap-1 min-w-0"
             >
-              <svg
+              <SolarIcon
                 v-if="activePinIsSticker"
+                name="stickers"
                 class="pin-bar-preview-ico flex-shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.75"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M14.5 4.5H8A2.5 2.5 0 005.5 7v10A2.5 2.5 0 008 19.5h8A2.5 2.5 0 0018.5 17v-6.5L14.5 4.5z" />
-                <path d="M14.5 4.5V10h5.5" />
-                <circle cx="9.25" cy="12.25" r="0.85" fill="currentColor" stroke="none" />
-                <circle cx="14.25" cy="12.25" r="0.85" fill="currentColor" stroke="none" />
-                <path d="M9.5 15s.9 1.2 2.5 1.2 2.5-1.2 2.5-1.2" />
-              </svg>
+              />
               <span
                 v-if="activePinIsSticker"
                 class="pin-bar-preview-label flex-shrink-0"
@@ -382,39 +365,58 @@
         <button v-if="pinnedCount === 1" @click="unpinOne(activePin)"
           class="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
           :title="$t('messenger.unpin')">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <SolarIcon name="close" class="w-4 h-4" />
         </button>
         <button v-else @click="openPinnedSheet"
           class="flex items-center gap-1 p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
           :title="$t('messenger.pinnedMessages')">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path fill-rule="evenodd" clip-rule="evenodd"
-                d="M22.75 8C22.75 8.41421 22.4142 8.75 22 8.75H17C16.5858 8.75 16.25 8.41421 16.25 8C16.25 7.58579 16.5858 7.25 17 7.25L22 7.25C22.4142 7.25 22.75 7.58579 22.75 8Z"
-                fill="currentColor"></path>
-              <path fill-rule="evenodd" clip-rule="evenodd"
-                d="M22.75 12.5C22.75 12.9142 22.4142 13.25 22 13.25H18C17.5858 13.25 17.25 12.9142 17.25 12.5C17.25 12.0858 17.5858 11.75 18 11.75H22C22.4142 11.75 22.75 12.0858 22.75 12.5Z"
-                fill="currentColor"></path>
-              <path fill-rule="evenodd" clip-rule="evenodd"
-                d="M13.7605 7.29224L14.1966 7.72835C14.932 8.46373 15.5319 9.06363 15.9422 9.58515C16.3622 10.1191 16.6764 10.683 16.6759 11.3489C16.6756 11.7215 16.5996 12.09 16.4525 12.4323C16.1896 13.0441 15.678 13.4378 15.081 13.7621C14.498 14.0788 13.7098 14.3925 12.7435 14.7771L12.5521 14.8532C11.9399 15.0969 11.7791 15.1689 11.6557 15.2667C11.5467 15.353 11.4528 15.457 11.378 15.5742C11.2934 15.707 11.2382 15.8743 11.0583 16.5082L11.0484 16.5428C10.927 16.9707 10.8212 17.3435 10.7083 17.6318C10.5933 17.9253 10.427 18.2543 10.1137 18.484C9.75352 18.7481 9.306 18.8645 8.8628 18.8093C8.47725 18.7613 8.17174 18.5551 7.92839 18.3548C7.68926 18.158 7.41531 17.884 7.10076 17.5694L6.04035 16.509L3.87701 18.6723C3.58412 18.9652 3.10924 18.9652 2.81635 18.6723C2.52346 18.3794 2.52346 17.9046 2.81635 17.6117L4.97969 15.4483L3.91948 14.3881C3.60488 14.0736 3.33089 13.7996 3.13408 13.5605C2.93379 13.3171 2.72754 13.0116 2.67955 12.626C2.6244 12.1829 2.74078 11.7353 3.00486 11.3752C3.2346 11.0618 3.56355 10.8955 3.85702 10.7806C4.14539 10.6676 4.51813 10.5618 4.9461 10.4404L4.98066 10.4306C5.61458 10.2507 5.78183 10.1955 5.91462 10.1108C6.03187 10.036 6.13582 9.94218 6.22218 9.83317C6.31999 9.70972 6.39195 9.54897 6.63562 8.93672L6.71176 8.74541C7.09632 7.77911 7.41003 6.99084 7.72677 6.40781C8.05109 5.81082 8.44472 5.29922 9.05655 5.03634C9.39882 4.88928 9.7674 4.81329 10.1399 4.81299C10.8058 4.81245 11.3697 5.12666 11.9037 5.54669C12.4252 5.95691 13.0251 6.55684 13.7605 7.29224ZM8.13601 16.4833L6.57938 14.9267L6.57075 14.9179L6.56198 14.9093L5.00552 13.3528C4.65811 13.0054 4.43708 12.7832 4.29225 12.6072C4.20301 12.4988 4.17434 12.4441 4.16681 12.428C4.16283 12.3732 4.17704 12.3186 4.20723 12.2726C4.22164 12.2622 4.27332 12.2285 4.40407 12.1772C4.61629 12.0941 4.91757 12.0077 5.39021 11.8736L5.47823 11.8487C5.98238 11.706 6.37913 11.5937 6.72126 11.3754C6.97922 11.2109 7.20791 11.0045 7.39791 10.7647C7.64991 10.4466 7.80211 10.0634 7.99551 9.57641L8.0872 9.34589C8.49446 8.32262 8.77597 7.61874 9.04482 7.12387C9.31108 6.63376 9.4985 6.47904 9.64869 6.41451C9.80427 6.34767 9.97181 6.31313 10.1411 6.31299C10.3046 6.31286 10.5379 6.38083 10.9763 6.72567C11.419 7.07386 11.9559 7.60901 12.7347 8.38777L13.1011 8.75415C13.8798 9.53291 14.415 10.0699 14.7632 10.5125C15.108 10.9509 15.176 11.1842 15.1759 11.3477C15.1757 11.517 15.1412 11.6846 15.0743 11.8402C15.0098 11.9903 14.8551 12.1778 14.365 12.444C13.8701 12.7129 13.1662 12.9944 12.143 13.4016L11.9124 13.4933C11.4255 13.6867 11.0423 13.8389 10.7242 14.0909C10.4844 14.2809 10.2779 14.5096 10.1134 14.7676C9.89518 15.1097 9.78288 15.5065 9.64019 16.0106L9.61525 16.0986C9.48111 16.5713 9.39472 16.8726 9.3116 17.0848C9.26039 17.2155 9.22661 17.2672 9.21621 17.2816C9.17027 17.3118 9.11564 17.326 9.06082 17.322C9.04472 17.3145 8.99004 17.2858 8.88161 17.1966C8.70564 17.0518 8.48342 16.8307 8.13601 16.4833Z"
-                fill="currentColor"></path>
-              <path
-                d="M21.9999 17.75C22.4141 17.75 22.7499 17.4142 22.7499 17C22.7499 16.5858 22.4141 16.25 21.9999 16.25H12.9999C12.5857 16.25 12.2499 16.5858 12.2499 17C12.2499 17.4142 12.5857 17.75 12.9999 17.75H21.9999Z"
-                fill="currentColor"></path>
-          </svg>
+          <SolarIcon name="pinList" class="w-5 h-5" />
         </button>
       </div>
 
       <!-- Messages: shell paints chrome in the corner crescents; scroll has concave radii. -->
       <div :class="['chat-messages-shell flex-1 min-h-0 flex flex-col relative', messagesShellClass]">
+      <!-- Locked community preview: never show message history before approval. -->
+      <div v-if="isLockedPreview" class="flex-1 flex items-center justify-center p-6">
+        <div class="w-full max-w-sm rounded-3xl bg-white/95 dark:bg-[#17212b]/95 backdrop-blur-md shadow-xl border border-black/5 dark:border-white/10 p-6 text-center">
+          <div class="relative inline-flex justify-center">
+            <MessengerAvatar :user="conversation" size="xl" class="ring-4 ring-white dark:ring-[#17212b] shadow-md" />
+            <span class="absolute -bottom-1 -end-1 w-7 h-7 rounded-full bg-amber-500 text-white flex items-center justify-center shadow ring-2 ring-white dark:ring-[#17212b]">
+              <SolarIcon name="lock" class="w-3.5 h-3.5" />
+            </span>
+          </div>
+          <h3 class="mt-3 text-[16px] font-bold text-gray-900 dark:text-gray-100 truncate">
+            {{ conversation?.title || '—' }}
+          </h3>
+          <p v-if="conversation?.username" dir="ltr" class="mt-0.5 text-[12px] text-[#707579]">
+            @{{ conversation.username }}
+          </p>
+          <template v-if="conversation?.join_request_pending">
+            <div class="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 text-[12px] font-semibold">
+              <SolarIcon name="check" class="w-4 h-4 flex-shrink-0" />
+              <span>{{ $t('messenger.joinRequestSentNotice') }}</span>
+            </div>
+            <p class="mt-2.5 text-[12px] leading-relaxed text-[#707579] dark:text-[#8b98a5]">
+              {{ $t('messenger.joinRequestPendingHint') }}
+            </p>
+          </template>
+          <template v-else>
+            <p class="mt-4 text-[14px] font-semibold text-gray-800 dark:text-gray-100">
+              {{ isChannel ? $t('messenger.lockedChannelNotice') : $t('messenger.lockedGroupNotice') }}
+            </p>
+            <p class="mt-1.5 text-[12px] leading-relaxed text-[#707579] dark:text-[#8b98a5]">
+              {{ isChannel ? $t('messenger.lockedChannelHint') : $t('messenger.lockedGroupHint') }}
+            </p>
+          </template>
+        </div>
+      </div>
       <!-- Telegram-style empty chat greeting — only when history is confirmed empty. -->
       <EmptyChatGreeting
-        v-if="!messages.length && !messagesLoading"
+        v-else-if="!messages.length && !messagesLoading"
         :conversation-id="emptyGreetingSeed"
         @greet="onEmptyChatGreet"
       />
-      <div ref="scrollBox" @scroll="onScroll" @click="onScrollBoxClick"
+      <div v-if="!isLockedPreview" ref="scrollBox" @scroll="onScroll" @click="onScrollBoxClick"
         class="flex-1 overflow-y-auto overflow-x-hidden py-4 chat-messages-scroll select-none relative min-h-0">
         <transition name="newbar-fade">
           <div v-if="revealLoading" class="sticky top-0 z-20 flex justify-center pointer-events-none">
@@ -490,6 +492,7 @@
             :tight="item.tight"
             :show-avatar="item.showAvatar"
             :avatar-user="item.avatarUser"
+            :pinned="!!item.pinned"
             :chat-type="conversation?.type || 'private'"
             :show-sender-name="isCommunity && !isChannel"
             @toggle-select-album="toggleSelectAlbum"
@@ -529,9 +532,7 @@
             'absolute inset-x-3 sm:inset-x-6 z-20 flex items-center justify-center gap-2 py-2 rounded-xl bg-[#3390ec]/95 hover:bg-[#4ea4f5] text-white shadow-lg active:scale-[0.99] transition backdrop-blur',
             voiceLocked ? 'bottom-36' : 'bottom-24',
           ]">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-          </svg>
+          <SolarIcon name="arrowDown" class="w-4 h-4" />
           <span class="text-xs font-bold">{{ newCount > 99 ? '99+' : newCount }} {{ $t('messenger.newMessages')
           }}</span>
         </button>
@@ -548,9 +549,7 @@
             voiceLocked ? 'bottom-36' : 'bottom-24',
           ]"
           :title="$t('messenger.scrollToBottom')">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-          </svg>
+          <SolarIcon name="arrowDown" class="w-5 h-5" />
         </button>
       </transition>
 
@@ -566,9 +565,7 @@
           :title="$t('messenger.searchNextResult')"
           @click="goSearchNext"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
-          </svg>
+          <SolarIcon name="chevronUp" class="w-5 h-5" />
         </button>
         <button
           type="button"
@@ -577,14 +574,12 @@
           :title="$t('messenger.searchPrevResult')"
           @click="goSearchPrev"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
+          <SolarIcon name="chevronDown" class="w-5 h-5" />
         </button>
       </div>
 
       <ContextMenu :visible="msgMenu.visible" :x="msgMenu.x" :y="msgMenu.y" :items="msgMenuItems"
-        @select="onMsgMenuSelect" @close="onMsgMenuClose" />
+        icon-set="solar" @select="onMsgMenuSelect" @close="onMsgMenuClose" />
 
       <ContextMenu
         v-if="inputMenu.mode === 'format'"
@@ -592,6 +587,7 @@
         :x="inputMenu.x"
         :y="inputMenu.y"
         prefer-above
+        icon-set="solar"
         :items="inputFormatMenuItems"
         @select="onInputMenuSelect"
         @close="closeInputMenu"
@@ -607,9 +603,7 @@
             :title="$t('messenger.searchByDate')"
             @click="searchShowDates = !searchShowDates"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
+            <SolarIcon name="calendar" class="w-5 h-5" />
           </button>
           <div class="flex-1 min-w-0 text-center">
             <template v-if="searchShowDates">
@@ -666,9 +660,7 @@
             />
             <button @click="cancelReply"
               class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
 
@@ -683,9 +675,7 @@
                   :title="$t('messenger.more')"
                   @click.stop="toggleForwardMenu"
                 >
-                  <svg class="w-5 h-5 rtl:-scale-x-100" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
-                  </svg>
+                  <SolarIcon name="forward" class="w-5 h-5 rtl:-scale-x-100" />
                 </button>
               </div>
               <!-- Multi-message forward: count + sender names (no message body) -->
@@ -719,26 +709,19 @@
               class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
               @click="cancelPendingForward"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
 
           <!-- Edit bar -->
           <div v-else-if="editingMessage" class="flex items-center justify-between px-3 pt-2 pb-1.5">
             <div class="flex items-center gap-2 min-w-0">
-              <svg class="w-4 h-4 text-[#3390ec] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
+              <SolarIcon name="edit" class="w-4 h-4 text-[#3390ec] flex-shrink-0" />
               <span class="text-xs text-[#3390ec] dark:text-[#6ab2f2] truncate">{{ formatPreview(editingMessage) }}</span>
             </div>
             <button @click="cancelEdit"
               class="p-1 rounded-full hover:bg-[#3390ec]/10 dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
 
@@ -759,9 +742,7 @@
               @click.stop="openFormatMoreMenu"
             >
               <span class="composer-fmt-more-aa" aria-hidden="true">Aa</span>
-              <svg class="composer-fmt-more-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
-              </svg>
+              <SolarIcon name="chevronDown" class="composer-fmt-more-chevron" />
             </button>
           </div>
 
@@ -810,9 +791,7 @@
               :class="{ 'composer-attach--hidden': composerHasContent }"
               @click="attachSheet.open = true"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21.44 11.05l-8.49 8.49a5.25 5.25 0 01-7.42-7.42l8.84-8.84a3.5 3.5 0 014.95 4.95l-8.84 8.84a1.75 1.75 0 01-2.47-2.47l7.78-7.78" />
-              </svg>
+              <SolarIcon name="paperclip" class="w-5 h-5" />
             </button>
 
             <!-- Timer/trash on attach side (opposite mic). -->
@@ -824,9 +803,7 @@
               :aria-label="$t('messenger.cancel')"
               @click="cancelVoiceRecord"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3" />
-              </svg>
+              <SolarIcon name="trash" class="w-5 h-5" />
             </button>
             <div
               v-else-if="voiceRecording"
@@ -910,13 +887,8 @@
                   @pointerdown.stop
                 >
                   <span class="voice-preview-badge-orb">
-                    <svg v-if="voicePreviewPlaying" class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <rect x="6" y="5" width="4" height="14" rx="1" />
-                      <rect x="14" y="5" width="4" height="14" rx="1" />
-                    </svg>
-                    <svg v-else class="w-2.5 h-2.5 ms-px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M8 5.14v13.72L19 12 8 5.14z" />
-                    </svg>
+                    <SolarIcon v-if="voicePreviewPlaying" name="pause" class="w-2.5 h-2.5" />
+                    <SolarIcon v-else name="play" class="w-2.5 h-2.5 ms-px" />
                   </span>
                   <span class="voice-preview-badge-time tabular-nums">{{ voiceTrimDurationLabel }}</span>
                 </button>
@@ -958,37 +930,17 @@
               @click.stop.prevent="toggleEmojiPanel"
             >
               <!-- Keyboard while panel is open (or mid panel→keyboard swap) -->
-              <svg
+              <SolarIcon
                 v-if="showComposerKeyboardIcon"
+                name="keyboard"
                 class="w-[22px] h-[22px]"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.7"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <rect x="2.75" y="5.25" width="18.5" height="11.5" rx="2.25" />
-                <path d="M7 9.25h.01M10.5 9.25h.01M14 9.25h.01M17.5 9.25h.01M7 12.25h.01M10.5 12.25h.01M14 12.25h.01M17.5 12.25h.01M9 15.1h6" />
-              </svg>
+              />
               <!-- Telegram-style smile (panel destination remembered separately) -->
-              <svg
+              <SolarIcon
                 v-else
+                name="emoji"
                 class="w-[22px] h-[22px]"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.7"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M8.2 13.6c.9 1.45 2.2 2.15 3.8 2.15s2.9-.7 3.8-2.15" />
-                <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" />
-                <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none" />
-              </svg>
+              />
             </button>
             <button
               v-show="!voiceRecording"
@@ -1004,24 +956,16 @@
               @contextmenu.prevent
             >
               <span class="composer-send-icon relative w-5 h-5 block">
-                <svg
+                <SolarIcon
+                  name="mic"
                   class="absolute inset-0 w-5 h-5 transition-all duration-200 ease-out"
                   :class="composerHasContent ? 'opacity-0 scale-50' : 'opacity-100 scale-100'"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12 14a3 3 0 003-3V5a3 3 0 10-6 0v6a3 3 0 003 3zm5.3-3a5.3 5.3 0 01-10.6 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-1.7z" />
-                </svg>
-                <svg
+                />
+                <SolarIcon
+                  name="send"
                   class="absolute inset-0 w-5 h-5 rtl:-scale-x-100 transition-all duration-200 ease-out"
                   :class="composerHasContent ? 'opacity-100 scale-100' : 'opacity-0 scale-50'"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.993.993 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" />
-                </svg>
+                />
               </span>
             </button>
 
@@ -1036,13 +980,8 @@
                 :aria-label="voicePaused ? $t('messenger.voiceResume') : $t('messenger.voicePause')"
                 @click="voicePaused ? resumeVoiceRecord() : pauseVoiceRecord()"
               >
-                <svg v-if="voicePaused" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 14a3 3 0 003-3V5a3 3 0 10-6 0v6a3 3 0 003 3zm5.3-3a5.3 5.3 0 01-10.6 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-1.7z" />
-                </svg>
-                <svg v-else class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <rect x="6" y="5" width="4" height="14" rx="1.2" />
-                  <rect x="14" y="5" width="4" height="14" rx="1.2" />
-                </svg>
+                <SolarIcon v-if="voicePaused" name="mic" class="w-[18px] h-[18px]" />
+                <SolarIcon v-else name="pause" class="w-[18px] h-[18px]" />
               </button>
 
               <!-- Lock rail stays fixed (does NOT slide sideways with cancel drag) -->
@@ -1118,9 +1057,7 @@
                     :aria-label="$t('messenger.send')"
                     @click="stopVoiceRecordAndSend"
                   >
-                    <svg class="w-6 h-6 rtl:-scale-x-100" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.993.993 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" />
-                    </svg>
+                    <SolarIcon name="send" class="w-6 h-6 rtl:-scale-x-100" />
                   </button>
                 </div>
                 <!-- Hold mic: follows finger toward cancel -->
@@ -1143,9 +1080,7 @@
                   <span class="voice-hold-ring voice-hold-ring--d" />
                   <span class="voice-hold-ring voice-hold-ring--e" />
                   <span class="voice-hold-core">
-                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 14a3 3 0 003-3V5a3 3 0 10-6 0v6a3 3 0 003 3zm5.3-3a5.3 5.3 0 01-10.6 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-1.7z" />
-                    </svg>
+                    <SolarIcon name="mic" class="w-6 h-6" />
                   </span>
                 </div>
               </div>
@@ -1159,13 +1094,78 @@
       </div>
       <div v-else :class="['composer-bar chat-chrome flex-shrink-0 bg-[#f4f4f5] dark:bg-[#0e1621]', chromeEdgeClassTop]">
         <div class="chat-column">
-        <div v-if="conversation?.is_preview" class="px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div v-if="conversation?.is_preview" class="px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2.5">
+          <!-- Telegram-style bottom sheet card: mutual contacts in this open group -->
+          <div
+            v-if="!isLockedPreview && !isChannel && previewContacts.length"
+            class="rounded-2xl bg-white/95 dark:bg-[#17212b]/95 border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden"
+          >
+            <button
+              type="button"
+              class="w-full px-3.5 py-2.5 flex items-center gap-3 text-start hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition"
+              @click="previewContactsExpanded = !previewContactsExpanded"
+            >
+              <div class="flex items-center -space-x-2 rtl:space-x-reverse flex-shrink-0">
+                <MessengerAvatar
+                  v-for="ct in previewContacts.slice(0, 4)"
+                  :key="ct.id"
+                  :user="ct"
+                  size="xs"
+                  class="ring-2 ring-white dark:ring-[#17212b]"
+                />
+                <span
+                  v-if="previewContactsCount > 4"
+                  class="w-6 h-6 rounded-full bg-[#3390ec]/15 text-[#3390ec] text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#17212b]"
+                >
+                  +{{ previewContactsCount - 4 }}
+                </span>
+              </div>
+              <span class="flex-1 min-w-0 text-[12px] font-medium text-gray-700 dark:text-gray-200 truncate">
+                {{ mutualContactsSummary }}
+              </span>
+              <SolarIcon
+                name="chevronUp"
+                class="w-4 h-4 text-[#707579] flex-shrink-0 transition-transform duration-200"
+                :class="{ 'rotate-180': previewContactsExpanded }"
+              />
+            </button>
+            <div
+              v-if="previewContactsExpanded"
+              class="max-h-40 overflow-y-auto border-t border-black/[0.06] dark:border-white/[0.06] divide-y divide-black/[0.04] dark:divide-white/[0.04]"
+            >
+              <div
+                v-for="ct in previewContacts"
+                :key="ct.id"
+                class="px-3.5 py-2 flex items-center gap-2.5"
+              >
+                <MessengerAvatar :user="ct" size="xs" />
+                <span class="text-[13px] font-medium text-gray-800 dark:text-gray-100 truncate">
+                  {{ ct.name || ct.first_name || ct.username }}
+                </span>
+                <span v-if="ct.username" dir="ltr" class="ms-auto text-[11px] text-[#707579] truncate">
+                  @{{ ct.username }}
+                </span>
+              </div>
+            </div>
+          </div>
+
           <button
+            v-if="conversation?.join_request_pending"
+            type="button"
+            disabled
+            class="w-full py-3 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[14px] font-bold cursor-default"
+          >
+            {{ $t('messenger.joinRequestSentShort') }}
+          </button>
+          <button
+            v-else
             type="button"
             class="w-full py-3 rounded-2xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[15px] font-bold shadow-sm active:scale-[0.99] transition"
             @click="$emit('join-community', conversation)"
           >
-            {{ isChannel ? $t('messenger.joinChannel') : $t('messenger.joinGroup') }}
+            {{ conversation?.join_approval_required
+              ? $t('messenger.requestJoin')
+              : (isChannel ? $t('messenger.joinChannel') : $t('messenger.joinGroup')) }}
           </button>
         </div>
         <div v-else class="px-4 py-3 text-center text-xs text-gray-500 dark:text-gray-400 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -1213,10 +1213,7 @@
               class="p-1.5 -ms-1 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/10 text-[var(--tg-text-secondary)]"
               :aria-label="$t('messenger.back')"
             >
-              <svg class="w-5 h-5 rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M19 12H5" />
-                <path d="M12 19l-7-7 7-7" />
-              </svg>
+              <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
             </button>
             <h4 class="tg-pinned-view__title">
               {{ $t('messenger.pinnedMessagesCount', { count: pinnedCount }) }}
@@ -1254,6 +1251,7 @@
                 :tight="item.tight"
                 :show-avatar="item.showAvatar"
                 :avatar-user="item.avatarUser"
+                :pinned="!!item.pinned"
                 :chat-type="conversation?.type || 'private'"
                 :show-sender-name="isCommunity && !isChannel"
                 @toggle-select-album="toggleSelectAlbum"
@@ -1280,10 +1278,7 @@
                 <button @click.stop="jumpToPinned(item.message)"
                   :class="['absolute top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/25 dark:bg-black/40 backdrop-blur-sm text-white/90 hover:bg-black/35 flex-shrink-0', item.isMine ? 'ltr:left-2 rtl:right-2' : 'ltr:right-2 rtl:left-2']"
                   :title="$t('messenger.goToMessage')">
-                  <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" stroke-width="1.75"
-                    viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                  </svg>
+                  <SolarIcon name="arrowRight" class="w-4 h-4 rtl:-scale-x-100" />
                 </button>
               </div>
             </template>
@@ -1315,6 +1310,7 @@
     </template>
 
     <LocationPickerSheet
+      ref="locationPicker"
       :open="locationSheet.open"
       :initial-lat="locationSheet.lat"
       :initial-lng="locationSheet.lng"
@@ -1376,6 +1372,16 @@
       :actions="locationDeniedActions"
       @close="locationDenied.open = false"
       @select="onLocationDeniedSelect"
+    />
+
+    <CameraCaptureSheet
+      ref="cameraCaptureSheet"
+      :open="cameraSheet.open"
+      :loading="cameraSheet.loading"
+      :facing-mode="cameraSheet.facingMode"
+      @close="closeCameraSheet"
+      @capture="onCameraCaptured"
+      @switch-camera="switchCameraFacing"
     />
 
     <!-- Desktop hover emoji popover (click opens the fixed right sidebar). -->
@@ -1443,9 +1449,7 @@
       >
         <button type="button" class="tg-menu-item" @click="onForwardMenu('hide-sender')">
           <span class="tg-menu-item-glyph" aria-hidden="true">
-            <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path v-for="(d, di) in menuIconPaths(pendingForward?.dropAuthor ? 'eye' : 'eyeOff')" :key="'fe'+di" :d="d" />
-            </svg>
+            <SolarIcon :name="pendingForward?.dropAuthor ? 'eye' : 'eyeOff'" class="tg-menu-item-icon" />
           </span>
           <span class="tg-menu-item-label">{{
             pendingForward?.dropAuthor
@@ -1455,9 +1459,7 @@
         </button>
         <button type="button" class="tg-menu-item is-danger" @click="onForwardMenu('cancel')">
           <span class="tg-menu-item-glyph" aria-hidden="true">
-            <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path v-for="(d, di) in menuIconPaths('close')" :key="'fc'+di" :d="d" />
-            </svg>
+            <SolarIcon name="close" class="tg-menu-item-icon" />
           </span>
           <span class="tg-menu-item-label">{{ $t('messenger.cancelForward') }}</span>
         </button>
@@ -1479,9 +1481,10 @@ import LocationPickerSheet from './LocationPickerSheet.vue';
 import MediaComposerSheet from './MediaComposerSheet.vue';
 import MediaViewerOverlay from './MediaViewerOverlay.vue';
 import AttachMediaSheet from './AttachMediaSheet.vue';
+import CameraCaptureSheet from './CameraCaptureSheet.vue';
 import ReplyQuotePreview from './ReplyQuotePreview.vue';
+import SolarIcon from './SolarIcon.vue';
 import { openAfterPointerSettled } from './interactionManagers';
-import { iconPaths as menuIconPaths } from './messengerIcons';
 import { isChatLockedNow, isCommunityStaffRole } from './chatLock';
 import { applyFormatMarker, stripFormatMarkers } from './messageFormat';
 import {
@@ -1499,6 +1502,7 @@ import {
   extractAudioArtworkBlob,
   FILE_ACCEPT,
   GALLERY_ACCEPT,
+  getCameraStream,
   getMicrophoneStream,
   isGalleryMediaMessage,
   isMediaType,
@@ -1582,6 +1586,7 @@ export default {
     MediaComposerSheet,
     MediaViewerOverlay,
     AttachMediaSheet,
+    CameraCaptureSheet,
     ReplyQuotePreview,
     MediaAlbumBubble,
     EmptyChatGreeting,
@@ -1589,6 +1594,7 @@ export default {
     StickerPackSheet,
     StickerComposerSheet,
     StickerSettingsSheet,
+    SolarIcon,
   },
   props: {
     conversation: { type: Object, default: null },
@@ -1624,6 +1630,7 @@ export default {
       forwardMenuOpen: false,
       forwardMenuStyle: {},
       showMenu: false,
+      headerMenuStyle: {},
       searchMode: false,
       searchQuery: '',
       searchActiveQuery: '',
@@ -1665,6 +1672,7 @@ export default {
       revealLoading: false,
       trackedConvId: null,
       lastFirstId: null,
+      lastRealFirstId: null,
       lastLastId: null,
       lastLen: 0,
       pendingPrependHeight: null,
@@ -1687,11 +1695,14 @@ export default {
       // Pin confirm modal (checkbox to also pin for the partner).
       pinChoice: { open: false, message: null, forEveryone: false },
       lockClock: Date.now(),
+      retryingConnection: false,
       lockClockTimer: null,
       viewedIds: {},
       locationSheet: { open: false, lat: null, lng: null, accuracy: null },
-      locationDenied: { open: false, message: '', title: '' },
+      locationDenied: { open: false, message: '', title: '', kind: '' },
+      previewContactsExpanded: false,
       attachSheet: { open: false },
+      cameraSheet: { open: false, loading: false, facingMode: 'environment' },
       mediaCompose: {
         open: false,
         type: 'photo',
@@ -1877,12 +1888,20 @@ export default {
       return Math.max(0.18, Math.min(1, avg * 1.35));
     },
     locationDeniedActions() {
+      const kind = this.locationDenied.kind;
+      if (kind === 'mic-permission' || kind === 'mic-busy') {
+        return [{ label: this.$t('messenger.ok'), value: 'retry-mic', primary: true }];
+      }
+      if (kind === 'camera-permission' || kind === 'camera-busy') {
+        return [{ label: this.$t('messenger.ok'), value: 'retry-camera', primary: true }];
+      }
+      if (kind === 'location-permission') {
+        return [{ label: this.$t('messenger.locationTryAgain'), value: 'retry-location', primary: true }];
+      }
       if (this.locationDenied.title === this.$t('messenger.mediaVoice')) {
         return [{ label: this.$t('messenger.ok'), value: 'ok', primary: true }];
       }
-      return [
-        { label: this.$t('messenger.locationTryAgain'), value: 'retry', primary: true },
-      ];
+      return [{ label: this.$t('messenger.ok'), value: 'ok', primary: true }];
     },
     ...mapState(useMessengerStore, ['selectionMode', 'selectedIds', 'replyTo', 'settings', 'pendingForward']),
     ...mapState(useMessengerStore, [
@@ -2140,6 +2159,30 @@ export default {
     isChannel() {
       return this.conversation?.type === 'channel';
     },
+    isLockedPreview() {
+      return Boolean(this.conversation?.is_preview && this.conversation?.join_approval_required);
+    },
+    previewContacts() {
+      const list = this.conversation?.preview_contacts;
+      return Array.isArray(list) ? list : [];
+    },
+    previewContactsCount() {
+      return Number(this.conversation?.preview_contacts_count || this.previewContacts.length || 0);
+    },
+    mutualContactsSummary() {
+      const list = this.previewContacts;
+      const total = this.previewContactsCount;
+      if (!list.length) return '';
+      const first = list[0]?.name || list[0]?.first_name || list[0]?.username || '';
+      const second = list[1]?.name || list[1]?.first_name || list[1]?.username || '';
+      if (total <= 1) {
+        return this.$t('messenger.mutualContactsInGroupOne', { name: first });
+      }
+      if (total === 2 && second) {
+        return this.$t('messenger.mutualContactsInGroupTwo', { name: first, other: second });
+      }
+      return this.$t('messenger.mutualContactsInGroupMore', { name: first, count: total - 1 });
+    },
     profileMenuLabel() {
       if (this.isChannel) return this.$t('messenger.channelInfo');
       if (this.isCommunity) return this.$t('messenger.groupInfo');
@@ -2311,7 +2354,7 @@ export default {
           items.push({ label: this.$t('messenger.addGif'), icon: 'gif', value: 'add-gif' });
         }
       }
-      if (this.canMessengerFeature('pin_messages') && !m.deleted_at) {
+      if (this.canMessengerFeature('pin_messages') && !m.deleted_at && !m.pending && !m.failed && /^\d+$/.test(String(m.id ?? ''))) {
         if (this.isPinned(m.id)) {
           items.push({ label: this.$t('messenger.unpin'), icon: 'unpin', value: 'unpin' });
         } else {
@@ -2660,11 +2703,11 @@ export default {
       this.typingTimer = null;
     }
     this.teardownVoice(true);
+    this.closeCameraSheet();
     this.closeMediaCompose();
   },
   methods: {
     ...mapActions(useMessengerStore, ['setDraftText', 'clearDraftText']),
-    menuIconPaths,
     /** Match backend: edit_window_minutes <= 0 means unlimited. */
     isWithinEditWindow(message) {
       const minutes = Number(this.messengerLimits?.edit_window_minutes) || 0;
@@ -3343,13 +3386,7 @@ export default {
     onAttachSelect(value) {
       if (value === 'camera') {
         this.attachSheet.open = false;
-        this.$nextTick(() => {
-          const el = this.$refs.cameraInput;
-          if (el) {
-            el.value = '';
-            el.click();
-          }
-        });
+        this.openLiveCamera('environment');
         return;
       }
       this.attachSheet.open = false;
@@ -3371,6 +3408,73 @@ export default {
       if (!file) return;
       // Camera is photo-only → open composer preview like a gallery photo.
       this.onFilePicked('gallery', { target: { files: [file] } });
+    },
+    async openLiveCamera(facingMode = 'environment') {
+      const targetFacing = facingMode === 'user' ? 'user' : 'environment';
+      // Call getUserMedia synchronously in the click stack so mobile/desktop browsers prompt immediately.
+      let streamPromise;
+      try {
+        streamPromise = getCameraStream(targetFacing);
+      } catch (err) {
+        streamPromise = Promise.reject(err);
+      }
+      this.cameraSheet = { open: true, loading: true, facingMode: targetFacing };
+      try {
+        const stream = await streamPromise;
+        if (!this.cameraSheet.open || this.cameraSheet.facingMode !== targetFacing) {
+          stream?.getTracks?.().forEach((t) => {
+            try { t.stop(); } catch { /* noop */ }
+          });
+          return;
+        }
+        this.cameraSheet.loading = false;
+        await this.$nextTick();
+        this.$refs.cameraCaptureSheet?.attachStream(stream);
+      } catch (e) {
+        this.closeCameraSheet();
+        await this.handleCameraError(e);
+      }
+    },
+    switchCameraFacing() {
+      const nextMode = this.cameraSheet.facingMode === 'user' ? 'environment' : 'user';
+      this.$refs.cameraCaptureSheet?.stopStream?.();
+      this.openLiveCamera(nextMode);
+    },
+    closeCameraSheet() {
+      this.$refs.cameraCaptureSheet?.stopStream?.();
+      this.cameraSheet = { ...this.cameraSheet, open: false, loading: false };
+    },
+    onCameraCaptured(file) {
+      this.closeCameraSheet();
+      if (!file) return;
+      this.onFilePicked('gallery', { target: { files: [file] } });
+    },
+    async handleCameraError(e) {
+      const name = e?.name || '';
+      const permState = await this.queryPermissionState('camera');
+      let message = this.$t('messenger.cameraPermissionDenied');
+      let kind = 'camera-permission';
+      if (name === 'NotSupportedError' || name === 'TypeError') {
+        message = this.$t('messenger.cameraUnsupported');
+        kind = '';
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        message = this.$t('messenger.cameraNotFound');
+        kind = '';
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        message = this.$t('messenger.cameraBusy');
+        kind = 'camera-busy';
+      } else if (name === 'SecurityError') {
+        message = this.$t('messenger.cameraInsecureContext');
+        kind = '';
+      } else if (permState === 'denied') {
+        message = this.$t('messenger.cameraPermissionBlockedHint');
+      }
+      this.locationDenied = {
+        open: true,
+        title: this.$t('messenger.camera'),
+        message,
+        kind,
+      };
     },
     dragHasFiles(dt) {
       if (!dt) return false;
@@ -4127,21 +4231,28 @@ export default {
         this.teardownVoice(true);
         const name = e?.name || '';
         let message = this.$t('messenger.voicePermissionDenied');
+        let kind = 'mic-permission';
         if (name === 'NotSupportedError' || name === 'TypeError') {
           message = this.$t('messenger.voiceUnsupported');
+          kind = '';
         } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
           message = this.$t('messenger.voiceNoMic');
+          kind = '';
         } else if (name === 'NotReadableError' || name === 'TrackStartError') {
           message = this.$t('messenger.voiceMicBusy');
+          kind = 'mic-busy';
         } else if (name === 'SecurityError') {
           message = this.$t('messenger.voiceInsecureContext');
+          kind = '';
         } else if (name !== 'NotAllowedError' && name !== 'PermissionDeniedError') {
           message = this.$t('messenger.voiceUnsupported');
+          kind = '';
         }
         this.locationDenied = {
           open: true,
           title: this.$t('messenger.mediaVoice'),
           message,
+          kind,
         };
       }
     },
@@ -4171,32 +4282,32 @@ export default {
         this.voiceAnalyser = analyser;
         try { ctx.resume(); } catch (e) { /* noop */ }
         const data = new Uint8Array(analyser.frequencyBinCount);
-        const tick = () => {
+        const bars = 36;
+        let lastShiftAt = 0;
+        const tick = (now) => {
           if (!this.voiceRecording || this.voicePaused || !this.voiceAnalyser) {
             this.voiceAnimFrame = null;
             return;
           }
           this.voiceAnalyser.getByteFrequencyData(data);
-          const bars = 36;
-          const step = Math.max(1, Math.floor(data.length / bars));
-          const peaks = [];
-          for (let i = 0; i < bars; i += 1) {
-            let sum = 0;
-            for (let j = 0; j < step; j += 1) sum += data[i * step + j] || 0;
-            // Emphasize mid-band energy for a Telegram-like lively wave.
-            const raw = (sum / step) / 160;
-            peaks.push(Math.max(0.1, Math.min(1, raw ** 0.85)));
+          // Speech-band energy (bins 1..20) for Telegram-style scrolling amplitude bars.
+          const endBin = Math.min(data.length, 22);
+          let sum = 0;
+          for (let j = 1; j < endBin; j += 1) sum += data[j] || 0;
+          const level = Math.max(0.12, Math.min(1, ((sum / Math.max(1, endBin - 1)) / 135) ** 0.8));
+
+          if (!this.voiceLivePeaks || this.voiceLivePeaks.length !== bars) {
+            this.voiceLivePeaks = Array.from({ length: bars }, (_, i) => 0.14 + ((i * 7) % 5) * 0.03);
           }
-          // Scroll previous frame slightly so the wave feels continuous.
-          const prev = this.voiceLivePeaks || [];
-          if (prev.length === bars) {
-            const mixed = peaks.map((p, i) => {
-              const shift = prev[(i + 1) % bars] || p;
-              return Math.max(0.1, Math.min(1, p * 0.72 + shift * 0.28));
-            });
-            this.voiceLivePeaks = mixed;
+          if (!lastShiftAt || (now - lastShiftAt) >= 65) {
+            lastShiftAt = now;
+            const next = this.voiceLivePeaks.slice(1);
+            next.push(level);
+            this.voiceLivePeaks = next;
           } else {
-            this.voiceLivePeaks = peaks;
+            const next = [...this.voiceLivePeaks];
+            next[bars - 1] = Math.max(next[bars - 1] || 0.12, level);
+            this.voiceLivePeaks = next;
           }
           this.voiceAnimFrame = requestAnimationFrame(tick);
         };
@@ -4649,13 +4760,27 @@ export default {
         accuracy: null,
       };
     },
-    showLocationError(err) {
+    async queryPermissionState(name) {
+      try {
+        if (typeof navigator === 'undefined' || !navigator.permissions?.query) return null;
+        const status = await navigator.permissions.query({ name });
+        return status?.state || null;
+      } catch (e) {
+        return null;
+      }
+    },
+    async showLocationError(err) {
       const code = err?.code;
       let message = this.$t('messenger.locationUnavailable');
+      let kind = 'location-permission';
       if (code === GEO_ERROR.DENIED) {
-        message = this.$t('messenger.locationPermissionDenied');
+        const permState = await this.queryPermissionState('geolocation');
+        message = permState === 'denied'
+          ? this.$t('messenger.locationPermissionBlockedHint')
+          : this.$t('messenger.locationPermissionDenied');
       } else if (code === GEO_ERROR.UNSUPPORTED) {
         message = this.$t('messenger.locationUnsupported');
+        kind = '';
       } else if (code === GEO_ERROR.TIMEOUT) {
         message = this.$t('messenger.locationTimeout');
       }
@@ -4663,15 +4788,74 @@ export default {
         open: true,
         title: this.$t('messenger.locationPermissionTitle'),
         message,
+        kind,
       };
     },
-    onLocationDeniedSelect(value) {
-      this.locationDenied.open = false;
-      if (value === 'retry' && this.locationSheet.open) {
-        // User can tap the my-location button again; keep picker open.
+    async onLocationDeniedSelect(value) {
+      if (value === 'retry-mic') {
+        // Call getUserMedia synchronously in the click handler stack so mobile
+        // and desktop browsers open the native OS/browser permission prompt.
+        let streamPromise;
+        try {
+          streamPromise = getMicrophoneStream();
+        } catch (err) {
+          streamPromise = Promise.reject(err);
+        }
+        this.locationDenied = { open: false, message: '', title: '', kind: '' };
+        try {
+          const stream = await streamPromise;
+          if (stream && typeof stream.getTracks === 'function') {
+            stream.getTracks().forEach((t) => t.stop());
+          }
+        } catch (e) {
+          const name = e?.name || '';
+          const permState = await this.queryPermissionState('microphone');
+          let message = this.$t('messenger.voicePermissionDenied');
+          let kind = 'mic-permission';
+          if (name === 'NotSupportedError' || name === 'TypeError') {
+            message = this.$t('messenger.voiceUnsupported');
+            kind = '';
+          } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+            message = this.$t('messenger.voiceNoMic');
+            kind = '';
+          } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+            message = this.$t('messenger.voiceMicBusy');
+            kind = 'mic-busy';
+          } else if (name === 'SecurityError') {
+            message = this.$t('messenger.voiceInsecureContext');
+            kind = '';
+          } else if (permState === 'denied') {
+            message = this.$t('messenger.voicePermissionBlockedHint');
+          }
+          this.locationDenied = {
+            open: true,
+            title: this.$t('messenger.mediaVoice'),
+            message,
+            kind,
+          };
+        }
         return;
       }
-      if (value === 'retry') this.$nextTick(() => this.onShareLocation());
+
+      if (value === 'retry-camera') {
+        const facing = this.cameraSheet.facingMode || 'environment';
+        this.locationDenied = { open: false, message: '', title: '', kind: '' };
+        this.openLiveCamera(facing);
+        return;
+      }
+
+      if (value === 'retry-location' || value === 'retry') {
+        this.locationDenied = { open: false, message: '', title: '', kind: '' };
+        if (this.locationSheet.open && this.$refs.locationPicker?.goToMyLocation) {
+          // Trigger geolocation synchronously inside the user gesture stack.
+          this.$refs.locationPicker.goToMyLocation({ silent: false });
+          return;
+        }
+        this.onShareLocation();
+        return;
+      }
+
+      this.locationDenied = { open: false, message: '', title: '', kind: '' };
     },
     closeLocationSheet() {
       this.locationSheet = { open: false, lat: null, lng: null, accuracy: null };
@@ -4680,6 +4864,7 @@ export default {
       const lat = payload?.lat ?? this.locationSheet.lat;
       const lng = payload?.lng ?? this.locationSheet.lng;
       const accuracy = payload?.accuracy ?? this.locationSheet.accuracy;
+      const livePeriod = payload?.live_period || null;
       if (lat == null || lng == null) return;
       this.closeLocationSheet();
       this.atBottom = true;
@@ -4690,6 +4875,7 @@ export default {
           lat,
           lng,
           accuracy: accuracy != null ? Math.round(accuracy * 10) / 10 : null,
+          ...(livePeriod ? { is_live: true, live_period: livePeriod } : {}),
         },
       });
     },
@@ -4952,8 +5138,22 @@ export default {
     setRevealLoading(v) {
       this.revealLoading = !!v;
     },
+    async onRetryConnection() {
+      if (this.retryingConnection) return;
+      this.retryingConnection = true;
+      try {
+        await this.messengerStore.retryConnectionAction();
+      } catch (e) {
+        /* header status updates via store */
+      } finally {
+        setTimeout(() => {
+          this.retryingConnection = false;
+        }, 450);
+      }
+    },
     isPinned(id) {
-      return this.pinnedList.some((m) => m.id === id);
+      if (id == null) return false;
+      return this.pinnedList.some((m) => m.id === id || (Number.isFinite(Number(id)) && Number(m.id) === Number(id)));
     },
     // Pin entry point from the context menu: in a private chat show a confirm
     // with a checkbox to also pin for the partner; Saved Messages pins directly.
@@ -4986,18 +5186,27 @@ export default {
         forEveryone,
         message: m,
         conversationId: this.conversation.id,
-      }).catch(() => {});
+      }).catch((e) => {
+        const detail = e?.response?.data?.message || e?.message || 'سنجاق پیام ناموفق بود';
+        this.$emit('action-error', detail);
+      });
     },
     unpinOne(m) {
       if (!m || !this.conversation) return;
       this.messengerStore.unpinMessageAction({
         messageId: m.id,
         conversationId: this.conversation.id,
-      }).catch(() => {});
+      }).catch((e) => {
+        const detail = e?.response?.data?.message || e?.message || 'برداشتن سنجاق پیام ناموفق بود';
+        this.$emit('action-error', detail);
+      });
     },
     unpinAll() {
       if (!this.conversation) return;
-      this.messengerStore.unpinAllAction(this.conversation.id).catch(() => {});
+      this.messengerStore.unpinAllAction(this.conversation.id).catch((e) => {
+        const detail = e?.response?.data?.message || e?.message || 'برداشتن همه سنجاق‌ها ناموفق بود';
+        this.$emit('action-error', detail);
+      });
       this.pinnedSheetOpen = false;
     },
     openPinnedSheet() {
@@ -5305,8 +5514,54 @@ export default {
       }
       if (!this.showMenu) return;
       const wrap = this.$refs.headerMenuWrap;
-      if (wrap && wrap.contains(e.target)) return;
+      const panel = this.$refs.headerMenuPanel;
+      if ((wrap && wrap.contains(e.target)) || (panel && panel.contains(e.target))) return;
       this.showMenu = false;
+    },
+    toggleHeaderMenu() {
+      if (this.showMenu) {
+        this.showMenu = false;
+        return;
+      }
+      this.positionHeaderMenu();
+      this.showMenu = true;
+      this.$nextTick(() => {
+        this.positionHeaderMenu();
+        requestAnimationFrame(() => this.positionHeaderMenu());
+      });
+    },
+    positionHeaderMenu() {
+      const btn = this.$refs.headerMenuBtn;
+      if (!btn || typeof window === 'undefined') return;
+      const rect = btn.getBoundingClientRect();
+      const panel = this.$refs.headerMenuPanel;
+      const pad = 10;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const maxW = Math.min(256, vw - pad * 2);
+      const natural = panel?.scrollWidth || panel?.offsetWidth || 0;
+      const menuW = Math.min(Math.max(natural, 210), maxW);
+      const menuH = panel?.offsetHeight || 240;
+      const rtl = document.documentElement.dir === 'rtl';
+
+      // Open inward: in RTL the 3-dot button is on the left, so grow right (left = rect.left);
+      // in LTR the button is on the right, so grow left (left = rect.right - menuW).
+      let left = rtl ? rect.left : rect.right - menuW;
+      left = Math.max(pad, Math.min(left, vw - menuW - pad));
+
+      let top = rect.bottom + 6;
+      if (top + menuH > vh - pad) {
+        top = Math.max(pad, rect.top - menuH - 6);
+      }
+
+      this.headerMenuStyle = {
+        position: 'fixed',
+        left: `${Math.round(left)}px`,
+        top: `${Math.round(top)}px`,
+        right: 'auto',
+        bottom: 'auto',
+        zIndex: 2000000150,
+      };
     },
     toggleForwardMenu() {
       if (this.forwardMenuOpen) {
@@ -5876,6 +6131,7 @@ export default {
         }, 800);
       };
       refresh(this.$refs.emojiPicker);
+      refresh(this.$refs.emojiHoverPicker);
       this.$emit('sticker-packs-changed', payload);
     },
     onOpenStickerPack(payload) {
@@ -5965,14 +6221,12 @@ export default {
       this.onSendStickerFromPanel(payload);
     },
     onStickerPackChanged(payload) {
-      const picker = this.$refs.emojiPicker;
-      if (!picker || typeof picker.refreshStickerPacks !== 'function') return;
-      // After uninstall, do not immediately re-sync owned packs back into "installed".
-      if (payload?.action === 'uninstall') {
-        picker.refreshStickerPacks({ sync: false });
-        return;
-      }
-      picker.refreshStickerPacks({ sync: true });
+      const sync = payload?.action !== 'uninstall' && payload?.action !== 'delete' && payload?.action !== 'delete-sticker';
+      [this.$refs.emojiPicker, this.$refs.emojiHoverPicker].forEach((picker) => {
+        if (picker && typeof picker.refreshStickerPacks === 'function') {
+          picker.refreshStickerPacks({ sync });
+        }
+      });
     },
     onEmptyChatGreet(variant) {
       if (!variant?.emoji) return;
@@ -6020,14 +6274,26 @@ export default {
       let blob = null;
       let mime = 'image/png';
       let name = `sticker-${payload.id || 'x'}.png`;
-      if (payload.kind === 'image' && payload.src) {
+      if (payload.kind === 'image' && payload.id) {
         try {
-          if (String(payload.src).startsWith('data:') || String(payload.src).startsWith('blob:')) {
-            const res = await fetch(payload.src);
+          const { getCachedStickerBlob } = await import('./stickerGifLibrary');
+          blob = await getCachedStickerBlob(payload.id);
+        } catch (e) {
+          blob = null;
+        }
+      }
+      if (!blob && payload.kind === 'image' && payload.src) {
+        try {
+          const srcStr = String(payload.src);
+          if (srcStr.startsWith('data:') || srcStr.startsWith('blob:')) {
+            const res = await fetch(srcStr);
             blob = await res.blob();
-          } else if (/^https?:\/\//i.test(String(payload.src))) {
-            const res = await fetch(payload.src, { mode: 'cors', credentials: 'omit' });
+          } else if (srcStr.startsWith('/')) {
+            const res = await fetch(srcStr, { credentials: 'same-origin' });
             if (res.ok) blob = await res.blob();
+          } else if (/^https?:\/\//i.test(srcStr)) {
+            const res = await fetch(srcStr, { mode: 'cors', credentials: 'omit' }).catch(() => fetch(srcStr));
+            if (res && res.ok) blob = await res.blob();
           }
           if (blob) {
             mime = blob.type || 'image/png';
@@ -6158,13 +6424,8 @@ export default {
       }
       if (item.value === 'reply') this.onReply(m);
       else if (item.value === 'copy') {
-        if (m.type === 'location' && m.meta?.lat != null && m.meta?.lng != null) {
-          this.copyText(mapsUrl(m.meta.lat, m.meta.lng));
-        } else if (isMediaType(m.type)) {
-          this.copyText((m.body || '').trim() || this.$t(mediaTypeLabelKey(m.type)));
-        } else {
-          this.copyText(m.body || '');
-        }
+        const text = this.formatMessageForCopy(m);
+        if (text) this.copyText(text);
       }
       else if (item.value === 'forward') {
         this.$emit('open-forward', { messageIds: [m.id], dropAuthor: false });
@@ -6352,6 +6613,16 @@ export default {
       this.exitSelection();
       await this.saveMessagesToSaved(ids, messages);
     },
+    formatMessageForCopy(m) {
+      if (!m) return '';
+      if (m.type === 'location' && m.meta?.lat != null && m.meta?.lng != null) {
+        return mapsUrl(m.meta.lat, m.meta.lng);
+      }
+      if (isMediaType(m.type)) {
+        return (m.body || '').trim() || this.$t(mediaTypeLabelKey(m.type));
+      }
+      return String(m.body || '').trim();
+    },
     async saveMessagesToSaved(ids, messages) {
       const list = (ids || []).filter((id) => id != null && Number(id) > 0);
       if (!list.length) return;
@@ -6365,14 +6636,21 @@ export default {
           dropAuthor: false,
           sourceMessages: sources.length ? sources : messages || [],
         });
+        this.$emit('saved-to-saved', { conversationId: conv.id, count: list.length });
       } catch (e) {
         const detail = e?.response?.data?.message || e?.message || e;
         console.warn('[messenger] save to Saved Messages failed', detail, e?.response?.status);
+        this.$emit('action-error', detail);
       }
     },
     copySelected() {
-      const text = this.selectedMessages.map((m) => m.body).filter(Boolean).join('\n');
-      this.copyText(text);
+      const text = this.selectedMessages
+        .map((m) => this.formatMessageForCopy(m))
+        .filter(Boolean)
+        .join('\n');
+      if (text) {
+        this.copyText(text);
+      }
       this.exitSelection();
     },
     forwardSelected() {
@@ -6385,15 +6663,39 @@ export default {
       this.$emit('request-delete-selected', [...this.selectedIds]);
     },
     copyText(text) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).catch(() => { });
-      } else {
+      const value = String(text ?? '');
+      if (!value) return;
+      const fallbackCopy = () => {
+        if (typeof document === 'undefined') return false;
         const ta = document.createElement('textarea');
-        ta.value = text;
+        ta.value = value;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.opacity = '0';
         document.body.appendChild(ta);
+        ta.focus();
         ta.select();
-        try { document.execCommand('copy'); } catch (e) { /* noop */ }
+        try {
+          ta.setSelectionRange(0, value.length);
+        } catch (e) { /* noop */ }
+        let ok = false;
+        try { ok = !!document.execCommand('copy'); } catch (e) { ok = false; }
         document.body.removeChild(ta);
+        if (ok) this.$emit('copied');
+        return ok;
+      };
+      if (
+        typeof window !== 'undefined' &&
+        window.isSecureContext &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === 'function'
+      ) {
+        navigator.clipboard.writeText(value)
+          .then(() => { this.$emit('copied'); })
+          .catch(() => fallbackCopy());
+      } else {
+        fallbackCopy();
       }
     },
     scrollToBottom(smooth = false) {
@@ -6639,6 +6941,7 @@ export default {
         this.pendingPrependHeight = null;
         this.atBottom = true;
         this.lastFirstId = newFirstId;
+        this.lastRealFirstId = newMsgs.find((m) => Number(m?.id) > 0)?.id ?? newFirstId;
         this.lastLastId = newLastId;
         this.lastLen = newLen;
         this.$nextTick(() => { this.scrollToBottom(); this.focusInput(); });
@@ -6647,7 +6950,8 @@ export default {
 
       // 2) Older messages prepended (load-more) → keep the viewport anchored
       //    relative to where the user currently is (even if they left the top).
-      if (this.loadingMore && newFirstId !== this.lastFirstId && newLen > this.lastLen) {
+      const realFirst = newMsgs.find((m) => Number(m?.id) > 0)?.id ?? newFirstId;
+      if (this.loadingMore && (newFirstId !== this.lastFirstId || realFirst !== this.lastRealFirstId || newLen > this.lastLen)) {
         const prevHeight = this.pendingPrependHeight;
         const elNow = this.$refs.scrollBox;
         // Capture scroll BEFORE the DOM grows — then add the prepended delta so
@@ -6664,10 +6968,12 @@ export default {
           this.pendingPrependHeight = null;
         });
         this.lastFirstId = newFirstId;
+        this.lastRealFirstId = realFirst;
         this.lastLastId = newLastId;
         this.lastLen = newLen;
         return;
       }
+      this.lastRealFirstId = realFirst;
 
       // 3) New message(s) appended at the bottom.
       if (newLen > this.lastLen && newLastId !== this.lastLastId) {
@@ -7052,7 +7358,7 @@ export default {
   -webkit-tap-highlight-color: transparent;
 }
 .sel-action:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: rgba(51, 144, 236, 0.1);
   color: #3390ec;
 }
 .sel-action:active:not(:disabled) {
@@ -7062,7 +7368,7 @@ export default {
   color: #8b98a5;
 }
 .dark .sel-action:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(106, 178, 242, 0.12);
   color: #6ab2f2;
 }
 .sel-action:disabled {
@@ -7073,9 +7379,15 @@ export default {
 .sel-action--danger:hover {
   color: #e53935;
 }
+.sel-action--danger:hover {
+  background: rgba(229, 57, 53, 0.1);
+}
 .dark .sel-action--danger,
 .dark .sel-action--danger:hover {
   color: #f07178;
+}
+.dark .sel-action--danger:hover {
+  background: rgba(240, 113, 120, 0.12);
 }
 
 /* Selection ↔ chat header: same slot height, slide swap (out-in). */
@@ -8254,14 +8566,15 @@ export default {
 .voice-trim-bar {
   flex: 1 1 0;
   width: 0;
-  min-width: 0;
-  max-width: 1.5px;
+  min-width: 2px;
+  max-width: 2.5px;
   align-self: center;
   border-radius: 99px;
   background: #3390ec;
-  opacity: 0.9;
-  min-height: 10%;
-  margin-inline: 0.35px;
+  opacity: 0.92;
+  min-height: 12%;
+  margin-inline: 0.75px;
+  transition: height 75ms ease-out;
 }
 .voice-trim-bar.is-out {
   opacity: 0.18;

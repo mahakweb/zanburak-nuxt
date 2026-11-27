@@ -227,7 +227,12 @@
             :disabled="busy || !canSend"
             :aria-label="$t('messenger.send')"
             :title="$t('messenger.send')"
-            @click="onSendEdited"
+            @pointerdown="onSendBtnPointerDown"
+            @pointerup="onSendBtnPointerUp"
+            @pointercancel="onSendBtnPointerUp"
+            @pointerleave="onSendBtnPointerUp"
+            @contextmenu.prevent="menuOpen = true"
+            @click="onSendBtnClick"
           >
             <span v-if="busy" class="text-[10px] font-semibold tabular-nums tracking-tight">{{ exportPct > 0 ? `${exportPct}%` : '…' }}</span>
             <svg v-else class="w-4 h-4 rtl:-scale-x-100" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -252,10 +257,10 @@
           </div>
           <div v-else-if="activeType === 'photo' && activePreviewUrl" class="mc-stage w-full h-full relative overflow-hidden">
             <vue-cropper
-              v-show="!paintMode && !filterMode"
+              v-if="!paintMode && !filterMode"
               ref="cropper"
               :key="`photo-${activeItemId}-${cropperKey}`"
-              :src="activePreviewUrl"
+              :src="activeCropperSrc"
               :aspect-ratio="aspectRatioValue"
               :view-mode="1"
               :drag-mode="'move'"
@@ -305,6 +310,7 @@
                   @load="onPaintBaseLoad"
                 />
                 <MediaPaintOverlay
+                  ref="paintOverlay"
                   v-model="paintState"
                   :tool="paintTool"
                   :color="paintColor"
@@ -412,7 +418,7 @@
                   class="mc-emoji"
                   :class="{ on: paintEmoji === em }"
                   @click="paintEmoji = em"
-                >{{ em }}</button>
+                ><img :src="emojiImgUrl(em)" :alt="em" class="w-5 h-5 mx-auto object-contain" loading="lazy" @error="onEmojiImgError($event, em)" /></button>
               </div>
             </div>
 
@@ -512,7 +518,7 @@
             <div class="mc-trim-wrap mb-3" dir="ltr">
               <div class="mc-trim-meta">
                 <span>{{ formatDuration(trimStart) }}</span>
-                <span class="mc-trim-len">{{ formatDuration(Math.max(0, trimEnd - trimStart)) }}</span>
+                <span class="mc-trim-len">{{ formatDuration(videoCurrent) }} / {{ formatDuration(Math.max(0, trimEnd - trimStart)) }}</span>
                 <span>{{ formatDuration(trimEnd) }}</span>
               </div>
               <div class="mc-trim" @pointerdown="onTrimPointerDown">
@@ -685,6 +691,7 @@ import {
   videoNeedsProcessing,
 } from './mediaEdit';
 import MediaPaintOverlay from './MediaPaintOverlay.vue';
+import { emojiImgUrl, onEmojiImgError } from './emojiRender';
 import {
   PAINT_COLORS,
   PAINT_THICKNESSES,
@@ -886,6 +893,9 @@ export default {
     },
     activePreviewUrl() {
       return this.activeItem?.previewUrl || this.previewUrl;
+    },
+    activeCropperSrc() {
+      return this.activeItem?.bakedPaintUrl || this.activePreviewUrl;
     },
     activeFile() {
       return this.activeItem?.file || this.file;
@@ -1178,6 +1188,7 @@ export default {
           file: it.file,
           fileName: it.fileName || it.file?.name || 'media',
           previewUrl: it.previewUrl || '',
+          bakedPaintUrl: '',
           size: it.size || it.file?.size || 0,
           duration: it.duration ?? null,
           width: it.width ?? null,
@@ -1390,13 +1401,44 @@ export default {
         top: `${(ch - h) / 2}px`,
       };
     },
-    exitPaintMode() {
-      this.paintMode = false;
+    async exitPaintMode() {
+      this.$refs.paintOverlay?.commitText?.();
       if (this.activeItem?.draft) {
         this.activeItem.draft.paint = clonePaintState(this.paintState);
       }
+      await this.rebuildBakedPaintPreview();
+      this.paintMode = false;
+      this.cropperKey += 1;
       this.$nextTick(() => this.applyCropperFilter());
     },
+    async rebuildBakedPaintPreview() {
+      const item = this.activeItem;
+      if (!item || item.type !== 'photo') return;
+      if (item.bakedPaintUrl) {
+        try { URL.revokeObjectURL(item.bakedPaintUrl); } catch (e) { /* noop */ }
+        item.bakedPaintUrl = '';
+      }
+      if (!paintHasEdits(this.paintState) || !item.previewUrl) return;
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = item.previewUrl;
+        });
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth || img.width || 1;
+        c.height = img.naturalHeight || img.height || 1;
+        c.getContext('2d').drawImage(img, 0, 0);
+        const out = applyPaintToCanvas(c, this.paintState) || c;
+        const blob = await new Promise((resolve) => out.toBlob((b) => resolve(b), 'image/png'));
+        if (blob) {
+          item.bakedPaintUrl = URL.createObjectURL(blob);
+        }
+      } catch (e) { /* keep unbaked fallback */ }
+    },
+    emojiImgUrl,
+    onEmojiImgError,
     lockBodyScroll() {
       if (typeof document === 'undefined' || this.bodyLock) return;
       const scrollY = window.scrollY || window.pageYOffset || 0;
@@ -1694,11 +1736,7 @@ export default {
       };
       let mode = handle || 'playhead';
       if (!handle) {
-        const p = pctFromX(e.clientX);
-        const d = this.videoDuration || 1;
-        const t = p * d;
-        const mid = (this.trimStart + this.trimEnd) / 2;
-        mode = t < mid ? 'start' : 'end';
+        mode = 'playhead';
       }
       const move = (ev) => {
         const d = this.videoDuration || 1;
@@ -1709,8 +1747,14 @@ export default {
           this.trimEnd = Math.min(d, Math.max(this.trimStart + 0.2, t));
         }
         const el = this.$refs.videoEl;
-        if (el && mode !== 'playhead') {
-          el.currentTime = mode === 'start' ? this.trimStart : this.trimEnd;
+        if (el) {
+          if (mode === 'playhead') {
+            const clamped = Math.max(this.trimStart, Math.min(this.trimEnd || d, t));
+            el.currentTime = clamped;
+            this.videoCurrent = clamped;
+          } else {
+            el.currentTime = mode === 'start' ? this.trimStart : this.trimEnd;
+          }
         }
         this.syncVideoDraft();
       };
@@ -1740,10 +1784,34 @@ export default {
     videoOpts() {
       return this.compress ? VIDEO_COMPRESS : VIDEO_ORIGINAL;
     },
+    onSendBtnPointerDown() {
+      if (this.busy || !this.canSend) return;
+      if (this._sendHoldTimer) clearTimeout(this._sendHoldTimer);
+      this._sendHoldFired = false;
+      this._sendHoldTimer = setTimeout(() => {
+        this._sendHoldTimer = null;
+        this._sendHoldFired = true;
+        this.menuOpen = true;
+      }, 420);
+    },
+    onSendBtnPointerUp() {
+      if (this._sendHoldTimer) {
+        clearTimeout(this._sendHoldTimer);
+        this._sendHoldTimer = null;
+      }
+    },
+    onSendBtnClick() {
+      if (this._sendHoldFired) {
+        this._sendHoldFired = false;
+        return;
+      }
+      this.onSendEdited();
+    },
     async onSendEdited() {
       if (this.busy || !this.canSend) return;
       this.menuOpen = false;
-      if (this.paintMode) this.exitPaintMode();
+      this.$refs.paintOverlay?.commitText?.();
+      if (this.paintMode) await this.exitPaintMode();
       if (this.filterMode) this.exitFilterMode();
       this.saveActiveDraft();
 
@@ -1889,34 +1957,34 @@ export default {
       } else if (item.croppedCanvas) {
         canvas = item.croppedCanvas;
       }
-      // Crop + filter first (non-destructive paint stays as layers until here).
-      let exported = await exportFilteredImage(canvas || item.previewUrl, {
+      let baseSource = canvas || item.previewUrl;
+      const alreadyBaked = !!(item.bakedPaintUrl && (isActive && !this.paintMode));
+      if (paintHasEdits(draft.paint) && !alreadyBaked) {
+        try {
+          let paintBase = canvas;
+          if (!paintBase && item.previewUrl) {
+            const img = await new Promise((resolve, reject) => {
+              const el = new Image();
+              el.onload = () => resolve(el);
+              el.onerror = reject;
+              el.src = item.previewUrl;
+            });
+            paintBase = document.createElement('canvas');
+            paintBase.width = img.naturalWidth || img.width || 1;
+            paintBase.height = img.naturalHeight || img.height || 1;
+            paintBase.getContext('2d').drawImage(img, 0, 0);
+          }
+          if (paintBase) {
+            baseSource = applyPaintToCanvas(paintBase, draft.paint) || paintBase;
+          }
+        } catch (e) { /* keep baseSource */ }
+      }
+      const exported = await exportFilteredImage(baseSource, {
         filterId: draft.filterId || 'original',
         fileName: item.fileName || 'photo.jpg',
         quality: opts.quality,
         maxEdge: opts.maxEdge,
       });
-      if (paintHasEdits(draft.paint) && exported?.previewUrl) {
-        try {
-          const img = await new Promise((resolve, reject) => {
-            const el = new Image();
-            el.onload = () => resolve(el);
-            el.onerror = reject;
-            el.src = exported.previewUrl;
-          });
-          const c = document.createElement('canvas');
-          c.width = img.naturalWidth || img.width;
-          c.height = img.naturalHeight || img.height;
-          c.getContext('2d').drawImage(img, 0, 0);
-          const withPaint = applyPaintToCanvas(c, draft.paint) || c;
-          exported = await exportFilteredImage(withPaint, {
-            filterId: 'original',
-            fileName: item.fileName || 'photo.jpg',
-            quality: opts.quality,
-            maxEdge: opts.maxEdge,
-          });
-        } catch (e) { /* keep unpainted export */ }
-      }
       return {
         type: 'photo',
         file: exported.file,
@@ -2521,22 +2589,25 @@ export default {
   border-radius: 2px;
 }
 .mc-tool {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.72);
-  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
 }
 .mc-tool:active {
   transform: scale(0.94);
 }
 .mc-tool.active {
-  background: rgba(255, 255, 255, 0.12);
+  background: #3390ec;
+  border-color: #3390ec;
   color: #fff;
+  box-shadow: 0 2px 10px rgba(51, 144, 236, 0.35);
 }
 .mc-tool-sep {
   width: 1px;
@@ -2661,12 +2732,12 @@ export default {
 .mc-trim-handle {
   position: absolute;
   top: 50%;
-  width: 2.5px;
-  height: 16px;
+  width: 8px;
+  height: 22px;
   transform: translate(-50%, -50%);
-  border-radius: 2px;
+  border-radius: 4px;
   background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
   cursor: ew-resize;
   z-index: 3;
 }

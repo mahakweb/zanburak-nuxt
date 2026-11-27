@@ -1,4 +1,4 @@
-import { useRequestHeaders } from '#app'
+import { tryUseNuxtApp, useCookie, useRequestHeaders } from '#app'
 
 /**
  * Auth token persistence for Nuxt SSR + client.
@@ -68,8 +68,14 @@ export function getAuthTokenSync() {
     return null
   }
 
+  const nuxtApp = tryUseNuxtApp()
+  if (!nuxtApp) return null
+  const rawCookie = nuxtApp.ssrContext?.event?.node?.req?.headers?.cookie
+  if (rawCookie) {
+    return readTokenFromCookieString(rawCookie)
+  }
   try {
-    const headers = useRequestHeaders(['cookie'])
+    const headers = nuxtApp.runWithContext(() => useRequestHeaders(['cookie']))
     return readTokenFromCookieString(headers.cookie || '')
   } catch {
     return null

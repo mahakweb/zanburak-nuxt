@@ -24,7 +24,8 @@
               class="tg-menu-header"
             >
               <span v-if="item.icon" class="tg-menu-header-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <SolarIcon v-if="iconSet === 'solar'" :name="item.icon" />
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path v-for="(d, di) in iconPaths(item.icon)" :key="di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
                 </svg>
               </span>
@@ -38,7 +39,8 @@
               class="tg-menu-item"
             >
               <span v-if="item.icon" class="tg-menu-item-glyph" aria-hidden="true">
-                <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <SolarIcon v-if="iconSet === 'solar'" :name="item.icon" class="tg-menu-item-icon" />
+                <svg v-else class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path v-for="(d, di) in iconPaths(item.icon)" :key="di" :d="d" />
                 </svg>
               </span>
@@ -53,7 +55,8 @@
               class="tg-menu-item is-disabled"
             >
               <span v-if="item.icon" class="tg-menu-item-glyph" aria-hidden="true">
-                <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <SolarIcon v-if="iconSet === 'solar'" :name="item.icon" class="tg-menu-item-icon" />
+                <svg v-else class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path v-for="(d, di) in iconPaths(item.icon)" :key="di" :d="d" />
                 </svg>
               </span>
@@ -68,12 +71,14 @@
               :class="['tg-menu-item', item.danger ? 'is-danger' : '']"
             >
               <span v-if="item.icon" class="tg-menu-item-glyph" aria-hidden="true">
-                <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <SolarIcon v-if="iconSet === 'solar'" :name="item.icon" class="tg-menu-item-icon" />
+                <svg v-else class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <path v-for="(d, di) in iconPaths(item.icon)" :key="di" :d="d" />
                 </svg>
               </span>
               <span class="tg-menu-item-label">{{ item.label }}</span>
-              <svg v-if="item.chevron" class="tg-menu-item-chevron rtl:rotate-180 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <SolarIcon v-if="item.chevron && iconSet === 'solar'" name="chevronRight" class="tg-menu-item-chevron rtl:rotate-180 pointer-events-none" />
+              <svg v-else-if="item.chevron" class="tg-menu-item-chevron rtl:rotate-180 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
               </svg>
               <span v-else-if="item.trailing" class="tg-menu-item-trailing pointer-events-none">{{ item.trailing }}</span>
@@ -89,17 +94,19 @@
 import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
 import MessengerToggle from './MessengerToggle.vue';
+import SolarIcon from './SolarIcon.vue';
 import { fontFamily, defaultFontId } from './appearance';
 import { ICONS } from './messengerIcons';
 
 export default {
-  components: { MessengerToggle },
+  components: { MessengerToggle, SolarIcon },
   props: {
     visible: { type: Boolean, default: false },
     x: { type: Number, default: 0 },
     y: { type: Number, default: 0 },
     items: { type: Array, default: () => [] },
     preferAbove: { type: Boolean, default: false },
+    iconSet: { type: String, default: 'default' },
   },
   emits: ['close', 'select'],
   data() {

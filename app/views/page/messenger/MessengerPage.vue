@@ -48,6 +48,7 @@
             :conv-has-more="conversationsHasMore"
             :conv-loading-more="conversationsLoadingMore"
             @select="onSelectConversation"
+            @open-join-preview="onOpenJoinPreviewFromMenu"
             @load-more-conversations="loadMoreConversations"
             @start-chat="onStartChat"
             @update-contact="onUpdateContact"
@@ -146,6 +147,9 @@
           @composer-lift="chatComposerLift = $event"
           @emoji-sidebar-change="onEmojiSidebarChange"
           @sticker-packs-changed="onSidebarStickerPacksChanged"
+          @copied="onCopiedToast"
+          @saved-to-saved="onSavedToSavedToast"
+          @action-error="onMessengerActionError"
         />
 
         <!-- Chat wallpaper picker (Telegram-style full panel over the chat) -->
@@ -296,7 +300,10 @@
         role="status"
       >
         <span class="fwd-glass-toast__text">{{ forwardToast.text }}</span>
-        <span class="fwd-glass-toast__timer">{{ forwardToast.seconds }}</span>
+        <span
+          v-if="forwardToast.showTimer !== false && forwardToast.seconds > 0"
+          class="fwd-glass-toast__timer"
+        >{{ forwardToast.seconds }}</span>
       </div>
     </transition>
 
@@ -385,7 +392,6 @@ export default {
     return {
       panelWidths: { ...pw },
       resizing: null,
-      hasMore: false,
       profileOpen: false,
       emojiSidebarOpen: false,
       emojiSidebarMode: 'emoji',
@@ -435,12 +441,22 @@ export default {
        * Prevents painting a stale conversation that then disappears.
        */
       bootReady: false,
+      wallpaperAssetTick: 0,
     };
   },
   computed: {
-    ...mapState(useMessengerStore, ['conversations', 'activeConversationId', 'contacts', 'sending', 'loading', 'messagesLoading', 'connected', 'connectionState', 'connectionDisplayStatus', 'networkOnline', 'conversationsHasMore', 'conversationsLoadingMore', 'font', 'fontSlots', 'draftConversation', 'forwardPick', 'pendingForward', 'accessBlocked', 'accessBlockedMessage', 'e2eRecovery', 'wallpaper']),
+    ...mapState(useMessengerStore, ['conversations', 'activeConversationId', 'contacts', 'sending', 'loading', 'messagesLoading', 'messagesMeta', 'connected', 'connectionState', 'connectionDisplayStatus', 'networkOnline', 'conversationsHasMore', 'conversationsLoadingMore', 'font', 'fontSlots', 'draftConversation', 'forwardPick', 'pendingForward', 'accessBlocked', 'accessBlockedMessage', 'e2eRecovery', 'wallpaper']),
     ...mapState(useAuthStore, { userInfo: (s) => s.status.userInfo }),
     ...mapState(useMessengerStore, ['activeConversation', 'activeMessages', 'typingInActive', 'sidebarConversations', 'effectiveWallpaper']),
+    hasMore() {
+      const id = this.activeConversationId;
+      if (id == null || id === 'draft') return false;
+      const meta = this.messagesMeta?.[id]
+        || this.messagesMeta?.[String(id)]
+        || this.messagesMeta?.[Number(id)]
+        || null;
+      return !!meta?.hasMore;
+    },
     /** Hide hollow "— / ?" rows until boot + conversation fetch finish. */
     showListSkeleton() {
       return !this.bootReady || !this.meId || this.loading;
@@ -483,7 +499,10 @@ export default {
       return buildWallpaperStyle(this.displayWallpaper);
     },
     wallpaperImageStyle() {
-      return buildWallpaperImageStyle(this.displayWallpaper);
+      void this.wallpaperAssetTick;
+      return buildWallpaperImageStyle(this.displayWallpaper, () => {
+        this.wallpaperAssetTick += 1;
+      });
     },
     wallpaperDimStyle() {
       return buildWallpaperDimStyle(this.displayWallpaper);
@@ -707,15 +726,27 @@ export default {
     this.messengerStore.setSessionReady(false);
     this.syncFontsToDirection();
 
-    await this.waitForAuthReady();
-    // One orchestrated boot: settings + stream + conversations (+ unread via meta).
-    // The socket must not hold the first paint — the header already shows connecting.
-    await this.messengerStore.bootstrapSession();
-    this.waitForStreamReady(2000);
-
-    this.maybePeriodicContactSync();
-    this.bootReady = true;
-    this.messengerStore.setSessionReady(true);
+    try {
+      await this.waitForAuthReady();
+      // One orchestrated boot: settings + stream + conversations (+ unread via meta).
+      // The socket must not hold the first paint — the header already shows connecting.
+      await this.messengerStore.bootstrapSession();
+      this.waitForStreamReady(2000);
+      this.maybePeriodicContactSync();
+    } catch (e) {
+      console.warn('[messenger] initial session bootstrap failed', e);
+      // Do not leave SPA navigation stuck on loading/connecting on transient errors.
+      setTimeout(() => {
+        if (!this.messengerStore.conversations?.length) {
+          this.messengerStore.bootstrapSession().catch(() => {});
+        } else {
+          this.messengerStore.startStream({ force: true }).catch(() => {});
+        }
+      }, 600);
+    } finally {
+      this.bootReady = true;
+      this.messengerStore.setSessionReady(true);
+    }
 
     // Deep-link / join after first paint — chat skeleton covers the interim.
     this.handleJoinRoute()
@@ -866,8 +897,8 @@ export default {
         const user = status.userInfo?.value || status.userInfo;
         const userId = user?.id ?? null;
         if (loggedIn && userId) return true;
-        // Logged out after a short settle — leave boot; route guard should redirect.
-        if (!loggedIn && Date.now() - started > 400) return false;
+        // Wait until auth restore has actually settled before bailing out as logged out.
+        if (status.ready && !loggedIn && Date.now() - started > 150) return false;
         await new Promise((r) => setTimeout(r, 30));
       }
       const status = this.authStore?.status || {};
@@ -1277,10 +1308,7 @@ export default {
       // Always arm the chat shell immediately. History/pins/wallpaper must never
       // gate the first paint (Telegram-style instant open).
       try {
-        const meta = await this.selectConversation(conv.id);
-        // selectConversation returns as soon as the shell is active; cold history
-        // may still be in flight. Keep hasMore optimistic from cache/meta.
-        this.hasMore = meta?.has_more || false;
+        await this.selectConversation(conv.id);
         if (this.profileOpen) {
           this.syncProfilePanelToConversation(conv).catch(() => {});
         }
@@ -1563,7 +1591,11 @@ export default {
           });
           this.messengerStore.clearSelection();
         }
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || e?.message || 'حذف پیام ناموفق بود';
+        console.warn('[messenger] delete message failed', msg);
+        this.showStatusToast(msg, 3);
+      }
       this.focusActiveComposer();
     },
 
@@ -1644,7 +1676,11 @@ export default {
           await this.authStore.logout();
           this.exit();
         }
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || e?.message || 'حذف پیام ناموفق بود';
+        console.warn('[messenger] delete message failed', msg);
+        this.showStatusToast(msg, 3);
+      }
       this.focusActiveComposer();
     },
 
@@ -1692,13 +1728,12 @@ export default {
           if (token !== this.revealToken) return;
           guard += 1;
           const msgs = this.activeMessages;
-          const firstReal = msgs.find((m) => typeof m.id === 'number' || (typeof m.id === 'string' && /^\d+$/.test(m.id)));
+          const firstReal = msgs.find((m) => (typeof m.id === 'number' || (typeof m.id === 'string' && /^\d+$/.test(m.id))) && Number(m.id) > 0);
           if (!firstReal) break;
-          const meta = await this.fetchMessages({
+          await this.fetchMessages({
             conversationId: this.activeConversationId,
             beforeId: firstReal.id,
           });
-          this.hasMore = meta?.has_more || false;
         }
       } catch (e) {
         /* swallow — we simply won't scroll if loading failed */
@@ -1718,14 +1753,13 @@ export default {
     async onLoadMore() {
       const msgs = this.activeMessages;
       if (!msgs.length) return;
-      // Use the oldest *real* message id as the cursor (skip system notes / client ids).
-      const firstReal = msgs.find((m) => typeof m.id === 'number' || (typeof m.id === 'string' && /^\d+$/.test(m.id)));
+      // Use the oldest *real* durable message id as the cursor (skip system notes / id=0 / client ids).
+      const firstReal = msgs.find((m) => (typeof m.id === 'number' || (typeof m.id === 'string' && /^\d+$/.test(m.id))) && Number(m.id) > 0);
       if (!firstReal) return;
-      const meta = await this.fetchMessages({
+      await this.fetchMessages({
         conversationId: this.activeConversationId,
         beforeId: Number(firstReal.id),
       });
-      this.hasMore = meta?.has_more || false;
     },
 
     onStartChat(user) {
@@ -1914,15 +1948,16 @@ export default {
       this.showForwardGlassToast(sent);
     },
 
-    showForwardGlassToast(count) {
+    showStatusToast(text, durationSec = 2, { showTimer = false } = {}) {
       this.clearForwardToastTimers();
-      const n = Number(count) || 0;
-      if (n <= 0) return;
-      const durationSec = 5;
+      const message = String(text || '').trim();
+      if (!message) return;
+      const secs = Math.max(1, Number(durationSec) || 2);
       this.forwardToast = {
         visible: true,
-        text: this.$t('messenger.messagesSentCount', { n }),
-        seconds: durationSec,
+        text: message,
+        seconds: secs,
+        showTimer: !!showTimer,
       };
       this.forwardToastTick = setInterval(() => {
         if (this.forwardToast.seconds <= 1) {
@@ -1936,12 +1971,35 @@ export default {
       }, 1000);
       this.forwardToastTimer = setTimeout(() => {
         this.hideForwardGlassToast();
-      }, durationSec * 1000);
+      }, secs * 1000);
+    },
+
+    onCopiedToast() {
+      const label = this.$te?.('messenger.copied') ? this.$t('messenger.copied') : 'کپی شد';
+      this.showStatusToast(label, 2);
+    },
+
+    onSavedToSavedToast() {
+      const label = this.$te?.('messenger.savedToSaved')
+        ? this.$t('messenger.savedToSaved')
+        : 'در پیام‌های ذخیره‌شده ذخیره شد';
+      this.showStatusToast(label, 2);
+    },
+
+    onMessengerActionError(detail) {
+      const msg = typeof detail === 'string' && detail.trim() ? detail.trim() : 'عملیات انجام نشد';
+      this.showStatusToast(msg, 3);
+    },
+
+    showForwardGlassToast(count) {
+      const n = Number(count) || 0;
+      if (n <= 0) return;
+      this.showStatusToast(this.$t('messenger.messagesSentCount', { n }), 5, { showTimer: true });
     },
 
     hideForwardGlassToast() {
       this.clearForwardToastTimers();
-      this.forwardToast = { visible: false, text: '', seconds: 5 };
+      this.forwardToast = { visible: false, text: '', seconds: 5, showTimer: true };
     },
 
     clearForwardToastTimers() {
@@ -1967,11 +2025,9 @@ export default {
         dropAuthor: !!dropAuthor,
         sourceMessages,
       }).catch((e) => {
-        console.warn(
-          '[messenger] confirm forward failed',
-          e?.response?.data?.message || e?.message || e,
-          { toId, ids },
-        );
+        const msg = e?.response?.data?.message || e?.message || 'فوروارد پیام ناموفق بود';
+        console.warn('[messenger] confirm forward failed', msg, { toId, ids });
+        this.showStatusToast(msg, 3);
       });
       if (caption) {
         this.sendMessageAction({ conversationId: toId, body: caption }).catch(() => {});
@@ -2107,13 +2163,9 @@ export default {
           return;
         }
 
-        if (preview.can_preview && conv.is_public) {
-          // Public: open chat in preview mode with Join bar — not in sidebar.
-          this.pendingInviteCode = preview.invite_code || null;
-          this.messengerStore.setOverlayConversation({ ...conv, is_preview: true });
-          this.messengerStore.removeFromSidebar(conv.id);
-          await this.selectConversation({ conversationId: conv.id, asPreview: true });
-          this.normalizeMessengerUrl();
+        if ((preview.can_preview && conv.is_public) || conv.join_approval_required) {
+          // Public or approval-gated: open chat in preview mode with Join / Request bar.
+          await this.openCommunityPreview(conv, preview.invite_code || null);
           return;
         }
 
@@ -2204,6 +2256,30 @@ export default {
       await this.openConversationAt({ conversationId: id });
     },
 
+    async openCommunityPreview(conv, inviteCode = null) {
+      if (!conv?.id) return;
+      this.pendingInviteCode = inviteCode || null;
+      this.messengerStore.setOverlayConversation({ ...conv, is_preview: true });
+      this.messengerStore.removeFromSidebar(conv.id);
+      await this.selectConversation({ conversationId: conv.id, asPreview: true });
+      this.normalizeMessengerUrl();
+    },
+
+    async onOpenJoinPreviewFromMenu(payload) {
+      const conv = payload?.conversation;
+      if (!conv?.id) return;
+      if (payload.canPreview || conv.is_public || conv.join_approval_required) {
+        await this.openCommunityPreview(conv, payload.inviteCode || null);
+        return;
+      }
+      this.joinPreview = {
+        open: true,
+        conversation: conv,
+        inviteCode: payload.inviteCode || null,
+        busy: false,
+      };
+    },
+
     closeJoinPreview() {
       this.joinPreview = { open: false, conversation: null, inviteCode: null, busy: false };
       this.normalizeMessengerUrl();
@@ -2248,6 +2324,10 @@ export default {
         conv = conv?.id ? conv : (conv?.conversation || conv?.data || null);
         this.pendingInviteCode = null;
         if (conv?.id) {
+          if (conv.join_request_pending) {
+            this.messengerStore.setOverlayConversation({ ...conv, is_preview: true, join_request_pending: true });
+            return;
+          }
           this.messengerStore.clearOverlayConversation();
           this.messengerStore.upsertConversation({ ...conv, is_preview: false });
           await this.selectConversation(conv.id);
@@ -2273,10 +2353,8 @@ export default {
             await this.selectConversation(conv.id);
             return;
           }
-          if (preview.can_preview) {
-            this.messengerStore.setOverlayConversation({ ...conv, is_preview: true });
-            this.messengerStore.removeFromSidebar(conv.id);
-            await this.selectConversation({ conversationId: conv.id, asPreview: true });
+          if (preview.can_preview || conv.join_approval_required || conv.is_public) {
+            await this.openCommunityPreview(conv, preview.invite_code || null);
             return;
           }
           this.joinPreview = {
@@ -2289,9 +2367,7 @@ export default {
           const conv = await getConversation(chat.id);
           if (!conv?.id) return;
           if (conv.is_preview) {
-            this.messengerStore.setOverlayConversation({ ...conv, is_preview: true });
-            this.messengerStore.removeFromSidebar(conv.id);
-            await this.selectConversation({ conversationId: conv.id, asPreview: true });
+            await this.openCommunityPreview(conv);
             return;
           }
           this.messengerStore.clearOverlayConversation();

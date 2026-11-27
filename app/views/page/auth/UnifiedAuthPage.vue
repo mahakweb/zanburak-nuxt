@@ -921,29 +921,12 @@
                       {{ $t("auth.unified.enterCodeBelow") }}
                     </p>
 
-                    <div dir="ltr" class="flex space-x-2 text-end justify-end">
-                      <input
-                        v-for="(digit, index) in otp"
-                        :key="index"
-                        v-model="otp[index]"
-                        :id="`otp-part-${index}`"
-                        :ref="(el) => (inputRefs[index] = el)"
-                        :class="{
-                          'border-rose-500 text-rose-500 border-opacity-100 dark:text-rose-500':
-                            errors && errors['otp'],
-                        }"
-                        class="w-9 h-9 text-center rounded-xl placeholder-gray-400 dark:placeholder-gray-500 bg-slate-400 dark:bg-slate-800 bg-opacity-10 transition duration-200 text-sm text-gray-600 dark:text-gray-200 focus:dark:text-white px-0 font-semibold border border-amber-400 border-opacity-0 focus:border-opacity-100 ring-0 ring-offset-0 outline-none"
-                        :maxlength="OTP_LENGTH"
-                        @beforeinput="handleBeforeInput($event, index)"
-                        @input="handleInput($event, index)"
-                        @change="handleOtpChange($event, index)"
-                        @keydown.backspace="handleBackspace($event, index)"
-                        @paste="handlePaste($event)"
-                        type="tel"
-                        @focus="handleFocus(index)"
-                        inputmode="numeric"
-                        pattern="[0-9]*"
-                        :autocomplete="index === 0 ? 'one-time-code' : 'off'"
+                    <div class="flex justify-end">
+                      <OtpCodeInput
+                        v-model="otp"
+                        :has-error="Boolean(errors && errors['otp'])"
+                        variant="auth"
+                        @complete="triggerOtpVerification"
                       />
                     </div>
 
@@ -1125,29 +1108,12 @@
                       {{ $t("auth.unified.enterCodeBelow") }}
                     </p>
 
-                    <div dir="ltr" class="flex space-x-2 text-end justify-end">
-                      <input
-                        v-for="(digit, index) in otp"
-                        :key="index"
-                        v-model="otp[index]"
-                        :id="`otp-part-${index}`"
-                        :ref="(el) => (inputRefs[index] = el)"
-                        :class="{
-                          'border-rose-500 text-rose-500 border-opacity-100 dark:text-rose-500':
-                            errors && errors['otp'],
-                        }"
-                        class="w-9 h-9 text-center rounded-xl placeholder-gray-400 dark:placeholder-gray-500 bg-slate-400 dark:bg-slate-800 bg-opacity-10 transition duration-200 text-sm text-gray-600 dark:text-gray-200 focus:dark:text-white px-0 font-semibold border border-amber-400 border-opacity-0 focus:border-opacity-100 ring-0 ring-offset-0 outline-none"
-                        :maxlength="OTP_LENGTH"
-                        @beforeinput="handleBeforeInput($event, index)"
-                        @input="handleInput($event, index)"
-                        @change="handleOtpChange($event, index)"
-                        @keydown.backspace="handleBackspace($event, index)"
-                        @paste="handlePaste($event)"
-                        type="tel"
-                        @focus="handleFocus(index)"
-                        inputmode="numeric"
-                        pattern="[0-9]*"
-                        :autocomplete="index === 0 ? 'one-time-code' : 'off'"
+                    <div class="flex justify-end">
+                      <OtpCodeInput
+                        v-model="otp"
+                        :has-error="Boolean(errors && errors['otp'])"
+                        variant="auth"
+                        @complete="triggerOtpVerification"
                       />
                     </div>
 
@@ -1529,29 +1495,12 @@
                       {{ $t("auth.unified.enterCodeBelow") }}
                     </p>
 
-                    <div dir="ltr" class="flex space-x-2 text-end justify-end">
-                      <input
-                        v-for="(digit, index) in otp"
-                        :key="index"
-                        v-model="otp[index]"
-                        :id="`otp-part-${index}`"
-                        :ref="(el) => (inputRefs[index] = el)"
-                        :class="{
-                          'border-rose-500 text-rose-500 border-opacity-100 dark:text-rose-500':
-                            errors && errors['otp'],
-                        }"
-                        class="w-9 h-9 text-center rounded-xl placeholder-gray-400 dark:placeholder-gray-500 bg-slate-400 dark:bg-slate-800 bg-opacity-10 transition duration-200 text-sm text-gray-600 dark:text-gray-200 focus:dark:text-white px-0 font-semibold border border-amber-400 border-opacity-0 focus:border-opacity-100 ring-0 ring-offset-0 outline-none"
-                        :maxlength="OTP_LENGTH"
-                        @beforeinput="handleBeforeInput($event, index)"
-                        @input="handleInput($event, index)"
-                        @change="handleOtpChange($event, index)"
-                        @keydown.backspace="handleBackspace($event, index)"
-                        @paste="handlePaste($event)"
-                        type="tel"
-                        @focus="handleFocus(index)"
-                        inputmode="numeric"
-                        pattern="[0-9]*"
-                        :autocomplete="index === 0 ? 'one-time-code' : 'off'"
+                    <div class="flex justify-end">
+                      <OtpCodeInput
+                        v-model="otp"
+                        :has-error="Boolean(errors && errors['otp'])"
+                        variant="auth"
+                        @complete="triggerOtpVerification"
                       />
                     </div>
 
@@ -2558,6 +2507,7 @@ import axiosInstance from "@/store/axiosInstance";
 
 import DarkMode from "@/views/components/DarkMode.vue";
 import LoadingComponent from "@/views/components/LoadingComponent.vue";
+import OtpCodeInput from "@/views/components/common/OtpCodeInput.vue";
 import { useSEO } from "@/composables/useSEO";
 import {
   isOtpComplete,
@@ -2574,6 +2524,7 @@ export default {
   components: {
     DarkMode,
     LoadingComponent,
+    OtpCodeInput,
   },
 
   data() {
@@ -2768,6 +2719,7 @@ export default {
         const { data } = await axiosInstance.post('/auth/password/reset/send-otp', { identifier: this.identifier });
         this.codeExpirationTime = new Date(data.expired_at || Date.now() + (this.isEmail ? 5 * 60 * 1000 : 2 * 60 * 1000));
         this.startCountdown();
+        this.startOtpAutoFill();
       } catch (error) {
         this.normalizeAndSetErrors(error, 'identifier');
       } finally {
@@ -3504,10 +3456,9 @@ export default {
 
       this.otp = splitOtpDigits(digits, OTP_LENGTH);
       this.$nextTick(() => {
-        syncOtpInputElements(this.inputRefs, this.otp);
-        const lastEl = (this.inputRefs && this.inputRefs[OTP_LENGTH - 1]) || document.getElementById(`otp-part-${OTP_LENGTH - 1}`);
-        if (lastEl && typeof lastEl.focus === "function") {
-          lastEl.focus();
+        const el = document.getElementById("otp-part-0");
+        if (el && el.value !== digits) {
+          el.value = digits;
         }
         if (isOtpComplete(this.otp)) {
           this.triggerOtpVerification();
@@ -3932,6 +3883,7 @@ export default {
         this.codeExpirationTime = null;
         this.timeRemaining = 0;
         await this.resendOtp();
+        this.startOtpAutoFill();
       } finally {
         this.resendLoading = false;
       }
@@ -3976,6 +3928,7 @@ export default {
         this.cancelOtpAutoFill();
       }
       this.focusCurrentStepInput();
+    this.startOtpAutoFill();
       if (otpSteps.includes(newStep)) {
         this.startOtpAutoFill();
       }
@@ -3996,6 +3949,7 @@ export default {
     }
     
     this.focusCurrentStepInput();
+    this.startOtpAutoFill();
     
     // Setup SEO based on route
     const routeName = this.$route.name;

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive } from 'vue'
 import axiosInstance from '@/store/axiosInstance'
 import AuthService from '@/services/auth.service'
+import { connectionManager } from '@/services/connectionManager'
 import {
   clearAuthToken,
   getAuthToken,
@@ -45,11 +46,17 @@ export const useAuthStore = defineStore('auth', () => {
       clearAuthToken()
       applyAxiosAuth(null)
     }
+    if (!import.meta.server) {
+      connectionManager.setAuthenticated(true)
+    }
   }
 
   function clearSession() {
     status.loggedIn = false
     status.userInfo = null
+    if (!import.meta.server) {
+      connectionManager.setAuthenticated(false)
+    }
   }
 
   async function refreshUser() {
@@ -64,6 +71,9 @@ export const useAuthStore = defineStore('auth', () => {
         if (response.data) {
           status.loggedIn = true
           setUserInfo(response.data)
+          if (!import.meta.server) {
+            connectionManager.setAuthenticated(true)
+          }
           return response.data
         }
         clearAuthToken()

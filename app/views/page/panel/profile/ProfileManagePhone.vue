@@ -266,18 +266,14 @@
 										</svg>
 									</button>
 								</div>
-								<div dir="ltr" class="flex space-x-2 text-end justify-end">
-									<input v-for="(digit, index) in otp" :key="index" v-model="otp[index]"
-										:id="`otp-part-${index}`" :ref="el => inputRefs[index] = el" :class="errors && errors['otp']
-											? 'border-rose-400 bg-rose-50 dark:bg-rose-900/20 text-rose-600 focus:border-rose-400 focus:ring-rose-400/30'
-											: 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 text-gray-800 dark:text-white focus:border-amber-400 focus:ring-amber-400/30'"
-										class="w-10 h-12 text-center rounded-xl border font-mono font-bold text-base outline-none focus:ring-2 transition-all duration-200"
-										:maxlength="OTP_LENGTH" @beforeinput="handleBeforeInput($event, index)"
-										@input="handleInput($event, index)"
-										@change="handleOtpChange($event, index)"
-										@keydown.backspace="handleBackspace($event, index)" @paste="handlePaste($event)"
-										type="tel" @focus="handleFocus(index)" inputmode="numeric" pattern="[0-9]*"
-										:autocomplete="index === 0 ? 'one-time-code' : 'off'" />
+								<div class="flex justify-end">
+									<OtpCodeInput
+										ref="otpInput"
+										v-model="otp"
+										:has-error="Boolean(errors && errors['otp'])"
+										variant="panel"
+										@complete="verifyOtp"
+									/>
 								</div>
 								<span v-if="errors && errors['otp']" class="mt-3 text-rose-500 text-xs font-semibold">
 									{{ errors["otp"][0] }}
@@ -322,6 +318,7 @@ import ProfileMasterPage from "@/views/page/panel/profile/ProfileMasterPage.vue"
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import { CheckIcon, ChevronUpDownIcon } from '@heroicons/vue/20/solid'
 import CountryFlag from "vue-country-flag-next";
+import OtpCodeInput from "@/views/components/common/OtpCodeInput.vue";
 import countries from '@/assets/json/countries-with-number-length.json';
 import axiosInstance from "@/store/axiosInstance";
 import { toast } from "vue3-toastify";
@@ -345,6 +342,7 @@ export default {
 		CheckIcon,
 		ChevronUpDownIcon,
 		CountryFlag,
+		OtpCodeInput,
 	},
 	data() {
 		return {
@@ -434,9 +432,9 @@ export default {
 
 			this.otp = splitOtpDigits(digits, OTP_LENGTH);
 			this.$nextTick(() => {
-				syncOtpInputElements(this.inputRefs, this.otp);
-				if (this.inputRefs && this.inputRefs[OTP_LENGTH - 1]) {
-					this.inputRefs[OTP_LENGTH - 1].focus();
+				const el = document.getElementById("otp-part-0");
+				if (el && el.value !== digits) {
+					el.value = digits;
 				}
 				if (isOtpComplete(this.otp)) {
 					this.verifyOtp();

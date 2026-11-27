@@ -38,6 +38,59 @@ export function isMessengerMediaProxyUrl(url) {
   return typeof url === 'string' && url.includes('/messenger/media/');
 }
 
+const PROTECTED_ASSET_RE = /\/messenger\/(?:stickers\/[^/]+\/image|wallpapers\/\d+\/(?:image|thumb)|conversations\/\d+\/image\/(?:avatar|cover)\/)/;
+const protectedAssetBlobCache = new Map();
+const protectedAssetInFlight = new Map();
+
+export function isProtectedMessengerAssetUrl(url) {
+  return typeof url === 'string' && PROTECTED_ASSET_RE.test(url);
+}
+
+export function getCachedProtectedAssetUrl(url) {
+  if (!url) return '';
+  return protectedAssetBlobCache.get(String(url)) || '';
+}
+
+export async function resolveProtectedAssetUrl(url) {
+  const key = String(url || '');
+  if (!key) return '';
+  if (!isProtectedMessengerAssetUrl(key)) return key;
+  if (protectedAssetBlobCache.has(key)) return protectedAssetBlobCache.get(key);
+  if (protectedAssetInFlight.has(key)) return protectedAssetInFlight.get(key);
+
+  const pending = fetchAuthenticatedBlob(key)
+    .then((blob) => {
+      if (!(blob instanceof Blob) || blob.size === 0) return '';
+      const objectUrl = URL.createObjectURL(blob);
+      protectedAssetBlobCache.set(key, objectUrl);
+      return objectUrl;
+    })
+    .catch(() => '')
+    .finally(() => {
+      protectedAssetInFlight.delete(key);
+    });
+
+  protectedAssetInFlight.set(key, pending);
+  return pending;
+}
+
+/**
+ * Synchronously returns a renderable src (or cached blob: URL for protected assets).
+ * If a protected asset is not yet cached, kicks off an authenticated fetch once
+ * and invokes `onReady(url, blobUrl)` when available.
+ */
+export function resolveRenderableAssetUrl(url, onReady = null) {
+  const raw = String(url || '');
+  if (!raw) return '';
+  if (!isProtectedMessengerAssetUrl(raw)) return raw;
+  const cached = protectedAssetBlobCache.get(raw);
+  if (cached) return cached;
+  resolveProtectedAssetUrl(raw).then((blobUrl) => {
+    if (blobUrl && typeof onReady === 'function') onReady(raw, blobUrl);
+  });
+  return '';
+}
+
 async function readResponseBlob(res, onProgress, signal = null) {
   const total = Number(res.headers.get('content-length')) || 0;
   if (!res.body || !onProgress) {

@@ -12,23 +12,23 @@
           :class="embedded ? 'text-[12px]' : 'text-[11px]'"
         >
           <span v-if="showTitleIcon" class="flex-shrink-0 inline-flex" aria-hidden="true">
-            <svg v-if="kind === 'location'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-            <svg v-else-if="kind === 'audio'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-            <svg v-else-if="kind === 'voice'" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="9" width="2.2" height="6" rx="1.1" /><rect x="7.2" y="5" width="2.2" height="14" rx="1.1" /><rect x="11.4" y="7" width="2.2" height="10" rx="1.1" /><rect x="15.6" y="4" width="2.2" height="16" rx="1.1" /><rect x="19.8" y="8" width="2.2" height="8" rx="1.1" /></svg>
-            <svg v-else-if="kind === 'photo'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-            <svg v-else-if="kind === 'video'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2" /><path stroke-linecap="round" stroke-linejoin="round" d="M16 10l5-3v10l-5-3" /></svg>
-            <svg v-else-if="kind === 'file'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h6l5 5v12a1.5 1.5 0 01-1.5 1.5h-9.5A1.5 1.5 0 015.5 20V4.5A1.5 1.5 0 017 3z" /><path stroke-linecap="round" stroke-linejoin="round" d="M13 3v5h5" /></svg>
+            <SolarIcon v-if="kind === 'location'" name="locationLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'audio'" name="audioLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'voice'" name="voiceLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'photo'" name="photoLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'video'" name="videoLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'file'" name="fileLinear" class="w-3.5 h-3.5" />
           </span>
           <span class="truncate">{{ titleText }}</span>
         </div>
         <div class="flex items-center gap-1 min-w-0">
           <span v-if="showBodyIcon" class="flex-shrink-0 inline-flex text-[#3390ec] dark:text-[#6ab2f2]" aria-hidden="true">
-            <svg v-if="kind === 'location'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-            <svg v-else-if="kind === 'audio'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-            <svg v-else-if="kind === 'voice'" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="9" width="2.2" height="6" rx="1.1" /><rect x="7.2" y="5" width="2.2" height="14" rx="1.1" /><rect x="11.4" y="7" width="2.2" height="10" rx="1.1" /><rect x="15.6" y="4" width="2.2" height="16" rx="1.1" /><rect x="19.8" y="8" width="2.2" height="8" rx="1.1" /></svg>
-            <svg v-else-if="kind === 'photo'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-            <svg v-else-if="kind === 'video'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2" /><path stroke-linecap="round" stroke-linejoin="round" d="M16 10l5-3v10l-5-3" /></svg>
-            <svg v-else-if="kind === 'file'" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h6l5 5v12a1.5 1.5 0 01-1.5 1.5h-9.5A1.5 1.5 0 015.5 20V4.5A1.5 1.5 0 017 3z" /><path stroke-linecap="round" stroke-linejoin="round" d="M13 3v5h5" /></svg>
+            <SolarIcon v-if="kind === 'location'" name="locationLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'audio'" name="audioLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'voice'" name="voiceLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'photo'" name="photoLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'video'" name="videoLinear" class="w-3.5 h-3.5" />
+            <SolarIcon v-else-if="kind === 'file'" name="fileLinear" class="w-3.5 h-3.5" />
           </span>
           <span
             class="truncate"
@@ -64,9 +64,7 @@
           aria-hidden="true"
         >
           <span class="w-4 h-4 rounded-full bg-black/55 flex items-center justify-center">
-            <svg class="w-2.5 h-2.5 text-white ms-px" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5v14l11-7z" />
-            </svg>
+            <SolarIcon name="play" class="w-2.5 h-2.5 text-white ms-px" />
           </span>
         </span>
       </div>
@@ -80,6 +78,7 @@ import { mapState } from 'pinia'
 import { formatDuration, isMediaType, mediaTypeLabelKey, parseAudioTitle } from './mediaHelpers';
 import { stripFormatMarkers } from './messageFormat';
 import { peerDisplayName } from '@/utils/messengerPeerName';
+import SolarIcon from './SolarIcon.vue';
 
 function parseMeta(raw) {
   if (!raw) return {};
@@ -116,6 +115,7 @@ function isLockedMsg(m) {
 
 export default {
   name: 'ReplyQuotePreview',
+  components: { SolarIcon },
   props: {
     message: { type: Object, default: null },
     showTitle: { type: Boolean, default: true },

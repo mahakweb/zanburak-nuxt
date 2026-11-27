@@ -38,7 +38,17 @@
             @mouseleave="onCatHoverLeave"
             @click.stop.prevent="selectCategory(cat)"
           >
-            <span class="messenger-emoji-picker__tab-icon select-none" aria-hidden="true">{{ iconFor(cat) }}</span>
+            <span class="messenger-emoji-picker__tab-icon select-none" aria-hidden="true">
+              <img
+                :src="emojiImgUrl(iconFor(cat))"
+                :alt="iconFor(cat)"
+                class="tg-emoji-img tg-emoji-img--tab"
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+                @error="onEmojiImgError($event, iconFor(cat))"
+              />
+            </span>
             <span
               v-if="activeCategory === cat"
               class="messenger-emoji-picker__tab-indicator"
@@ -77,7 +87,15 @@
               @pointerdown.prevent
               @click.stop.prevent="pick(emoji)"
             >
-              {{ emoji }}
+              <img
+                :src="emojiImgUrl(emoji)"
+                :alt="emoji"
+                class="tg-emoji-img"
+                loading="lazy"
+                decoding="async"
+                draggable="false"
+                @error="onEmojiImgError($event, emoji)"
+              />
             </button>
           </div>
         </section>
@@ -262,7 +280,7 @@
               @pointercancel="onStickerPointerUp"
               @click="onStickerClick(st)"
             >
-              <img v-if="st.kind === 'image' && st.src" :src="st.src" alt="" class="messenger-emoji-picker__sticker-img">
+              <img v-if="st.kind === 'image' && safeStickerSrc(st.src)" :src="safeStickerSrc(st.src)" alt="" class="messenger-emoji-picker__sticker-img">
               <span v-else class="messenger-emoji-picker__sticker-emoji">{{ st.emoji }}</span>
               <span v-if="st.emoji" class="messenger-emoji-picker__sticker-assoc" aria-hidden="true">{{ st.emoji }}</span>
             </button>
@@ -367,6 +385,14 @@
             <div v-if="!sec.stickers.length && sec.id === 'recent'" class="messenger-emoji-picker__empty px-3 pb-3">
               <p class="text-[13px] font-medium text-gray-700 dark:text-gray-200">{{ stickerEmptyTitle }}</p>
               <p class="text-[12px] text-[#8b98a5] mt-1">{{ stickerEmptyHint }}</p>
+              <button
+                type="button"
+                class="mt-3 px-4 py-2 rounded-xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[12px] font-semibold shadow-sm active:scale-95 transition"
+                @pointerdown.prevent
+                @click.stop.prevent="$emit('compose-stickers')"
+              >
+                {{ addStickerLabel }}
+              </button>
             </div>
             <div v-else-if="sec.stickers.length" class="messenger-emoji-picker__sticker-cells">
               <button
@@ -381,7 +407,7 @@
                 @pointercancel="onStickerPointerUp"
                 @click="onStickerClick(st)"
               >
-                <img v-if="st.kind === 'image' && st.src" :src="st.src" alt="" class="messenger-emoji-picker__sticker-img">
+                <img v-if="st.kind === 'image' && safeStickerSrc(st.src)" :src="safeStickerSrc(st.src)" alt="" class="messenger-emoji-picker__sticker-img">
                 <span v-else class="messenger-emoji-picker__sticker-emoji">{{ st.emoji }}</span>
               </button>
             </div>
@@ -416,7 +442,7 @@
               alt=""
               class="stk-hold-gif"
             >
-            <img v-else-if="holdOverlay.kind === 'image' && holdOverlay.src" :src="holdOverlay.src" alt="" class="stk-hold-img">
+            <img v-else-if="holdOverlay.kind === 'image' && safeStickerSrc(holdOverlay.src)" :src="safeStickerSrc(holdOverlay.src)" alt="" class="stk-hold-img">
             <span v-else class="stk-hold-emoji">{{ holdOverlay.emoji }}</span>
           </div>
           <div class="stk-hold-actions" @click.stop @pointerdown.stop>
@@ -563,10 +589,20 @@
       @close="stickerSettingsOpen = false"
       @changed="onStickerSettingsChanged"
     />
+
+    <ConfirmDialog
+      :open="!!pendingDeletePackId"
+      :title="deletePackConfirmTitle"
+      :confirm-label="deletePackLabel"
+      :danger="true"
+      @close="pendingDeletePackId = null"
+      @confirm="confirmDeleteCurrentPack"
+    />
   </div>
 </template>
 
 <script>
+import { emojiImgUrl, onEmojiImgError } from './emojiRender';
 import emojiData from '@/views/components/emoji/emojis-data.json';
 import {
   hydrateGifPreviews,
@@ -589,8 +625,11 @@ import {
   packTitleLocalized,
   isBuiltinEmojiSticker,
 } from './stickerPacks';
-import { listStickerPacks, deleteStickerApi, updateStickerPackApi, updateStickerApi } from '@/services/messenger';
+import { listStickerPacks, deleteStickerApi, deleteStickerPackApi, uninstallStickerPackApi, updateStickerPackApi, updateStickerApi } from '@/services/messenger';
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
+import { useAuthStore } from '@/stores/auth';
 import StickerSettingsSheet from './StickerSettingsSheet.vue';
+import ConfirmDialog from './ConfirmDialog.vue';
 
 const CATEGORY_ORDER = [
   'Frequently used', 'Smileys', 'People', 'Nature', 'Foods', 'Activity',
@@ -660,7 +699,8 @@ const EMOJI_REVEAL_STEP = 2;
 
 export default {
   name: 'MessengerEmojiPicker',
-  components: { StickerSettingsSheet },
+  setup() { return { authStore: useAuthStore() }; },
+  components: { StickerSettingsSheet, ConfirmDialog },
   props: {
     mobile: { type: Boolean, default: false },
     /** popover | sidebar | mobile */
@@ -710,11 +750,13 @@ export default {
       holdSuppressClick: false,
       hoverCat: null,
       stickerSettingsOpen: false,
+      pendingDeletePackId: null,
       scrollPosByMode: { emoji: 0, gif: 0, stickers: 0 },
       catObserver: null,
       catScrollLock: false,
       packObserver: null,
       packScrollLock: false,
+      stickerAssetTick: 0,
     };
   },
   computed: {
@@ -759,12 +801,14 @@ export default {
       const recent = this.recentStickers.map((r) => {
         const found = findStickerById(r.id);
         if (found) return found;
+        const pack = r.packId ? findPackById(r.packId) : null;
         return {
           id: r.id,
           emoji: r.emoji,
           kind: r.kind || (r.src ? 'image' : 'emoji'),
           src: r.src || null,
           packId: r.packId,
+          packCustom: !!pack?.custom,
           mediaId: r.mediaId || null,
           width: r.width || null,
           height: r.height || null,
@@ -797,7 +841,8 @@ export default {
       const found = findStickerById(r.id);
       const st = found || r;
       if ((st.kind === 'image' || st.src) && st.src) {
-        return { kind: 'image', value: st.src };
+        const resolved = this.safeStickerSrc(st.src);
+        if (resolved) return { kind: 'image', value: resolved };
       }
       return { kind: 'emoji', value: st.emoji || '🕒' };
     },
@@ -823,12 +868,14 @@ export default {
         return this.recentStickers.map((r) => {
           const found = findStickerById(r.id);
           if (found) return found;
+          const pack = r.packId ? findPackById(r.packId) : null;
           return {
             id: r.id,
             emoji: r.emoji,
             kind: r.kind || (r.src ? 'image' : 'emoji'),
             src: r.src || null,
             packId: r.packId,
+            packCustom: !!pack?.custom,
             mediaId: r.mediaId || null,
             width: r.width || null,
             height: r.height || null,
@@ -922,6 +969,12 @@ export default {
     },
     deletePackLabel() {
       return this.tOr('messenger.stickerRemovePack', 'Delete pack');
+    },
+    deletePackConfirmTitle() {
+      const pack = this.pendingDeletePackId ? findPackById(this.pendingDeletePackId) : null;
+      const name = pack ? this.packTitle(pack) : '';
+      const base = this.tOr('messenger.stickerSettingsDeleteConfirm', 'این پک استیکر حذف شود؟');
+      return name ? `${base}\n${name}` : base;
     },
     sendLabel() {
       return this.tOr('messenger.send', 'Send');
@@ -1017,6 +1070,8 @@ export default {
       if (cat === 'Frequently used') return this.frequentEmojis;
       return GRID_EMOJI_LISTS[cat] || EMPTY_EMOJI_LIST;
     },
+    emojiImgUrl,
+    onEmojiImgError,
     ensureEmojiCategoriesThrough(index) {
       const need = Math.min(this.categories.length, Math.max(this.emojiRevealCount, index + 1));
       if (need <= this.emojiRevealCount) return;
@@ -1482,11 +1537,11 @@ export default {
     async syncRemotePacks() {
       try {
         const data = await listStickerPacks();
-        if (data?.packs?.length) {
+        if (data && Array.isArray(data.packs)) {
           mergeServerPacks(data.packs, {
             installIds: Array.isArray(data.installed) ? data.installed : [],
           });
-          this.stickerPacks = getAllStickerPacks();
+          this.refreshStickerPacks({ sync: false });
         }
       } catch (e) {
         /* offline / no API yet */
@@ -1512,7 +1567,8 @@ export default {
       if (!st?.packCustom || !st?.id || !st?.packId) return;
       removeCustomSticker(st.packId, st.id);
       deleteStickerApi(st.id).catch(() => {});
-      this.refreshStickerPacks();
+      this.refreshStickerPacks({ sync: false });
+      this.$emit('sticker-packs-changed', { action: 'delete-sticker', packId: st.packId, stickerId: st.id });
     },
     holdSetEmoji() {
       const st = this.holdOverlay;
@@ -1529,11 +1585,18 @@ export default {
       return packTitleLocalized(pack, this.$i18n?.locale);
     },
     /** Telegram-style pack tab: first sticker of the pack (image or emoji). */
+    safeStickerSrc(src) {
+      void this.stickerAssetTick;
+      return resolveRenderableAssetUrl(src, () => {
+        this.stickerAssetTick += 1;
+      });
+    },
     packTabThumb(pack) {
       const st = (pack?.stickers || [])[0];
       if (!st) return { kind: 'emoji', value: pack?.icon || '⭐' };
       if ((st.kind === 'image' || st.src) && st.src) {
-        return { kind: 'image', value: st.src };
+        const resolved = this.safeStickerSrc(st.src);
+        if (resolved) return { kind: 'image', value: resolved };
       }
       return { kind: 'emoji', value: st.emoji || pack?.icon || '⭐' };
     },
@@ -1632,9 +1695,26 @@ export default {
     },
     deleteCurrentPack() {
       if (!this.packViewId) return;
-      deleteCustomPack(this.packViewId);
+      this.pendingDeletePackId = this.packViewId;
+    },
+    confirmDeleteCurrentPack() {
+      const packId = this.pendingDeletePackId;
+      this.pendingDeletePackId = null;
+      if (!packId) return;
+      const pack = findPackById(packId);
+      const meId = this.authStore?.status?.userInfo?.id;
+      const isOwner = pack?.ownerId != null && meId != null
+        ? Number(pack.ownerId) === Number(meId)
+        : !!pack?.custom;
+      deleteCustomPack(packId);
       this.packViewId = null;
-      this.refreshStickerPacks();
+      this.refreshStickerPacks({ sync: false });
+      this.$emit('sticker-packs-changed', { action: 'delete', packId });
+      if (isOwner) {
+        deleteStickerPackApi(packId).catch(() => uninstallStickerPackApi(packId).catch(() => {}));
+      } else {
+        uninstallStickerPackApi(packId).catch(() => {});
+      }
     },
     onStickerTabsPointerDown(event) {
       if (typeof event.preventDefault === 'function') event.preventDefault();
@@ -1688,6 +1768,38 @@ export default {
 
 
 <style scoped>
+.messenger-emoji-picker,
+.messenger-emoji-picker input,
+.messenger-emoji-picker button,
+.messenger-emoji-picker h4,
+.messenger-emoji-picker p,
+.messenger-emoji-picker span {
+  font-family: 'YekanBakh', 'MsgUiDigits', var(--msg-font-ui, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+:global(.dark) .messenger-emoji-picker__bottom-tab {
+  color: #8b98a5;
+}
+:global(.dark) .messenger-emoji-picker__bottom-tab.is-active {
+  color: #6ab2f2;
+}
+:global(.dark) .messenger-emoji-picker__bottom-tab.is-active::after {
+  background: #6ab2f2;
+}
+:global(.dark) .messenger-emoji-picker__settings-btn,
+:global(.dark) .messenger-emoji-picker__bottom-backspace {
+  color: #8b98a5;
+}
+.tg-emoji-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+.tg-emoji-img--tab {
+  width: 20px;
+  height: 20px;
+}
 .messenger-emoji-picker__cells {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -2287,15 +2399,15 @@ export default {
   min-height: 180px;
 }
 .stk-hold-emoji {
-  font-size: 6.5rem;
+  font-size: 8.5rem;
   line-height: 1;
-  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.4));
 }
 .stk-hold-img {
-  max-width: min(200px, 70vw);
-  max-height: min(200px, 45vh);
+  width: min(260px, 74vw);
+  height: min(260px, 48vh);
   object-fit: contain;
-  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.4));
 }
 .stk-hold-actions {
   display: flex;

@@ -120,10 +120,28 @@ class ConnectionManager {
 
   setAuthenticated(value) {
     if (import.meta.server) return;
+    const prev = sessionAuthenticated;
     sessionAuthenticated = !!value;
     setEchoAuthenticated(sessionAuthenticated);
-    if (!sessionAuthenticated && !readAuthToken()) this.stop();
+    if (!sessionAuthenticated && !readAuthToken()) {
+      this.stop({ teardown: true });
+    } else if (sessionAuthenticated) {
+      this.intentionalStop = false;
+      if (!prev) this.prewarm();
+    }
     this.emit();
+  }
+
+  /** Eagerly warm Echo/WebSocket in the background so entering /messenger is instant. */
+  prewarm() {
+    if (typeof window === 'undefined' || !this.isAuthenticated || this.intentionalStop) return;
+    const raw = getPusher()?.connection?.state;
+    if (raw === 'connected' || raw === 'connecting') return;
+    setTimeout(() => {
+      if (this.isAuthenticated && !this.intentionalStop) {
+        this.ensureConnected().catch(() => {});
+      }
+    }, 0);
   }
 
   /**
@@ -215,48 +233,67 @@ class ConnectionManager {
    * @returns {Promise<import('laravel-echo').default | null>}
    */
   async ensureConnected() {
-    this.intentionalStop = false;
-    this.startBrowserListeners();
-    this.isOnline = readOnline();
+    if (this._connectPromise) return this._connectPromise;
 
-    if (!this.isOnline) {
-      this.networkConfirmedDown = true;
-      this.setState('unavailable');
-      this.scheduleReconnect();
-      return null;
-    }
+    this._connectPromise = (async () => {
+      this.intentionalStop = false;
+      this.startBrowserListeners();
+      this.isOnline = readOnline();
 
-    if (!this.isAuthenticated) {
+      if (!this.isOnline) {
+        this.networkConfirmedDown = true;
+        this.setState('unavailable');
+        this.scheduleReconnect();
+        return null;
+      }
+
+      if (!this.isAuthenticated) {
+        this.networkConfirmedDown = false;
+        this.setState('connecting');
+        this.scheduleReconnect();
+        return null;
+      }
+
       this.networkConfirmedDown = false;
-      this.setState('connecting');
-      this.scheduleReconnect();
-      return null;
-    }
 
-    this.networkConfirmedDown = false;
+      const livePusher = getPusher();
+      if (livePusher?.connection?.state === 'connected') {
+        this.bindPusher(livePusher);
+        if (this.state !== 'connected') this.applyPusherState('connected');
+        return getEcho() || (await initEcho());
+      }
 
-    const livePusher = getPusher();
-    if (livePusher?.connection?.state === 'connected') {
-      this.bindPusher(livePusher);
-      if (this.state !== 'connected') this.applyPusherState('connected');
-      return getEcho() || (await initEcho());
-    }
+      this.beginGrace();
+      if (this.state !== 'connected') {
+        this.setState('connecting');
+      }
 
-    this.beginGrace();
-    this.setState('connecting');
+      const echo = (await ensureEchoConnected()) || (await initEcho());
+      if (!echo) {
+        if (getPusher()?.connection?.state === 'connected') {
+          this.applyPusherState('connected');
+        } else {
+          this.setState('connecting');
+          this.armConnectingWatchdog();
+          this.scheduleReconnect();
+        }
+        return null;
+      }
 
-    const echo = (await ensureEchoConnected()) || (await initEcho());
-    if (!echo) {
-      this.setState('connecting');
+      const pusherAfter = getPusher();
+      this.bindPusher(pusherAfter);
+      if (pusherAfter?.connection?.state === 'connected') {
+        this.applyPusherState('connected');
+        return echo;
+      }
       this.armConnectingWatchdog();
-      this.scheduleReconnect();
-      return null;
-    }
+      this.nudgeSocket({ force: false });
+      return echo;
+    })().finally(() => {
+      this._connectPromise = null;
+    });
 
-    this.bindPusher(getPusher());
-    this.armConnectingWatchdog();
-    this.nudgeSocket();
-    return echo;
+    return this._connectPromise;
   }
 
   bindPusher(pusher) {
@@ -597,10 +634,95 @@ class ConnectionManager {
   }
 
   /**
-   * Tear down transport (logout). Does not paint a false offline banner for
-   * the next session — state resets on the next ensureConnected().
+   * User-triggered immediate reconnect (circular retry button).
+   * Cancels backoff timers and forces a fresh socket handshake right away.
+   */
+  async retryNow() {
+    this.intentionalStop = false;
+    this.networkConfirmedDown = false;
+    this.reconnectAttempt = 0;
+    this.softReconnects = 0;
+    this.lastRebuildAt = 0;
+    this._connectPromise = null;
+    this.clearReconnectTimer();
+    this.clearConnectingWatchdog();
+    this.clearGrace();
+    this.startBrowserListeners();
+    this.isOnline = readOnline();
+
+    if (!this.isOnline) {
+      this.networkConfirmedDown = true;
+      this.setState('unavailable');
+      this.emit();
+      return null;
+    }
+
+    const existingPusher = getPusher();
+    if (existingPusher?.connection?.state === 'connected') {
+      this.bindPusher(existingPusher);
+      this.applyPusherState('connected');
+      return getEcho();
+    }
+
+    this.setState('connecting');
+    this.beginGrace();
+    this.emit();
+
+    let echo = null;
+    try {
+      echo = await rebuildEcho();
+    } catch {
+      echo = await ensureEchoConnected({ force: true }).catch(() => null);
+    }
+
+    const p = getPusher();
+    this.bindPusher(p);
+    if (p?.connection?.state === 'connected') {
+      this.applyPusherState('connected');
+      return echo;
+    }
+    this.armConnectingWatchdog();
+    this.nudgeSocket({ force: false });
+
+    // Wait briefly so the UI spinner sees the immediate connect transition cleanly.
+    if (p?.connection) {
+      await new Promise((resolve) => {
+        if (p.connection.state === 'connected') return resolve();
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try { p.connection.unbind('state_change', onState); } catch {}
+          resolve();
+        };
+        const onState = ({ current }) => {
+          if (current === 'connected' || current === 'failed' || current === 'unavailable') {
+            finish();
+          }
+        };
+        try { p.connection.bind('state_change', onState); } catch {}
+        const timer = setTimeout(finish, 1800);
+      });
+    }
+
+    if (getPusher()?.connection?.state === 'connected') {
+      this.applyPusherState('connected');
+    }
+    return echo;
+  }
+
+  /**
+   * Tear down transport (logout) or pause messenger page listeners without
+   * killing the prewarmed socket (SPA navigation away from /messenger).
    */
   stop({ teardown = true } = {}) {
+    if (!teardown) {
+      this.clearGrace();
+      this.clearReconnectTimer();
+      this.clearConnectingWatchdog();
+      return;
+    }
     this.intentionalStop = true;
     this.clearGrace();
     this.clearReconnectTimer();
@@ -612,9 +734,7 @@ class ConnectionManager {
     this.everConnected = false;
     this.lastHeartbeatAt = null;
     this.networkConfirmedDown = false;
-    if (teardown) {
-      try { teardownEcho(); } catch (e) { /* noop */ }
-    }
+    try { teardownEcho(); } catch (e) { /* noop */ }
     this.setState('connecting');
     this.stopBrowserListeners();
   }

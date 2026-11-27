@@ -32,34 +32,11 @@
           @click="$emit('select', item.value)"
         >
           <span class="attach-icon" :style="{ background: item.bg, color: item.fg }">
-            <!-- Camera -->
-            <svg v-if="item.value === 'camera'" class="attach-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M4 7.5h2.2l1.2-2h8.2l1.2 2H19a2 2 0 012 2v8.5a2 2 0 01-2 2H5a2 2 0 01-2-2V9.5a2 2 0 012-2z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" />
-              <circle cx="12" cy="13" r="3.25" stroke="currentColor" stroke-width="1.75" />
-            </svg>
-            <!-- Gallery -->
-            <svg v-else-if="item.value === 'photo'" class="attach-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="3" y="4.5" width="18" height="15" rx="3.25" stroke="currentColor" stroke-width="1.75" />
-              <circle cx="8.75" cy="9.25" r="1.65" fill="currentColor" />
-              <path d="M3.8 16.2l4.3-4.1a1.6 1.6 0 012.2 0l2.1 2 2.55-2.45a1.6 1.6 0 012.25 0L20.2 16.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <!-- File -->
-            <svg v-else-if="item.value === 'file'" class="attach-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M7 3.75h6.2L19 9.6V20.25a1.5 1.5 0 01-1.5 1.5H7A1.5 1.5 0 015.5 20.25V5.25A1.5 1.5 0 017 3.75z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" />
-              <path d="M13.1 3.9V9.4H18.5" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" />
-              <path d="M8.5 13.2h7M8.5 16.6h5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-            </svg>
-            <!-- Audio -->
-            <svg v-else-if="item.value === 'audio'" class="attach-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M10 17.5V6.2l10-1.7v11.4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="7.5" cy="17.5" r="2.5" stroke="currentColor" stroke-width="1.75" />
-              <circle cx="17.5" cy="15.9" r="2.5" stroke="currentColor" stroke-width="1.75" />
-            </svg>
-            <!-- Location -->
-            <svg v-else class="attach-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 21.2s6.5-5.35 6.5-10.4A6.5 6.5 0 0012 4.3a6.5 6.5 0 00-6.5 6.5c0 5.05 6.5 10.4 6.5 10.4z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" />
-              <circle cx="12" cy="10.8" r="2.15" stroke="currentColor" stroke-width="1.75" />
-            </svg>
+            <SolarIcon v-if="item.value === 'camera'" name="camera" class="attach-svg" />
+            <SolarIcon v-else-if="item.value === 'photo'" name="photo" class="attach-svg" />
+            <SolarIcon v-else-if="item.value === 'file'" name="file" class="attach-svg" />
+            <SolarIcon v-else-if="item.value === 'audio'" name="audio" class="attach-svg" />
+            <SolarIcon v-else name="location" class="attach-svg" />
           </span>
           <span class="attach-label">{{ item.short }}</span>
         </button>
@@ -72,11 +49,12 @@
 import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
 import BottomSheetDrawer from '@/views/components/common/BottomSheetDrawer.vue';
+import SolarIcon from './SolarIcon.vue';
 import { MESSENGER_SHEET_PANEL, MESSENGER_SHEET_BACKDROP } from './sheetStyles';
 
 export default {
   name: 'AttachMediaSheet',
-  components: { BottomSheetDrawer },
+  components: { BottomSheetDrawer, SolarIcon },
   props: {
     open: { type: Boolean, default: false },
   },
@@ -163,26 +141,24 @@ export default {
 }
 
 .attach-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  align-items: start;
+  gap: 2px;
   max-width: 26rem;
   margin: 0 auto;
   padding: 0 2px 6px;
 }
 
 .attach-cell {
-  flex: 1 1 4.2rem;
-  max-width: 5.25rem;
-  min-width: 4rem;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding: 6px 4px 8px;
-  border-radius: 18px;
+  gap: 7px;
+  padding: 6px 2px 8px;
+  border-radius: 16px;
   transition:
     background 140ms ease,
     transform 100ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -205,8 +181,8 @@ export default {
 }
 
 .attach-icon {
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   display: flex;
   align-items: center;

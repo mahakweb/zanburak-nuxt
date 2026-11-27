@@ -453,6 +453,12 @@ export async function decryptIncomingMessage(message, options = {}) {
       } catch (e) {
         console.warn('[e2e] ensureDevice before key pull failed', e);
       }
+      try {
+        const { hasLocalUserIdentityPrivates, trySeamlessIdentityRestore } = await import('./identity');
+        if (!(await hasLocalUserIdentityPrivates())) {
+          await trySeamlessIdentityRestore().catch(() => false);
+        }
+      } catch (e) { /* ignore */ }
       await pullAndConsumeKeyVault(conversationId, { force: true }).catch(() => 0);
       await pullAndConsumePackages(conversationId, { bypassCooldown: true }).catch(() => {});
       await ingestWraps();
@@ -539,6 +545,13 @@ export async function decryptMessages(messages, fallbackConversationId = null) {
 
   const locked = next.filter(isStillLockedEncrypted);
   if (!locked.length) return next;
+
+  try {
+    const { hasLocalUserIdentityPrivates, trySeamlessIdentityRestore } = await import('./identity');
+    if (!(await hasLocalUserIdentityPrivates())) {
+      await trySeamlessIdentityRestore().catch(() => false);
+    }
+  } catch (e) { /* ignore */ }
 
   await Promise.all([...convIds].map(async (cid) => {
     await pullAndConsumeKeyVault(cid, { force: true }).catch(() => 0);

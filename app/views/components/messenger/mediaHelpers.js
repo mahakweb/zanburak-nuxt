@@ -647,6 +647,45 @@ export function getMicrophoneStream() {
   return Promise.reject(err);
 }
 
+/**
+ * Open a live camera stream synchronously within a user gesture.
+ * Falls back cleanly if strict facingMode / resolution constraints fail.
+ */
+export async function getCameraStream(facingMode = 'environment') {
+  const md = navigator.mediaDevices;
+  const primary = {
+    video: {
+      facingMode: { ideal: facingMode },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+    audio: false,
+  };
+  if (md && typeof md.getUserMedia === 'function') {
+    try {
+      return await md.getUserMedia(primary);
+    } catch (err) {
+      if (err?.name === 'OverconstrainedError' || err?.name === 'ConstraintNotSatisfiedError') {
+        return md.getUserMedia({ video: { facingMode }, audio: false })
+          .catch(() => md.getUserMedia({ video: true, audio: false }));
+      }
+      throw err;
+    }
+  }
+  const legacy = navigator.getUserMedia
+    || navigator.webkitGetUserMedia
+    || navigator.mozGetUserMedia
+    || navigator.msGetUserMedia;
+  if (legacy) {
+    return new Promise((resolve, reject) => {
+      legacy.call(navigator, { video: true, audio: false }, resolve, reject);
+    });
+  }
+  const err = new Error('Camera API unavailable');
+  err.name = 'NotSupportedError';
+  throw err;
+}
+
 /** Encode an AudioBuffer as a 16-bit PCM WAV Blob. */
 export function audioBufferToWavBlob(buffer) {
   const numChannels = buffer.numberOfChannels;

@@ -81,15 +81,27 @@ export async function initEcho({ force = false } = {}) {
           const bearerToken = readToken();
           if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
 
-          const response = await fetch(pc.authEndpoint, {
+          const doAuth = async (extraHeaders = {}) => fetch(pc.authEndpoint, {
             method: 'POST',
             credentials: 'include',
-            headers,
+            headers: { ...headers, ...extraHeaders },
             body: new URLSearchParams({
               socket_id: params.socketId,
               channel_name: params.channelName,
             }),
           });
+
+          let response = await doAuth();
+          if (response.status === 419 && !bearerToken) {
+            // Fresh SPA session may not have an XSRF-TOKEN cookie yet; warm CSRF once and retry.
+            const csrfOrigin = String(pc.authEndpoint || '').replace(/\/api\/broadcasting\/auth.*$/, '');
+            await fetch(`${csrfOrigin}/sanctum/csrf-cookie`, {
+              method: 'GET',
+              credentials: 'include',
+            }).catch(() => {});
+            const freshXsrf = readXsrfToken();
+            response = await doAuth(freshXsrf ? { 'X-XSRF-TOKEN': freshXsrf } : {});
+          }
           if (!response.ok) {
             throw new Error(`Realtime authorization failed (${response.status})`);
           }

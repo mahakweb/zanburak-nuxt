@@ -41,6 +41,7 @@
 
 <script>
 import { avatarInitials, firstLetter } from './avatarInitials';
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
 
 /** Telegram-like palette — color keyed by first letter of first name. */
 const LETTER_COLORS = [
@@ -80,11 +81,17 @@ export default {
     lazy: { type: Boolean, default: false },
   },
   data() {
-    return { imgFailed: false, imgOk: false };
+    return { imgFailed: false, imgOk: false, assetTick: 0 };
   },
   computed: {
-    pic() {
+    rawPic() {
       return this.src || this.user?.profile_pic || this.user?.avatar || '';
+    },
+    pic() {
+      void this.assetTick;
+      return resolveRenderableAssetUrl(this.rawPic, () => {
+        this.assetTick += 1;
+      });
     },
     firstName() {
       const u = this.user || {};

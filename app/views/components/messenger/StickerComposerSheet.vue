@@ -5,21 +5,42 @@
         <section class="stk-sheet" role="dialog" aria-modal="true" @click.stop>
           <div class="stk-handle" />
           <header class="stk-header">
-            <button type="button" class="stk-glass stk-action" @click="close">{{ cancelLabel }}</button>
+            <button type="button" class="stk-glass stk-action" :disabled="saving" @click="close">{{ cancelLabel }}</button>
             <h3 class="stk-title">{{ title }}</h3>
-            <button type="button" class="stk-glass stk-action stk-save" :disabled="!canSave" @click="save">{{ saveLabel }}</button>
+            <button v-if="hasImage" type="button" class="stk-glass stk-action" :disabled="saving" @click="pickFile">تغییر عکس</button>
+            <button type="button" class="stk-glass stk-action stk-save" :disabled="saving" @click="save">
+              <span v-if="saving" class="stk-spin" aria-hidden="true" />
+              <span>{{ saving ? 'در حال ذخیره...' : saveLabel }}</span>
+            </button>
           </header>
 
           <div class="stk-fields">
-            <input v-if="mode === 'pack' && !editSticker" v-model="packTitle" class="stk-input" type="text" :placeholder="namePlaceholder">
+            <input
+              v-if="mode === 'pack' && !editSticker"
+              ref="packTitleInput"
+              v-model="packTitle"
+              class="stk-input"
+              :class="{ 'is-error': !!errorText && !String(packTitle || '').trim() }"
+              type="text"
+              :placeholder="namePlaceholder"
+              @input="clearFeedback"
+            >
             <div class="stk-emoji-fields">
               <label v-if="mode === 'pack' && !editSticker"><span>آیکن پک</span><input v-model="packEmoji" class="stk-emoji-input" maxlength="8" inputmode="text"></label>
               <label><span>ایموجی استیکر</span><input v-model="stickerEmoji" class="stk-emoji-input" maxlength="8" inputmode="text"></label>
             </div>
+            <div
+              v-if="errorText || notice"
+              class="stk-feedback"
+              :class="errorText ? 'is-error' : (notice?.kind === 'warning' ? 'is-warning' : 'is-success')"
+              role="status"
+            >
+              {{ errorText || notice?.text }}
+            </div>
           </div>
 
           <div class="stk-stage">
-            <button v-if="!hasImage" type="button" class="stk-empty" @click="pickFile">
+            <button v-if="!hasImage" type="button" class="stk-empty" :class="{ 'is-error': !!errorText && !hasImage }" @click="pickFile">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
               <span>{{ pickImageLabel }}</span>
             </button>
@@ -185,6 +206,10 @@ export default {
       rotationSource: null,
       rotateTimer: null,
       baseCanvas: null,
+      saving: false,
+      errorText: '',
+      notice: null,
+      closeTimer: null,
     };
   },
   computed: {
@@ -199,7 +224,7 @@ export default {
     pickImageLabel() { return 'انتخاب تصویر'; },
     canSave() {
       if (!this.hasImage) return false;
-      if (this.mode === 'pack' && !this.editSticker && !String(this.packTitle).trim()) return false;
+      if (this.mode === 'pack' && !this.editSticker && !String(this.packTitle || '').trim()) return false;
       return true;
     },
     tools() {
@@ -260,8 +285,13 @@ export default {
       this.cropAspectKey = 'free';
       this.rotationAngle = 0;
       this.rotationSource = null;
+      this.saving = false;
+      this.errorText = '';
+      this.notice = null;
+      if (this.closeTimer) { clearTimeout(this.closeTimer); this.closeTimer = null; }
       await this.$nextTick();
       this.initCanvas();
+      this.clearFeedback();
       if (this.editSticker?.src) await this.loadSrc(this.editSticker.src);
       else if (this.editSticker?.emoji) this.loadEmoji(this.editSticker.emoji);
       else if (this.initialFiles?.[0]) await this.loadFile(this.initialFiles[0]);
@@ -280,7 +310,14 @@ export default {
       base.clearRect(0, 0, SIZE, SIZE);
       base.drawImage(this.$refs.canvas, 0, 0);
     },
-    close() { this.$emit('close'); },
+    clearFeedback() {
+      this.errorText = '';
+      this.notice = null;
+    },
+    close() {
+      if (this.closeTimer) { clearTimeout(this.closeTimer); this.closeTimer = null; }
+      this.$emit('close');
+    },
     pickFile() { this.$refs.fileInput?.click(); },
     async onFile(event) {
       const file = event.target?.files?.[0];
@@ -292,19 +329,38 @@ export default {
       const url = URL.createObjectURL(file);
       return this.loadSrc(url).finally(() => URL.revokeObjectURL(url));
     },
-    loadSrc(src) {
+    async loadSrc(src) {
+      this.clearFeedback();
+      let resolved = src;
+      let revokeAfter = false;
+      try {
+        const { isProtectedMessengerAssetUrl, fetchAuthenticatedBlob } = await import('@/crypto/messenger/mediaAuth');
+        if (isProtectedMessengerAssetUrl(src)) {
+          const blob = await fetchAuthenticatedBlob(src);
+          if (blob instanceof Blob && blob.size > 0) {
+            resolved = URL.createObjectURL(blob);
+            revokeAfter = true;
+          }
+        }
+      } catch (e) { /* fall back to direct load */ }
       return new Promise((resolve) => {
         const image = new Image();
+        const done = () => {
+          if (revokeAfter) {
+            try { URL.revokeObjectURL(resolved); } catch (e) { /* noop */ }
+          }
+          resolve();
+        };
         image.onload = () => {
           this.drawCover(image);
           this.syncBase();
           this.hasImage = true;
           this.saveHistory();
-          resolve();
+          done();
         };
-        image.onerror = resolve;
+        image.onerror = done;
         image.crossOrigin = 'anonymous';
-        image.src = src;
+        image.src = resolved;
       });
     },
     loadEmoji(emoji) {
@@ -486,81 +542,178 @@ export default {
       });
     },
     exportDataUrl() {
-      return this.$refs.canvas?.toDataURL('image/png') || null;
+      const c = this.$refs.canvas;
+      if (!c) return null;
+      try {
+        const webp = c.toDataURL('image/webp', 0.9);
+        if (webp && webp.startsWith('data:image/webp')) return webp;
+      } catch { /* fallback to png */ }
+      return c.toDataURL('image/png') || null;
     },
     async save() {
-      if (!this.canSave) return;
-      await this.commitRotation();
-      const dataUrl = this.exportDataUrl();
-      if (!dataUrl) return;
-      const emoji = String(this.stickerEmoji || '⭐').trim() || '⭐';
-      if (this.editSticker?.id && this.editSticker?.packId) {
-        updateCustomSticker(this.editSticker.packId, this.editSticker.id, { src: dataUrl, kind: 'image', emoji });
-        if (isServerPackId(this.editSticker.id)) {
-          try { await updateStickerApi(this.editSticker.id, { data_url: dataUrl, emoji }); } catch (error) { /* offline ok */ }
-        }
-        this.$emit('saved', { pack: null, stickerId: this.editSticker.id });
-      } else if (this.mode === 'add' && this.targetPackId) {
-        addStickerToPack(this.targetPackId, dataUrl, emoji);
-        let serverPack = null;
-        if (isServerPackId(this.targetPackId)) {
-          try {
-            serverPack = await addStickersToPackApi(this.targetPackId, [{ emoji, data_url: dataUrl }]);
-          } catch (error) { /* offline ok */ }
-        }
-        ensurePackStickerPreview(this.targetPackId, dataUrl, emoji, serverPack);
-        this.$emit('saved', { packId: this.targetPackId });
-      } else if (this.mode === 'pack') {
-        const title = String(this.packTitle).trim();
-        const pack = createCustomPack({ title, titleFa: title, stickers: [{ kind: 'image', src: dataUrl, emoji }] });
-        if (pack) pack.icon = String(this.packEmoji || emoji).trim() || emoji;
-        try {
-          const serverPack = await createStickerPackApi({
-            title,
-            title_fa: title,
-            icon: this.packEmoji || emoji,
-            stickers: [{ emoji, data_url: dataUrl }],
-          });
-          if (serverPack) {
-            replaceLocalPackWithServer(pack?.id, serverPack);
-            ensurePackStickerPreview(serverPack.id, dataUrl, emoji, serverPack);
-          }
-        } catch (error) { /* local pack remains available offline */ }
-        this.$emit('saved', { pack });
-      } else {
-        addCustomSticker(dataUrl, emoji);
-        this.$emit('saved', { pack: null });
+      if (this.saving) return;
+      this.clearFeedback();
+      if (!this.hasImage) {
+        this.errorText = 'لطفاً ابتدا یک عکس یا تصویر برای استیکر انتخاب کنید.';
+        return;
       }
-      this.close();
+      if (this.mode === 'pack' && !this.editSticker && !String(this.packTitle || '').trim()) {
+        this.errorText = 'لطفاً نام پک استیکر را وارد کنید.';
+        this.$nextTick(() => this.$refs.packTitleInput?.focus?.());
+        return;
+      }
+      this.saving = true;
+      let serverError = null;
+      let payload = { pack: null };
+      let successMsg = 'استیکر با موفقیت ذخیره شد.';
+      try {
+        await this.commitRotation();
+        const dataUrl = this.exportDataUrl();
+        if (!dataUrl) {
+          this.errorText = 'خطا در آماده‌سازی تصویر استیکر.';
+          return;
+        }
+        const emoji = String(this.stickerEmoji || '⭐').trim() || '⭐';
+        if (this.editSticker?.id && this.editSticker?.packId) {
+          updateCustomSticker(this.editSticker.packId, this.editSticker.id, { src: dataUrl, kind: 'image', emoji });
+          if (isServerPackId(this.editSticker.id)) {
+            try {
+              await updateStickerApi(this.editSticker.id, { data_url: dataUrl, emoji });
+            } catch (error) {
+              serverError = error;
+            }
+          }
+          payload = { pack: null, stickerId: this.editSticker.id };
+          successMsg = 'استیکر با موفقیت ویرایش شد.';
+        } else if (this.mode === 'add' && this.targetPackId) {
+          addStickerToPack(this.targetPackId, dataUrl, emoji);
+          let serverPack = null;
+          if (isServerPackId(this.targetPackId)) {
+            try {
+              serverPack = await addStickersToPackApi(this.targetPackId, [{ emoji, data_url: dataUrl }]);
+            } catch (error) {
+              serverError = error;
+            }
+          }
+          ensurePackStickerPreview(this.targetPackId, dataUrl, emoji, serverPack);
+          payload = { packId: serverPack?.id || this.targetPackId };
+          successMsg = 'استیکر جدید به پک اضافه شد.';
+        } else if (this.mode === 'pack') {
+          const title = String(this.packTitle).trim();
+          const pack = createCustomPack({ title, titleFa: title, stickers: [{ kind: 'image', src: dataUrl, emoji }] });
+          if (pack) pack.icon = String(this.packEmoji || emoji).trim() || emoji;
+          let finalPack = pack;
+          try {
+            const serverPack = await createStickerPackApi({
+              title,
+              title_fa: title,
+              icon: this.packEmoji || emoji,
+              stickers: [{ emoji, data_url: dataUrl }],
+            });
+            if (serverPack) {
+              replaceLocalPackWithServer(pack?.id, serverPack);
+              ensurePackStickerPreview(serverPack.id, dataUrl, emoji, serverPack);
+              finalPack = serverPack;
+            }
+          } catch (error) {
+            serverError = error;
+          }
+          payload = { pack: finalPack, packId: finalPack?.id || null };
+          successMsg = 'پک استیکر با موفقیت ساخته شد.';
+        } else {
+          addCustomSticker(dataUrl, emoji);
+          payload = { pack: null };
+        }
+        this.$emit('saved', payload);
+        if (serverError) {
+          const apiMsg = serverError?.response?.data?.message;
+          this.notice = {
+            kind: 'warning',
+            text: apiMsg
+              ? `ذخیره روی سرور ناموفق بود (${apiMsg})؛ به‌صورت محلی ذخیره شد.`
+              : 'ذخیره روی سرور انجام نشد؛ استیکر فعلاً در دستگاه شما ذخیره شد.',
+          };
+          this.closeTimer = window.setTimeout(() => this.close(), 1600);
+        } else {
+          this.notice = { kind: 'success', text: successMsg };
+          this.closeTimer = window.setTimeout(() => this.close(), 650);
+        }
+      } finally {
+        this.saving = false;
+      }
     },
   },
 };
 </script>
 
 <style scoped>
-.stk-root{background:rgba(3,10,18,.58);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
-.stk-sheet{width:100%;max-width:540px;max-height:90vh;overflow:auto;background:rgba(28,36,47,.55);border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -14px 48px rgba(0,0,0,.4),0 1px 0 rgba(255,255,255,.08) inset;-webkit-backdrop-filter:blur(44px) saturate(1.9);backdrop-filter:blur(44px) saturate(1.9);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));font-size:13px}
-.stk-handle{width:38px;height:4px;border-radius:99px;background:rgba(255,255,255,.32);margin:9px auto 4px}
-.stk-header{display:flex;align-items:center;gap:9px;padding:4px 12px 10px}
-.stk-title{flex:1;min-width:0;text-align:center;color:#fff;font-size:13.5px;font-weight:650}
-.stk-glass{border:1px solid rgba(255,255,255,.19);background:rgba(255,255,255,.11);color:#fff;box-shadow:inset 0 1px rgba(255,255,255,.17),0 4px 14px rgba(0,0,0,.12);backdrop-filter:blur(15px) saturate(1.3);-webkit-backdrop-filter:blur(15px) saturate(1.3);-webkit-tap-highlight-color:transparent}
-.stk-action{height:34px;padding:0 12px;border-radius:11px;font-weight:700;font-size:13px}
-.stk-save{color:#72bdff}
-.stk-save:disabled{opacity:.38}
-.stk-fields{padding:0 13px 5px}
-.stk-input{box-sizing:border-box;width:100%;height:39px;border:1px solid rgba(255,255,255,.13);border-radius:12px;background:rgba(0,0,0,.13);color:#fff;padding:0 12px;outline:none}
-.stk-emoji-fields{display:flex;gap:8px;margin-top:7px}
-.stk-emoji-fields label{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.6);font-size:11px}
-.stk-emoji-input{width:45px;height:28px;text-align:center;border:1px solid rgba(255,255,255,.14);border-radius:9px;background:rgba(255,255,255,.09);color:#fff;font-size:16px;outline:none}
-.stk-stage{min-height:240px;display:flex;align-items:center;justify-content:center;padding:8px 14px}
-.stk-empty{width:min(300px,76vw);aspect-ratio:1;border:1.5px dashed rgba(255,255,255,.31);border-radius:20px;background:
-  linear-gradient(45deg,#1b2733 25%,transparent 25%) 0 0/18px 18px,
-  linear-gradient(-45deg,#1b2733 25%,transparent 25%) 0 9px/18px 18px,
-  linear-gradient(45deg,transparent 75%,#1b2733 75%) 9px -9px/18px 18px,
-  linear-gradient(-45deg,transparent 75%,#1b2733 75%) -9px 0/18px 18px,
-  #243444;color:rgba(255,255,255,.75);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;font:600 13px sans-serif}
-.stk-empty svg{width:40px;height:40px}
-.stk-canvas-box{position:relative;width:min(330px,78vw);height:min(330px,78vw);max-height:43vh;border-radius:18px;overflow:hidden;background:
+.stk-root{background:rgba(3,10,18,.56);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.stk-sheet {
+  --stk-bg: rgba(255, 255, 255, 0.92);
+  --stk-border: rgba(15, 23, 42, 0.08);
+  --stk-fg: #111827;
+  --stk-muted: #64748b;
+  --stk-surface: rgba(15, 23, 42, 0.06);
+  --stk-surface-hover: rgba(15, 23, 42, 0.1);
+  --stk-input-bg: rgba(15, 23, 42, 0.05);
+  --stk-handle: rgba(15, 23, 42, 0.22);
+  --stk-accent: #3390ec;
+  width: min(100%, 440px);
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--stk-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85);
+  backdrop-filter: blur(28px) saturate(1.85);
+  border-top: 1px solid var(--stk-border);
+  box-shadow: 0 -12px 42px rgba(15, 23, 42, 0.2);
+  color: var(--stk-fg);
+  font-family: 'YekanBakh', 'MsgUiDigits', var(--msg-font-ui, system-ui), -apple-system, sans-serif;
+}
+:global(.dark) .stk-sheet {
+  --stk-bg: rgba(23, 33, 43, 0.92);
+  --stk-border: rgba(255, 255, 255, 0.1);
+  --stk-fg: #f8fafc;
+  --stk-muted: #94a3b8;
+  --stk-surface: rgba(255, 255, 255, 0.1);
+  --stk-surface-hover: rgba(255, 255, 255, 0.16);
+  --stk-input-bg: rgba(0, 0, 0, 0.24);
+  --stk-handle: rgba(255, 255, 255, 0.28);
+  --stk-accent: #6ab2f2;
+  box-shadow: 0 -14px 46px rgba(0, 0, 0, 0.55);
+}
+.stk-handle{width:38px;height:4px;border-radius:99px;background:var(--stk-handle);margin:4px auto 8px}
+.stk-header{display:flex;align-items:center;gap:8px;padding:4px 4px 10px}
+.stk-title{flex:1;min-width:0;text-align:center;color:var(--stk-fg);font-size:14px;font-weight:700;truncate:true}
+.stk-glass{border:1px solid var(--stk-border);background:var(--stk-surface);color:var(--stk-fg);backdrop-filter:blur(15px) saturate(1.3);-webkit-backdrop-filter:blur(15px) saturate(1.3);-webkit-tap-highlight-color:transparent;transition:background .15s ease,transform .1s ease}
+.stk-glass:hover{background:var(--stk-surface-hover)}
+.stk-glass:active{transform:scale(.96)}
+.stk-action{height:34px;padding:0 12px;border-radius:11px;font-weight:700;font-size:12.5px;white-space:nowrap}
+.stk-save{background:#3390ec;border-color:#3390ec;color:#fff;display:inline-flex;align-items:center;gap:6px}
+.stk-save:hover{background:#4ea4f5}
+.stk-save:disabled{opacity:.65;cursor:not-allowed}
+.stk-spin{width:13px;height:13px;border-radius:999px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:stk-spin .75s linear infinite}
+@keyframes stk-spin{to{transform:rotate(360deg)}}
+.stk-input.is-error,.stk-empty.is-error{border-color:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,.18)}
+.stk-feedback{margin-top:8px;padding:7px 11px;border-radius:10px;font-size:12px;font-weight:600;line-height:1.45;text-align:start}
+.stk-feedback.is-error{background:rgba(239,68,68,.12);color:#dc2626;border:1px solid rgba(239,68,68,.28)}
+.stk-feedback.is-warning{background:rgba(245,158,11,.14);color:#b45309;border:1px solid rgba(245,158,11,.3)}
+.stk-feedback.is-success{background:rgba(34,197,94,.14);color:#15803d;border:1px solid rgba(34,197,94,.3)}
+:global(.dark) .stk-feedback.is-error{color:#fca5a5}
+:global(.dark) .stk-feedback.is-warning{color:#fcd34d}
+:global(.dark) .stk-feedback.is-success{color:#86efac}
+.stk-fields{padding:0 4px 8px}
+.stk-input{box-sizing:border-box;width:100%;height:40px;border:1px solid var(--stk-border);border-radius:12px;background:var(--stk-input-bg);color:var(--stk-fg);padding:0 12px;font-size:13.5px;outline:none}
+.stk-input::placeholder{color:var(--stk-muted)}
+.stk-emoji-fields{display:flex;gap:12px;margin-top:8px;flex-wrap:wrap}
+.stk-emoji-fields label{display:flex;align-items:center;gap:6px;color:var(--stk-muted);font-size:12px;font-weight:600}
+.stk-emoji-input{width:46px;height:30px;text-align:center;border:1px solid var(--stk-border);border-radius:9px;background:var(--stk-input-bg);color:var(--stk-fg);font-size:16px;outline:none}
+.stk-stage{min-height:230px;display:flex;align-items:center;justify-content:center;padding:8px 4px}
+.stk-empty{width:min(280px,74vw);aspect-ratio:1;border:1.5px dashed var(--stk-border);border-radius:20px;background:var(--stk-surface);color:var(--stk-fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:13px;font-weight:650;cursor:pointer;transition:background .15s ease}
+.stk-empty:hover{background:var(--stk-surface-hover)}
+.stk-empty svg{width:38px;height:38px;color:var(--stk-accent)}
+.stk-canvas-box{position:relative;width:min(320px,78vw);height:min(320px,78vw);max-height:42vh;border-radius:18px;overflow:hidden;border:1px solid var(--stk-border);background:
   linear-gradient(45deg,#cfd6dd 25%,transparent 25%) 0 0/16px 16px,
   linear-gradient(-45deg,#cfd6dd 25%,transparent 25%) 0 8px/16px 16px,
   linear-gradient(45deg,transparent 75%,#cfd6dd 75%) 8px -8px/16px 16px,
@@ -568,47 +721,45 @@ export default {
   #eef2f6}
 .stk-canvas{width:100%;height:100%;touch-action:none;background:transparent}
 .stk-canvas.is-drawing{cursor:crosshair}
-.stk-crop{position:absolute;border:2px dashed rgba(255,255,255,.95);box-shadow:0 0 0 200vmax rgba(0,0,0,.33);pointer-events:none}
-.stk-tools{display:flex;justify-content:center;gap:8px;padding:4px 12px 9px}
-.stk-tool{width:43px;height:43px;border-radius:14px;display:grid;place-items:center;color:#fff}
-.stk-tool svg{width:20px;height:20px;display:block}
-.stk-tool.is-active{border-color:rgba(118,195,255,.7);background:rgba(51,144,236,.38);color:#b9e2ff}
-.stk-submenu{min-height:56px;display:flex;align-items:center;justify-content:center;padding:0 14px 10px}
+.stk-crop{position:absolute;border:2px dashed #3390ec;box-shadow:0 0 0 200vmax rgba(0,0,0,.35);pointer-events:none}
+.stk-tools{display:flex;justify-content:center;gap:8px;padding:6px 4px 10px}
+.stk-tool{width:42px;height:42px;border-radius:999px;display:grid;place-items:center;color:var(--stk-fg)}
+.stk-tool svg{width:19px;height:19px;display:block}
+.stk-tool.is-active{border-color:#3390ec;background:#3390ec;color:#fff;box-shadow:0 3px 12px rgba(51,144,236,.35)}
+.stk-submenu{min-height:56px;display:flex;align-items:center;justify-content:center;padding:0 4px 10px}
 .stk-controls-col{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(390px,92vw)}
 .stk-swatches,.stk-presets{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
-.stk-swatch{width:22px;height:22px;border:2px solid transparent;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.22);padding:0}
-.stk-swatch.active{border-color:#fff;box-shadow:0 0 0 3px rgba(51,144,236,.55)}
-.stk-swatch-picker{position:relative;display:grid;place-items:center;background:rgba(255,255,255,.12);color:#9ed6ff;overflow:hidden}
+.stk-swatch{width:24px;height:24px;border:2px solid transparent;border-radius:50%;box-shadow:0 0 0 1px var(--stk-border);padding:0}
+.stk-swatch.active{border-color:#fff;box-shadow:0 0 0 3px rgba(51,144,236,.65)}
+.stk-swatch-picker{position:relative;display:grid;place-items:center;background:var(--stk-surface);color:var(--stk-accent);overflow:hidden}
 .stk-swatch-picker input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .stk-swatch-picker svg{width:12px;height:12px;pointer-events:none}
-.stk-slider{display:flex;align-items:center;gap:10px;width:100%;color:rgba(255,255,255,.72);font-size:11px}
+.stk-slider{display:flex;align-items:center;gap:10px;width:100%;color:var(--stk-muted);font-size:12px;font-weight:600}
 .stk-slider-wide{width:min(360px,90vw)}
 .stk-slider-grow{flex:1;min-width:0}
 .stk-slider-track{position:relative;flex:1;height:28px;display:flex;align-items:center;direction:ltr}
 .stk-slider-track input{position:relative;z-index:2;width:100%;height:28px;margin:0;appearance:none;background:transparent;cursor:pointer}
-.stk-slider-track input::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:rgba(255,255,255,.14)}
-.stk-slider-track input::-moz-range-track{height:6px;border-radius:99px;background:rgba(255,255,255,.14)}
+.stk-slider-track input::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:var(--stk-surface)}
+.stk-slider-track input::-moz-range-track{height:6px;border-radius:99px;background:var(--stk-surface)}
 .stk-slider-track input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:linear-gradient(180deg,#8fd0ff,#3390ec);border:2px solid #fff;box-shadow:0 4px 12px rgba(51,144,236,.45)}
 .stk-slider-track input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#8fd0ff,#3390ec);border:2px solid #fff;box-shadow:0 4px 12px rgba(51,144,236,.45)}
 .stk-slider-fill{position:absolute;left:0;top:50%;transform:translateY(-50%);height:6px;border-radius:99px;background:linear-gradient(90deg,#4aa8f0,#7fd0ff);pointer-events:none;z-index:1;max-width:100%}
 .stk-slider-fill.is-center{left:0}
-.stk-slider output{min-width:28px;text-align:center;color:#9ed6ff;font-variant-numeric:tabular-nums}
-.stk-preset{min-width:42px;height:34px;border:1px solid rgba(255,255,255,.15);border-radius:10px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.78);padding:0 8px;font-size:11px;display:grid;place-items:center}
+.stk-slider output{min-width:28px;text-align:center;color:var(--stk-accent);font-variant-numeric:tabular-nums}
+.stk-preset{min-width:44px;height:34px;border:1px solid var(--stk-border);border-radius:10px;background:var(--stk-surface);color:var(--stk-fg);padding:0 10px;font-size:12px;font-weight:600;display:grid;place-items:center}
 .stk-preset svg{width:18px;height:18px}
-.stk-preset.active{background:rgba(51,144,236,.44);border-color:#70c0ff;color:#fff}
+.stk-preset.active{background:#3390ec;border-color:#3390ec;color:#fff}
 .stk-rotate-panel{display:flex;align-items:center;gap:10px;width:min(420px,94vw)}
-.stk-rotate-step{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex-shrink:0}
+.stk-rotate-step{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex-shrink:0}
 .stk-rotate-step svg{width:18px;height:18px}
 .stk-dial{width:56px;height:56px;flex-shrink:0}
-.stk-dial svg{width:100%;height:100%}
-.stk-dial-ring{fill:none;stroke:rgba(255,255,255,.14);stroke-width:6}
-.stk-dial-progress{fill:none;stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
-.stk-dial-needle{stroke:#dff1ff;stroke-width:3;stroke-linecap:round}
-.stk-dial-hub{fill:#9ed6ff}
+.stk-dial-ring{fill:none;stroke:var(--stk-surface);stroke-width:6}
+.stk-dial-progress{fill:none;stroke:#3390ec;stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
+.stk-dial-needle{stroke:var(--stk-accent);stroke-width:3;stroke-linecap:round}
+.stk-dial-hub{fill:var(--stk-fg)}
+.stk-hidden{display:none}
 .stk-sheet-enter-active,.stk-sheet-leave-active{transition:opacity .2s ease}
 .stk-sheet-enter-active .stk-sheet,.stk-sheet-leave-active .stk-sheet{transition:transform .24s cubic-bezier(.22,1,.36,1)}
 .stk-sheet-enter-from,.stk-sheet-leave-to{opacity:0}
-.stk-sheet-enter-from .stk-sheet,.stk-sheet-leave-to .stk-sheet{transform:translateY(100%)}
-@media(min-width:640px){.stk-sheet{border-radius:22px 22px 0 0}}
-@media(max-height:650px){.stk-stage{min-height:190px}.stk-canvas-box{max-height:35vh}}
+.stk-sheet-enter-from .stk-sheet,.stk-sheet-leave-to .stk-sheet{transform:translateY(28px)}
 </style>

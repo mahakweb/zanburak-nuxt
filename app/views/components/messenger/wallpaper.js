@@ -4,6 +4,8 @@
 //   image   — bundled photo/texture
 //   custom  — user-uploaded (server gallery), with blur + dim
 
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
+
 function patternNumber(path) {
   const m = String(path).match(/pattern-(\d+)\.svg$/i);
   return m ? Number(m[1]) : 0;
@@ -289,9 +291,11 @@ function patternLightImage(c) {
   }
 }
 
-export function resolveWallpaperImageUrl(cfg) {
+export function resolveWallpaperImageUrl(cfg, onAssetReady = null) {
   const c = normalizeWallpaper(cfg);
-  if (c.type === 'custom' && c.url) return c.url;
+  if (c.type === 'custom' && c.url) {
+    return resolveRenderableAssetUrl(c.url, onAssetReady);
+  }
   if (c.type === 'image') {
     const img = IMAGE_BY_ID[c.image];
     return img?.url || '';
@@ -425,9 +429,9 @@ export function buildLightSwatchStyle(styleId, color, glow) {
 }
 
 /** Image layer (supports CSS blur). Scale up slightly so blur edges don't show. */
-export function buildWallpaperImageStyle(cfg) {
+export function buildWallpaperImageStyle(cfg, onAssetReady = null) {
   const c = normalizeWallpaper(cfg);
-  const url = resolveWallpaperImageUrl(c);
+  const url = resolveWallpaperImageUrl(c, onAssetReady);
   if (!url) return { display: 'none' };
   const meta = c.type === 'image' ? IMAGE_BY_ID[c.image] : null;
   const tiling = !!(meta && meta.tiling);

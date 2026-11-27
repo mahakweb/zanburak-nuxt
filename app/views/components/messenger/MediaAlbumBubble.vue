@@ -24,9 +24,7 @@
       :aria-label="$t('messenger.select')"
       @click.stop="$emit('toggle-select-album', messageIds)"
     >
-      <svg v-if="selected" class="msg-select-check" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-      </svg>
+      <SolarIcon v-if="selected" name="check" class="msg-select-check" />
     </button>
 
     <div
@@ -94,9 +92,7 @@
           @click.stop="onForwardHeaderTap"
         >
           <div class="msg-fwd-row">
-            <svg class="msg-fwd-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12.5 5.5v3.4C8.15 9.35 5.2 10.9 3.5 14.85c.9-2.55 3.05-4.2 6.5-4.5v3.15L16.5 9.5 12.5 5.5z" />
-            </svg>
+            <SolarIcon name="forwardBold" class="msg-fwd-icon" />
             <span class="msg-fwd-label">{{ $t('messenger.forwardedFrom') }}</span>
           </div>
           <button
@@ -127,105 +123,43 @@
               @cancel-upload="$emit('cancel-upload', $event)"
             >
               <template v-if="!hasCaption" #overlay>
-                <div
-                  data-msg-menu-hit
-                  class="msg-meta msg-meta--on-media msg-meta--menu-hit"
-                  :style="{ borderRadius: '10px' }"
-                  @click.stop="onMetaMenuTap"
-                >
-                  <span v-if="isEdited" class="msg-meta-text" dir="auto">{{ $t('messenger.edited') }}</span>
-                  <span class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-                  <template v-if="isMine">
-                    <PendingClockIcon v-if="anyPending" />
-                    <template v-else-if="!anyFailed">
-                      <svg
-                        v-if="allRead"
-                        class="msg-meta-icon text-sky-400"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                        aria-hidden="true"
-                      >
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                      </svg>
-                      <svg
-                        v-else-if="anyDelivered"
-                        class="msg-meta-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                        aria-hidden="true"
-                      >
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                      </svg>
-                      <svg
-                        v-else
-                        class="msg-meta-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                        aria-hidden="true"
-                      >
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                      </svg>
-                    </template>
-                  </template>
-                </div>
+                <MessageMetaBadge
+                  variant="overlay"
+                  :positioned="true"
+                  :interactive="true"
+                  :is-mine="isMine"
+                  :pinned="pinned"
+                  :edited="isEdited"
+                  :show-views="showViews"
+                  :views-label="viewsLabel"
+                  :formatted-time="formattedTime"
+                  :show-pending-clock="anyPending"
+                  :show-send-ticks="!anyFailed"
+                  :is-read="allRead"
+                  :is-delivered="anyDelivered"
+                  @menu-tap="onMetaMenuTap"
+                />
               </template>
             </MediaAlbumCard>
           </div>
 
-          <div v-if="hasCaption" class="msg-album-caption px-1.5 pt-1.5 pb-0.5">
+          <div v-if="hasCaption" class="msg-album-caption flex flex-col px-1.5 pt-1.5 pb-0.5">
             <p class="text-[14px] leading-snug whitespace-pre-wrap break-words" dir="auto">{{ caption }}</p>
-            <div class="msg-meta msg-meta--badge msg-meta--media mt-1" dir="ltr">
-              <span v-if="isEdited" class="msg-meta-text" dir="auto">{{ $t('messenger.edited') }}</span>
-              <span class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-              <template v-if="isMine">
-                <PendingClockIcon v-if="anyPending" />
-                <template v-else-if="!anyFailed">
-                  <svg
-                    v-if="allRead"
-                    class="msg-meta-icon text-sky-500"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    aria-hidden="true"
-                  >
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                  </svg>
-                  <svg
-                    v-else-if="anyDelivered"
-                    class="msg-meta-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    aria-hidden="true"
-                  >
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                  </svg>
-                  <svg
-                    v-else
-                    class="msg-meta-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    aria-hidden="true"
-                  >
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                  </svg>
-                </template>
-              </template>
-            </div>
+            <MessageMetaBadge
+              variant="bubble"
+              :stacked="true"
+              :media-caption="true"
+              :is-mine="isMine"
+              :pinned="pinned"
+              :edited="isEdited"
+              :show-views="showViews"
+              :views-label="viewsLabel"
+              :formatted-time="formattedTime"
+              :show-pending-clock="anyPending"
+              :show-send-ticks="!anyFailed"
+              :is-read="allRead"
+              :is-delivered="anyDelivered"
+            />
           </div>
         </div>
       </div>
@@ -244,7 +178,8 @@ import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
 import MessengerAvatar from './MessengerAvatar.vue';
 import MediaAlbumCard from './MediaAlbumCard.vue';
-import PendingClockIcon from './PendingClockIcon.vue';
+import MessageMetaBadge from './MessageMetaBadge.vue';
+import SolarIcon from './SolarIcon.vue';
 import { peerDisplayName } from '@/utils/messengerPeerName';
 import { LONG_PRESS_MS } from './motion';
 import { shapeUiDigits } from './appearance';
@@ -254,7 +189,7 @@ export default {
   inject: {
     consumeChatAccessoryTap: { default: null },
   },
-  components: { MessengerAvatar, MediaAlbumCard, PendingClockIcon },
+  components: { MessengerAvatar, MediaAlbumCard, MessageMetaBadge, SolarIcon },
   props: {
     messages: { type: Array, default: () => [] },
     isMine: { type: Boolean, default: false },
@@ -264,6 +199,7 @@ export default {
     tight: { type: Boolean, default: false },
     showAvatar: { type: Boolean, default: false },
     avatarUser: { type: Object, default: null },
+    pinned: { type: Boolean, default: false },
     chatType: { type: String, default: 'private' },
     showSenderName: { type: Boolean, default: false },
   },
@@ -359,6 +295,19 @@ export default {
     isEdited() {
       return this.messages.some((m) => !!m.edited_at);
     },
+    showViews() {
+      if (this.chatType === 'channel' && !this.fwdChat) return true;
+      if (this.fwdChat?.type === 'channel') return Number(this.primary?.view_count) > 0;
+      return false;
+    },
+    viewsLabel() {
+      const n = Number(this.primary?.view_count) || 0;
+      let raw;
+      if (n >= 1000000) raw = `${(n / 1000000).toFixed(1)}M`;
+      else if (n >= 1000) raw = `${(n / 1000).toFixed(1)}K`;
+      else raw = n.toLocaleString(this.metaLocale);
+      return shapeUiDigits(raw, 'meta');
+    },
     anyPending() {
       return this.messages.some((m) => m.pending && !m.failed && !m?.meta?._album_placeholder);
     },
@@ -384,11 +333,11 @@ export default {
       if (!raw) return '';
       const d = new Date(raw);
       if (Number.isNaN(d.getTime())) return '';
-      return d.toLocaleTimeString(this.metaLocale, {
+      return shapeUiDigits(d.toLocaleTimeString(this.metaLocale, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
-      });
+      }));
     },
     hasTail() {
       return this.groupPos === 'single' || this.groupPos === 'last';
@@ -616,67 +565,6 @@ export default {
   width: 100%;
   box-sizing: border-box;
 }
-.msg-meta {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 3px;
-  width: max-content;
-  max-width: 100%;
-  color: inherit;
-  user-select: none;
-}
-.msg-meta--badge {
-  align-self: flex-end;
-  margin-top: 3px;
-  margin-inline-start: auto;
-  margin-inline-end: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.07);
-  opacity: 0.75;
-}
-.dark .msg-meta--badge {
-  background: rgba(255, 255, 255, 0.08);
-}
-.msg-meta--on-media {
-  position: absolute;
-  bottom: 6px;
-  inset-inline-end: 6px;
-  inset-inline-start: auto;
-  left: auto;
-  right: auto;
-  z-index: 5;
-  padding: 2px 7px;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(6px);
-  color: #fff;
-  pointer-events: none;
-}
-.msg-meta--menu-hit {
-  pointer-events: auto;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.msg-meta--on-media .msg-meta-text,
-.msg-meta--on-media .msg-meta-icon {
-  color: #fff;
-}
-.msg-meta--on-media .text-sky-400 {
-  color: #7dd3fc !important;
-}
-.msg-meta-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.msg-meta-text {
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Selection overlay — shared Telegram-like rail (no layout shift) */
 .msg-select-tint {
   background: rgba(51, 144, 236, 0.12);

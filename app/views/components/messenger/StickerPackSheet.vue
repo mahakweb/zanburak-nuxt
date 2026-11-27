@@ -30,7 +30,7 @@
               @pointercancel="onStickerPointerUp"
               @pointerleave="onStickerPointerUp"
             >
-              <img v-if="st.kind === 'image' && st.src" :src="st.src" alt="" class="stk-sheet-img">
+              <img v-if="st.kind === 'image' && safeStickerSrc(st.src)" :src="safeStickerSrc(st.src)" alt="" class="stk-sheet-img">
               <span v-else class="stk-sheet-emoji">{{ st.emoji }}</span>
             </button>
             <div v-if="loading && !stickers.length" class="stk-sheet-empty">
@@ -75,8 +75,8 @@
       >
         <div class="stk-sheet-hold-preview" @click.stop @pointerdown.stop>
           <img
-            v-if="holdOverlay.kind === 'image' && holdOverlay.src"
-            :src="holdOverlay.src"
+            v-if="holdOverlay.kind === 'image' && safeStickerSrc(holdOverlay.src)"
+            :src="safeStickerSrc(holdOverlay.src)"
             alt=""
             class="stk-sheet-hold-img"
           >
@@ -99,6 +99,7 @@ import {
   isServerPackId,
 } from './stickerPacks';
 import { installStickerPackApi, uninstallStickerPackApi, getStickerPack } from '@/services/messenger';
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
 
 const HOLD_MS = 420;
 
@@ -122,6 +123,7 @@ export default {
       loading: false,
       busy: false,
       loadToken: 0,
+      assetTick: 0,
     };
   },
   computed: {
@@ -269,6 +271,12 @@ export default {
     this.onStickerPointerUp();
   },
   methods: {
+    safeStickerSrc(src) {
+      void this.assetTick;
+      return resolveRenderableAssetUrl(src, () => {
+        this.assetTick += 1;
+      });
+    },
     close() {
       this.closeHold();
       this.$emit('close');
@@ -390,32 +398,46 @@ export default {
 
 .stk-sheet-panel {
   width: 100%;
-  max-width: 480px;
-  max-height: min(72vh, 560px);
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.42);
+  max-width: min(390px, 96vw);
+  max-height: min(74vh, 520px);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.52);
   border-bottom: 0;
-  border-radius: 16px 16px 0 0;
-  box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.18), 0 1px 0 rgba(255, 255, 255, 0.4) inset;
-  -webkit-backdrop-filter: blur(40px) saturate(1.85);
-  backdrop-filter: blur(40px) saturate(1.85);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -10px 38px rgba(15, 23, 42, 0.18), 0 1px 0 rgba(255, 255, 255, 0.45) inset;
+  -webkit-backdrop-filter: blur(36px) saturate(1.85);
+  backdrop-filter: blur(36px) saturate(1.85);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom, 0);
+  font-family: 'YekanBakh', 'MsgUiDigits', var(--msg-font-ui, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 13px;
 }
 
+:global(.dark) .stk-sheet-panel,
 .dark .stk-sheet-panel {
-  background: rgba(28, 36, 47, 0.56);
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  background: rgba(23, 33, 43, 0.82);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
 }
 
 @media (min-width: 640px) {
+  .stk-sheet-root {
+    align-items: center;
+    padding: 24px 16px;
+  }
   .stk-sheet-panel {
-    max-width: min(560px, 92vw);
-    border-radius: 10px 10px 0 0;
+    max-width: min(368px, 90vw);
+    max-height: min(72vh, 500px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.52);
+    border-radius: 16px;
+    box-shadow: 0 20px 56px rgba(15, 23, 42, 0.24), 0 1px 0 rgba(255, 255, 255, 0.45) inset;
+  }
+  :global(.dark) .stk-sheet-panel,
+  .dark .stk-sheet-panel {
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
   }
 }
 
@@ -572,8 +594,8 @@ export default {
 }
 
 .stk-sheet-action--add {
-  background: #f5c518;
-  color: #111;
+  background: #3390ec;
+  color: #fff;
 }
 
 .stk-sheet-action--add:active {
@@ -582,15 +604,17 @@ export default {
 
 .stk-sheet-action--remove {
   color: #e53935;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(229, 57, 53, 0.09);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(229, 57, 53, 0.22);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
+:global(.dark) .stk-sheet-action--remove,
 .dark .stk-sheet-action--remove {
   background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .stk-sheet-action--remove:active {
@@ -608,21 +632,21 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-width: min(280px, 80vw);
-  max-height: min(280px, 60vh);
+  max-width: min(320px, 84vw);
+  max-height: min(320px, 62vh);
 }
 
 .stk-sheet-hold-emoji {
-  font-size: 7rem;
+  font-size: 8.5rem;
   line-height: 1;
-  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.4));
 }
 
 .stk-sheet-hold-img {
-  max-width: min(220px, 70vw);
-  max-height: min(220px, 50vh);
+  width: min(270px, 76vw);
+  height: min(270px, 52vh);
   object-fit: contain;
-  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.4));
 }
 
 .stk-sheet-enter-active,

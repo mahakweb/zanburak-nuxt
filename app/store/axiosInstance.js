@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { useRequestHeaders, useRuntimeConfig } from '#app'
+import { tryUseNuxtApp, useRequestHeaders } from '#app'
 import config from '@/store/config'
 import { acquireCryptoSlot, shouldLimitCryptoRequest } from '@/utils/cryptoHttpLimit';
 import { getAuthTokenSync } from '@/utils/authToken';
@@ -55,16 +55,8 @@ const pendingControllers = new Set();
 // Crypto endpoints share a single slot so they cannot starve message sends.
 // skipCancelOnNavigate: keep the request alive across SPA route sync (first-message
 // create/send must not die when draft→real updates /messenger/:chatId).
-instance.interceptors.request.use(async (requestConfig) => {
+function attachAbortSignal(requestConfig) {
   try {
-    if (shouldLimitCryptoRequest(requestConfig)) {
-      const release = await acquireCryptoSlot();
-      requestConfig.__cryptoRelease = release;
-      // Don't let a hung crypto call hold the only slot for 60s.
-      if (requestConfig.timeout == null || requestConfig.timeout > 15000) {
-        requestConfig.timeout = 15000;
-      }
-    }
     const skipCancel = !!requestConfig.skipCancelOnNavigate;
     if (requestConfig.signal) {
       const existing = requestConfig.abortController || requestConfig.__controller;
@@ -83,6 +75,20 @@ instance.interceptors.request.use(async (requestConfig) => {
     // Ignore if environment/axios version does not support AbortController
   }
   return requestConfig;
+}
+
+instance.interceptors.request.use((requestConfig) => {
+  if (shouldLimitCryptoRequest(requestConfig)) {
+    return acquireCryptoSlot().then((release) => {
+      requestConfig.__cryptoRelease = release;
+      // Don't let a hung crypto call hold the only slot for 60s.
+      if (requestConfig.timeout == null || requestConfig.timeout > 15000) {
+        requestConfig.timeout = 15000;
+      }
+      return attachAbortSignal(requestConfig);
+    }).catch(() => attachAbortSignal(requestConfig));
+  }
+  return attachAbortSignal(requestConfig);
 });
 
 function releaseCrypto(config) {
@@ -156,7 +162,7 @@ instance.syncAuthHeader = function syncAuthHeader() {
   return token;
 };
 
-instance.interceptors.request.use(async (requestConfig) => {
+instance.interceptors.request.use((requestConfig) => {
   const token = getAuthTokenSync();
   if (token) {
     requestConfig.headers = requestConfig.headers || {};
@@ -169,18 +175,27 @@ instance.interceptors.request.use(async (requestConfig) => {
     if (String(requestConfig.url || '').startsWith('/auth/')) {
       requestConfig.headers['X-Auth-Mode'] = 'session';
       if (requestConfig.method?.toLowerCase() !== 'get') {
-        await ensureCsrfCookie();
+        return ensureCsrfCookie().then(() => requestConfig);
       }
     }
-  } else {
+    return requestConfig;
+  }
+
+  const nuxtApp = tryUseNuxtApp();
+  if (nuxtApp) {
     try {
-      const incomingCookie = useRequestHeaders(['cookie']).cookie;
+      const incomingCookie = nuxtApp.ssrContext?.event?.node?.req?.headers?.cookie
+        || nuxtApp.runWithContext(() => useRequestHeaders(['cookie']).cookie);
       if (incomingCookie) requestConfig.headers.Cookie = incomingCookie;
-      const appUrl = useRuntimeConfig().public.appUrl;
+      const appUrl = nuxtApp.$config?.public?.appUrl || config.appUrl;
       if (appUrl) requestConfig.headers.Origin = new URL(appUrl).origin;
     } catch {
       // Calls outside an active Nuxt SSR request can still use bearer auth.
     }
+  } else if (config.appUrl) {
+    try {
+      requestConfig.headers.Origin = new URL(config.appUrl).origin;
+    } catch { /* ignore */ }
   }
   return requestConfig;
 });

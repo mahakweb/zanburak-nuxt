@@ -46,6 +46,7 @@ import { ensureDevice, loadIdentityKeys, repairDeviceRegistration } from './devi
 import { assertVaultUnlocked } from './vault';
 import {
   uploadConversationKeyToVault,
+  uploadConversationKeyToVaultForParticipants,
   pullAndConsumeKeyVault,
   ensureLatestKeyInVault,
   uploadAllLocalKeysToVault,
@@ -392,8 +393,9 @@ export async function distributeConversationKeyToBundles(conversationId, kid, ke
 
     // eslint-disable-next-line no-restricted-syntax
     for (const bundle of bundles) {
+      if (bundle?.is_identity_only) continue;
       const deviceId = String((bundle.device_id ?? bundle.deviceId) || '');
-      if (!deviceId || deviceId === myId) continue;
+      if (!deviceId || deviceId === '__identity__' || deviceId === myId) continue;
 
       // eslint-disable-next-line no-await-in-loop
       const already = !force && (await isDistributedFast(conversationId, kid, deviceId));
@@ -440,6 +442,10 @@ export async function distributeConversationKeyToBundles(conversationId, kid, ke
           sender_agreement_pub: record.identityAgreementPub,
         }),
       });
+    }
+
+    if (bundles.length) {
+      uploadConversationKeyToVaultForParticipants(conversationId, kid, keyBytes, bundles).catch(() => {});
     }
 
     if (wrapsByDid.size) {
@@ -699,9 +705,14 @@ export async function buildInlineKeyWraps(conversationId, kid, keyBytes, options
     return [];
   });
 
+  if (bundles.length) {
+    uploadConversationKeyToVaultForParticipants(conversationId, kid, keyBytes, bundles).catch(() => {});
+  }
+
   const peerBundles = bundles.filter((b) => {
+    if (b?.is_identity_only) return false;
     const deviceId = b.device_id ?? b.deviceId;
-    return deviceId && String(deviceId) !== myId;
+    return deviceId && String(deviceId) !== '__identity__' && String(deviceId) !== myId;
   });
   if (!peerBundles.length) {
     wrapsCache.set(cacheKey, { wraps: [], at: Date.now(), noPeers: true });

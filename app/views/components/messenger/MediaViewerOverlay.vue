@@ -25,9 +25,7 @@
           class="mv-header mv-chrome flex items-center justify-between gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex-shrink-0"
         >
           <button type="button" class="mv-btn mv-glass" :aria-label="$t('messenger.back')" @click="close">
-            <svg class="w-5 h-5 rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
+            <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
           </button>
           <div class="min-w-0 text-start flex-1 px-1">
             <div class="text-[14px] font-semibold truncate leading-tight">{{ headerTitle }}</div>
@@ -43,10 +41,7 @@
               :aria-label="$t('messenger.changePhoto')"
               @click.stop="$emit('change-photo')"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                <circle cx="12" cy="13" r="3" stroke-width="2.2" />
-              </svg>
+              <SolarIcon name="cameraLinear" class="w-5 h-5" />
             </button>
             <button
               v-if="showDelete"
@@ -55,9 +50,7 @@
               :aria-label="$t('messenger.deletePhoto')"
               @click.stop="$emit('delete')"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
+              <SolarIcon name="trash" class="w-5 h-5" />
             </button>
             <div v-if="hasProfileMenu" ref="profileMenuWrap" class="relative">
               <button
@@ -66,11 +59,7 @@
                 :aria-label="$t('messenger.more')"
                 @click.stop="profileMenuOpen = !profileMenuOpen"
               >
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                  <rect width="4" height="4" x="10" y="3" rx="2" />
-                  <rect width="4" height="4" x="10" y="10" rx="2" />
-                  <rect width="4" height="4" x="10" y="17" rx="2" />
-                </svg>
+                <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
               </button>
               <div
                 v-if="profileMenuOpen"
@@ -120,9 +109,7 @@
             @pointerdown.stop
             @click.stop.prevent="previous"
           >
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
+            <SolarIcon name="chevronLeft" class="w-7 h-7" />
           </button>
           <button
             v-if="hasNext"
@@ -132,14 +119,12 @@
             @pointerdown.stop
             @click.stop.prevent="next"
           >
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
+            <SolarIcon name="chevronRight" class="w-7 h-7" />
           </button>
 
           <div
             class="mv-frame"
-            :class="{ 'has-caption': !!caption, 'is-video': currentType === 'video' && !isAnimation, 'is-photo': currentType === 'photo' || isAnimation }"
+            :class="{ 'has-caption': !!caption, 'is-video': currentType === 'video' && !isAnimation, 'is-photo': currentType === 'photo' || isAnimation, 'is-zoomed': scale > 1.02 }"
             :style="frameBoxStyle"
           >
             <!-- Photo -->
@@ -237,7 +222,7 @@
             <img v-if="entry.thumb" :src="entry.thumb" alt="" draggable="false" @error="onFilmstripThumbError(entry)" />
             <span v-else class="mv-thumb-fallback" />
             <span v-if="entry.isVideo" class="mv-thumb-play" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72L19 12 8 5.14z" /></svg>
+              <SolarIcon name="play" class="w-3 h-3" />
             </span>
           </button>
         </div>
@@ -260,10 +245,7 @@
               :title="$t('messenger.goToMessage')"
               @click.stop="onGoToMessage"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
+              <SolarIcon name="eye" class="w-5 h-5" />
             </button>
             <button
               v-if="canForward"
@@ -272,9 +254,7 @@
               :aria-label="$t('messenger.forward')"
               @click.stop="$emit('forward', currentMessage)"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h1" />
-              </svg>
+              <SolarIcon name="forward" class="w-5 h-5" />
             </button>
             <button
               v-if="showHeaderDownload"
@@ -283,10 +263,7 @@
               :aria-label="$t('messenger.download')"
               @click.stop="onHeaderDownload"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 20h14" />
-              </svg>
+              <SolarIcon name="download" class="w-5 h-5" />
             </button>
             <button
               v-if="currentType === 'photo' && displayPhotoSrc"
@@ -295,10 +272,7 @@
               :aria-label="$t('messenger.zoom')"
               @click.stop="toggleZoom"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <circle cx="11" cy="11" r="7" />
-                <path stroke-linecap="round" d="M21 21l-3.5-3.5M8 11h6M11 8v6" />
-              </svg>
+              <SolarIcon name="zoomIn" class="w-5 h-5" />
             </button>
             <button
               type="button"
@@ -306,9 +280,7 @@
               :aria-label="$t('messenger.close')"
               @click.stop="close"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <SolarIcon name="close" class="w-5 h-5" />
             </button>
           </div>
         </footer>
@@ -321,6 +293,7 @@
 import { useMessengerStore } from '@/stores/messenger'
 import { formatDuration, mediaTypeLabelKey } from './mediaHelpers';
 import MessengerMediaPlayer from './MessengerMediaPlayer.vue';
+import SolarIcon from './SolarIcon.vue';
 import { peerDisplayName, contactNameMap } from '@/utils/messengerPeerName';
 
 const CHROME_HIDE_MS = 2400;
@@ -338,7 +311,7 @@ const INERTIA_MIN = 0.15;
 export default {
 		setup() { return { messengerStore: useMessengerStore() } },
   name: 'MediaViewerOverlay',
-  components: { MessengerMediaPlayer },
+  components: { MessengerMediaPlayer, SolarIcon },
   props: {
     open: { type: Boolean, default: false },
     src: { type: String, default: '' },
@@ -591,14 +564,14 @@ export default {
       const w = Number(this.meta.width) || 0;
       const h = Number(this.meta.height) || 0;
       if (w > 0 && h > 0) {
-        const scale = Math.min(maxW / w, maxH / h, 1);
+        const scale = Math.min(maxW / w, maxH / h, 2.2);
         return {
           width: `${Math.max(1, Math.round(w * scale))}px`,
           height: `${Math.max(1, Math.round(h * scale))}px`,
         };
       }
       if (this.currentType === 'video' && !this.isAnimation) {
-        const boxW = Math.min(maxW, isMobile ? maxW : 720);
+        const boxW = Math.min(maxW, isMobile ? maxW : 1120);
         const boxH = Math.min(maxH, Math.round(boxW * 9 / 16));
         return { width: `${boxW}px`, height: `${boxH}px` };
       }
@@ -1221,6 +1194,10 @@ export default {
   background: #000;
   border-radius: 2px;
 }
+.mv-frame.is-photo,
+.mv-frame.is-zoomed {
+  overflow: visible;
+}
 .mv-media {
   max-width: 100%;
   max-height: 100%;
@@ -1271,7 +1248,7 @@ export default {
   display: none;
   pointer-events: auto;
 }
-@media (min-width: 1024px) {
+@media (min-width: 640px) {
   .mv-nav { display: inline-flex; }
 }
 .mv-nav--prev { left: 18px; }

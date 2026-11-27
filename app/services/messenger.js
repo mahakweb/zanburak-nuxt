@@ -18,7 +18,10 @@ export function clearMessengerHttpCaches() {
 // -------------------------------------------------------------------------
 
 export async function getConversations(page = 1) {
-  const r = await axiosInstance.get('/messenger/conversations', { params: { page } });
+  const r = await axiosInstance.get('/messenger/conversations', {
+    params: { page },
+    skipCancelOnNavigate: true,
+  });
   // Returns { data: Conversation[], meta: { current_page, last_page, has_more, ... } }.
   return r.data;
 }
@@ -35,12 +38,16 @@ export async function createConversation(userId) {
 
 // Personal "Saved Messages" chat (a conversation with yourself).
 export async function openSavedConversation() {
-  const r = await axiosInstance.post('/messenger/saved');
+  const r = await axiosInstance.post('/messenger/saved', {}, {
+    skipCancelOnNavigate: true,
+  });
   return r.data;
 }
 
 export async function getConversation(conversationId) {
-  const r = await axiosInstance.get(`/messenger/conversations/${conversationId}`);
+  const r = await axiosInstance.get(`/messenger/conversations/${conversationId}`, {
+    skipCancelOnNavigate: true,
+  });
   return r.data;
 }
 
@@ -67,7 +74,10 @@ export async function getMessages(conversationId, beforeId = null) {
   const key = `messages:${conversationId}:${beforeId || ''}`;
   return singleFlight(key, async () => {
     const params = beforeId ? { before_id: beforeId } : {};
-    const r = await axiosInstance.get(`/messenger/conversations/${conversationId}/messages`, { params });
+    const r = await axiosInstance.get(`/messenger/conversations/${conversationId}/messages`, {
+      params,
+      skipCancelOnNavigate: true,
+    });
     return r.data;
   });
 }
@@ -194,16 +204,26 @@ export async function sendMediaMessage(conversationId, {
   return r.data;
 }
 
-export async function forwardMessages(conversationId, messageIds, dropAuthor = false) {
-  const r = await axiosInstance.post(`/messenger/conversations/${conversationId}/forward`, {
+export async function forwardMessages(conversationId, messageIds, dropAuthor = false, clientIds = null) {
+  const payload = {
     message_ids: messageIds,
     drop_author: dropAuthor,
+  };
+  if (Array.isArray(clientIds) && clientIds.length) {
+    payload.client_ids = clientIds;
+  }
+  const r = await axiosInstance.post(`/messenger/conversations/${conversationId}/forward`, payload, {
+    skipCancelOnNavigate: true,
   });
   return r.data;
 }
 
 export async function bulkDeleteMessages(messageIds, scope = 'everyone') {
-  const r = await axiosInstance.post('/messenger/messages/bulk-delete', { message_ids: messageIds, scope });
+  const r = await axiosInstance.post(
+    '/messenger/messages/bulk-delete',
+    { message_ids: messageIds, scope },
+    { skipCancelOnNavigate: true },
+  );
   return r.data;
 }
 
@@ -463,7 +483,10 @@ export async function requestIdentityTransfer(deviceId) {
 }
 
 export async function deleteMessage(messageId, scope = 'everyone') {
-  const r = await axiosInstance.delete(`/messenger/messages/${messageId}`, { data: { scope } });
+  const r = await axiosInstance.delete(`/messenger/messages/${messageId}`, {
+    data: { scope },
+    skipCancelOnNavigate: true,
+  });
   return r.data;
 }
 
@@ -483,26 +506,38 @@ export async function getPins(conversationId, { force = false } = {}) {
     if (cached) return cached;
   }
   return singleFlight(key, async () => {
-    const r = await axiosInstance.get(`/messenger/conversations/${conversationId}/pins`);
+    const r = await axiosInstance.get(`/messenger/conversations/${conversationId}/pins`, {
+      skipCancelOnNavigate: true,
+    });
     resourceCache.set(key, r.data);
     return r.data;
   });
 }
 
 export async function pinMessage(messageId, forEveryone = false) {
-  const r = await axiosInstance.post(`/messenger/messages/${messageId}/pin`, { for_everyone: forEveryone });
+  const r = await axiosInstance.post(
+    `/messenger/messages/${messageId}/pin`,
+    { for_everyone: forEveryone },
+    { skipCancelOnNavigate: true },
+  );
   resourceCache.invalidatePrefix('pins:');
   return r.data;
 }
 
 export async function unpinMessage(messageId) {
-  const r = await axiosInstance.delete(`/messenger/messages/${messageId}/pin`);
+  const r = await axiosInstance.delete(`/messenger/messages/${messageId}/pin`, {
+    skipCancelOnNavigate: true,
+  });
   resourceCache.invalidatePrefix('pins:');
   return r.data;
 }
 
 export async function unpinAllMessages(conversationId) {
-  const r = await axiosInstance.post(`/messenger/conversations/${conversationId}/unpin-all`);
+  const r = await axiosInstance.post(
+    `/messenger/conversations/${conversationId}/unpin-all`,
+    {},
+    { skipCancelOnNavigate: true },
+  );
   resourceCache.invalidate(`pins:${conversationId}`);
   return r.data;
 }
@@ -682,7 +717,7 @@ let unreadCountInflight = null;
 export async function getUnreadCount() {
   if (unreadCountInflight) return unreadCountInflight;
   unreadCountInflight = axiosInstance
-    .get('/messenger/unread-count')
+    .get('/messenger/unread-count', { skipCancelOnNavigate: true })
     .then((r) => r.data)
     .finally(() => {
       unreadCountInflight = null;
@@ -695,11 +730,11 @@ export async function getUnreadCount() {
 // -------------------------------------------------------------------------
 
 export function getSystemConfig() {
-  return axiosInstance.get('/messenger/config').then((r) => r.data);
+  return axiosInstance.get('/messenger/config', { skipCancelOnNavigate: true }).then((r) => r.data);
 }
 
 export async function getSettings() {
-  const r = await axiosInstance.get('/messenger/settings');
+  const r = await axiosInstance.get('/messenger/settings', { skipCancelOnNavigate: true });
   return r.data;
 }
 
@@ -827,7 +862,10 @@ export async function deleteProfilePic() {
 export async function syncEvents(since = 0) {
   const key = `sync:${since}`;
   return singleFlight(key, async () => {
-    const r = await axiosInstance.get('/messenger/sync', { params: { since } });
+    const r = await axiosInstance.get('/messenger/sync', {
+      params: { since },
+      skipCancelOnNavigate: true,
+    });
     return r.data;
   });
 }

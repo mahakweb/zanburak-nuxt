@@ -676,6 +676,7 @@ import { isChatLockedNow, isCommunityStaffRole, normalizeHm } from './chatLock';
 import { inviteLinkUrl, publicCommunityUrl, copyText } from './inviteLinks';
 import { MESSENGER_SHEET_PANEL, MESSENGER_SHEET_BACKDROP } from './sheetStyles';
 import { iconPaths as menuIconPaths } from './messengerIcons';
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
 import {
   getMembers, updateCommunityInfo, uploadCommunityImage, createInvite, getInvites, revokeInvite,
   getJoinRequests, approveJoinRequest, rejectJoinRequest, getAuditLogs,
@@ -744,6 +745,7 @@ export default {
       loadingMeta: false,
       lockClock: Date.now(),
       copiedKey: null,
+      coverAssetTick: 0,
     };
   },
   created() {
@@ -805,9 +807,12 @@ export default {
       return isChatLockedNow(this.conversation, new Date(this.lockClock));
     },
     coverStyle() {
-      const cover = this.conversation?.cover;
+      void this.coverAssetTick;
+      const cover = resolveRenderableAssetUrl(this.conversation?.cover || '', () => {
+        this.coverAssetTick += 1;
+      });
       return cover
-        ? { backgroundImage: `url(${cover})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+        ? { backgroundImage: `url("${cover}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
         : {};
     },
     headerTitle() {
@@ -919,6 +924,11 @@ export default {
       if (v === 'audit') this.loadAudit();
       if (v === 'bans') this.loadBans();
       if (v === 'permissions') this.loadPermissions();
+    },
+    'messengerStore.joinRequestsTick'() {
+      if (this.tab === 'requests' && this.conversation?.id) {
+        this.loadRequests();
+      }
     },
   },
   mounted() {

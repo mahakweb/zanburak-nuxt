@@ -220,6 +220,14 @@ export default defineNuxtConfig({
     ssr: {
       noExternal: ['lodash-es'],
     },
+    css: {
+      preprocessorOptions: {
+        scss: {
+          quietDeps: true,
+          silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'slash-div'],
+        },
+      },
+    },
     build: {
       // vue-plyr CSS uses :after:empty; lightningcss minify rejects it
       cssMinify: false,
@@ -238,7 +246,7 @@ export default defineNuxtConfig({
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'SAMEORIGIN',
           'Referrer-Policy': 'strict-origin-when-cross-origin',
-          'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+          'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self)',
         },
       },
     },

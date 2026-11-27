@@ -1,18 +1,26 @@
 <template>
     <div class="mail-html-body">
-        <iframe
+        <div
             v-if="html"
-            ref="frame"
-            class="w-full border-0 rounded-lg bg-white"
-            :style="{ minHeight: frameHeight + 'px' }"
-            sandbox="allow-same-origin"
-            :srcdoc="wrappedHtml"
-            @load="resizeFrame"
-        />
-        <div v-else-if="text" class="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap leading-7" dir="rtl">
+            class="rounded-xl border border-gray-200/80 dark:border-gray-700/80 bg-white p-3 sm:p-4 shadow-sm overflow-hidden"
+        >
+            <iframe
+                ref="frame"
+                class="w-full border-0 bg-white block"
+                :style="{ minHeight: frameHeight + 'px' }"
+                sandbox="allow-same-origin"
+                :srcdoc="wrappedHtml"
+                @load="resizeFrame"
+            />
+        </div>
+        <div
+            v-else-if="text"
+            class="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap leading-7 rounded-xl bg-gray-50/70 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 p-3.5 sm:p-4"
+            dir="rtl"
+        >
             {{ text }}
         </div>
-        <p v-else class="text-sm text-gray-400 italic">بدون محتوا</p>
+        <p v-else class="text-sm text-gray-400 dark:text-gray-500 italic">بدون محتوا</p>
     </div>
 </template>
 

@@ -25,13 +25,7 @@
           :cancel-label="$t('messenger.cancelUpload')"
           @cancel="onCancelUpload"
         />
-        <svg v-else class="doc-glyph" viewBox="-3 0 32 32" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M176,109 C174.896,109 174,108.104 174,107 L174,103 L180,109 L176,109 L176,109 Z M174,101 L174,101.028 C173.872,101.028 160,101 160,101 C157.791,101 156,102.791 156,105 L156,129 C156,131.209 157.791,133 160,133 L178,133 C180.209,133 182,131.209 182,129 L182,111 L182,109 L174,101 L174,101 Z"
-            transform="translate(-156 -101)"
-          />
-        </svg>
+        <SolarIcon v-else name="doc" class="doc-glyph" />
       </span>
 
       <span class="doc-meta min-w-0 flex-1 text-start">
@@ -59,11 +53,7 @@
         :aria-label="$t('messenger.more')"
         @click.stop.prevent="onOpenMenu"
       >
-        <svg class="doc-menu-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.7" />
-          <circle cx="12" cy="12" r="1.7" />
-          <circle cx="12" cy="19" r="1.7" />
-        </svg>
+        <SolarIcon name="moreDotsVertical" class="doc-menu-ico" />
       </button>
     </div>
 
@@ -88,13 +78,14 @@ import { formatMessageBody } from './messageFormat';
 import { saveMediaToDevice } from './mediaCache';
 import { shapeUiDigits } from './appearance';
 import UploadProgressRing from './UploadProgressRing.vue';
+import SolarIcon from './SolarIcon.vue';
 
 export default {
   name: 'DocumentMessageCard',
   inject: {
     consumeChatAccessoryTap: { default: null },
   },
-  components: { UploadProgressRing },
+  components: { UploadProgressRing, SolarIcon },
   props: {
     message: { type: Object, required: true },
     isMine: { type: Boolean, default: false },

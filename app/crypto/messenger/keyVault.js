@@ -58,8 +58,18 @@ function vaultInfoVariants(conversationId, kid) {
   ])];
 }
 
-function uploadKey(conversationId, kid) {
-  return `${String(conversationId)}:${Number(kid)}`;
+function uploadKey(conversationId, kid, keyTag = 'default') {
+  return `${String(conversationId)}:${Number(kid)}:${keyTag || 'default'}`;
+}
+
+async function computeKeyTag(keyBytes) {
+  try {
+    const hashBuf = await crypto.subtle.digest('SHA-256', keyBytes);
+    const bytes = new Uint8Array(hashBuf).slice(0, 8);
+    return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return 'default';
+  }
 }
 
 async function loadIdentityAgreementPublicB64() {
@@ -79,7 +89,8 @@ async function loadIdentityAgreementPrivate() {
  * Fire-and-forget safe — failures are logged, never block send.
  */
 export async function uploadConversationKeyToVault(conversationId, kid, keyBytes) {
-  const memKey = uploadKey(conversationId, kid);
+  const keyTag = await computeKeyTag(keyBytes);
+  const memKey = uploadKey(conversationId, kid, keyTag);
   if (uploadedMem.has(memKey)) return false;
   if (uploadInflight.has(memKey)) return uploadInflight.get(memKey);
 
@@ -116,6 +127,7 @@ export async function uploadConversationKeyToVault(conversationId, kid, keyBytes
         ct: wrapped.ciphertext,
         sap: record.identityAgreementPub,
         kid: Number(kid),
+        key_tag: keyTag,
       });
 
       await upsertKeyVault({
@@ -123,6 +135,7 @@ export async function uploadConversationKeyToVault(conversationId, kid, keyBytes
         entries: [{
           conversation_id: Number(conversationId),
           key_version: Number(kid),
+          key_tag: keyTag,
           ciphertext,
         }],
       });
@@ -144,8 +157,77 @@ export async function uploadConversationKeyToVault(conversationId, kid, keyBytes
   }
 }
 
-/** Upload every local conversation key we hold (sibling maintenance). */
-export async function uploadAllLocalKeysToVault({ limit = 80 } = {}) {
+/**
+ * Wrap one conversation key to each participant's User Identity (from bundles)
+ * and upload to the server KeyVault so any participant can restore history
+ * on a new device or after clearing browser data without waiting for peers.
+ */
+export async function uploadConversationKeyToVaultForParticipants(conversationId, kid, keyBytes, bundles) {
+  if (!Array.isArray(bundles) || !bundles.length) return 0;
+  try {
+    await ensureDevice();
+    await assertVaultUnlocked();
+    const record = await getDeviceRecord();
+    if (!record?.deviceId || !record?.identityAgreementPub) return 0;
+
+    const keyTag = await computeKeyTag(keyBytes);
+    const byUser = new Map();
+    for (const b of bundles) {
+      const uid = Number(b?.user_id ?? b?.userId);
+      const pubB64 = b?.identity_agreement_public;
+      if (!uid || !pubB64 || byUser.has(uid)) continue;
+      const memKey = `${String(conversationId)}:${Number(kid)}:${keyTag}:u${uid}`;
+      if (uploadedMem.has(memKey)) continue;
+      byUser.set(uid, { pubB64, memKey });
+    }
+    if (!byUser.size) return 0;
+
+    const { agreementPriv } = await loadIdentityKeys(record);
+    const entries = [];
+    const memKeys = [];
+    for (const [uid, { pubB64, memKey }] of byUser.entries()) {
+      try {
+        const identityPub = await importAgreementPublicKey(pubB64);
+        const wrapped = await wrapKeyForRecipient({
+          senderAgreementPrivateKey: agreementPriv,
+          recipientAgreementPublicKey: identityPub,
+          keyBytesToWrap: keyBytes,
+          info: vaultInfo(conversationId, kid),
+        });
+        entries.push({
+          user_id: uid,
+          conversation_id: Number(conversationId),
+          key_version: Number(kid),
+          key_tag: keyTag,
+          ciphertext: JSON.stringify({
+            v: 1,
+            type: 'conv_key_vault',
+            iv: wrapped.iv,
+            ct: wrapped.ciphertext,
+            sap: record.identityAgreementPub,
+            kid: Number(kid),
+            key_tag: keyTag,
+          }),
+        });
+        memKeys.push(memKey);
+      } catch { /* skip single participant wrap error */ }
+    }
+    if (!entries.length) return 0;
+
+    await upsertKeyVault({
+      sender_device_id: record.deviceId,
+      entries,
+    });
+    memKeys.forEach((k) => uploadedMem.add(k));
+    return entries.length;
+  } catch (e) {
+    console.warn('[e2e] participant vault upload failed', { conversationId, kid, err: e?.message || e });
+    return 0;
+  }
+}
+
+/** Upload every local conversation key we hold (primary, alternates, history). */
+export async function uploadAllLocalKeysToVault({ limit = 500 } = {}) {
   try {
     await ensureDevice();
     const ids = await listConversationIdsWithLocalKeys();
@@ -156,15 +238,15 @@ export async function uploadAllLocalKeysToVault({ limit = 80 } = {}) {
     for (const cid of targets) {
       // eslint-disable-next-line no-await-in-loop
       const rows = await listConversationKeys(cid);
-      const byKid = new Map();
-      rows.forEach((r) => {
-        if (!r?.keyB64) return;
-        const kid = Number(r.kid);
-        if (!Number.isFinite(kid)) return;
-        if (!byKid.has(kid) || !r.isAlt) byKid.set(kid, r);
-      });
+      const seenB64 = new Set();
       // eslint-disable-next-line no-restricted-syntax
-      for (const [kid, row] of byKid) {
+      for (const row of rows) {
+        if (!row?.keyB64) continue;
+        const kid = Number(row.kid);
+        if (!Number.isFinite(kid)) continue;
+        const uniq = `${kid}:${row.keyB64}`;
+        if (seenB64.has(uniq)) continue;
+        seenB64.add(uniq);
         // eslint-disable-next-line no-await-in-loop
         const ok = await uploadConversationKeyToVault(cid, kid, b64Decode(row.keyB64));
         if (ok) uploaded += 1;
@@ -283,7 +365,8 @@ export async function pullAndConsumeKeyVault(conversationId = null, { force = fa
           }
           // eslint-disable-next-line no-await-in-loop
           await persistVaultKey(cid, kid, keyBytes);
-          uploadedMem.add(uploadKey(cid, kid));
+          const tag = entry.key_tag || payload?.key_tag || (await computeKeyTag(keyBytes));
+          uploadedMem.add(uploadKey(cid, kid, tag));
           stored += 1;
         } catch (e) {
           console.warn('[e2e] vault consume failed', { cid, kid, err: e?.message || e });

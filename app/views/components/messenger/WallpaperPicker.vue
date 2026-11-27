@@ -349,7 +349,7 @@
             <button
               type="button"
               :class="['wp-tile', isSelectedCustom(w) ? 'is-on' : '']"
-              :style="{ backgroundImage: 'url(\'' + (w.thumb_url || w.url) + '\')' }"
+              :style="customWallpaperTileStyle(w)"
               @click="selectCustom(w)"
             />
             <button type="button" class="wp-tile-x" :title="$t('messenger.delete')" @click.stop="removeWallpaper(w)">
@@ -441,6 +441,7 @@
 <script>
 import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
 import {
   PATTERNS,
   IMAGES,
@@ -488,6 +489,7 @@ export default {
       pendingLocalUrl: null,
       busy: false,
       globalSyncTimer: null,
+      wallpaperAssetTick: 0,
     };
   },
   computed: {
@@ -508,7 +510,10 @@ export default {
       return buildWallpaperStyle(this.draft);
     },
     previewImageStyle() {
-      return buildWallpaperImageStyle(this.draft);
+      void this.wallpaperAssetTick;
+      return buildWallpaperImageStyle(this.draft, () => {
+        this.wallpaperAssetTick += 1;
+      });
     },
     previewDimStyle() {
       return buildWallpaperDimStyle(this.draft);
@@ -545,6 +550,13 @@ export default {
     if (this.globalSyncTimer) clearTimeout(this.globalSyncTimer);
   },
   methods: {
+    customWallpaperTileStyle(w) {
+      void this.wallpaperAssetTick;
+      const resolved = resolveRenderableAssetUrl(w?.thumb_url || w?.url || '', () => {
+        this.wallpaperAssetTick += 1;
+      });
+      return resolved ? { backgroundImage: `url("${resolved}")` } : {};
+    },
     rangeFill(value, max) {
       const pct = Math.max(0, Math.min(100, (Number(value) / Number(max || 1)) * 100));
       return {

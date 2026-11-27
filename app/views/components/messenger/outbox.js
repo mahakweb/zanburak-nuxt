@@ -10,6 +10,7 @@ const STORE_BLOBS = 'blobs';
 
 let dbPromise = null;
 let seqCounter = 0;
+const pendingOutboxPuts = new Map();
 
 export function nextLocalSeq() {
   seqCounter += 1;
@@ -133,6 +134,8 @@ export async function outboxPut(item, { blob = null, coverBlob = null } = {}) {
     sticker_id: item.sticker_id || null,
     sticker_pack_id: item.sticker_pack_id || null,
     sticker_emoji: item.sticker_emoji || null,
+    sticker_kind: item.sticker_kind || null,
+    media_id: item.media_id ?? null,
     album_id: item.album_id || null,
     album_index: item.album_index ?? null,
     album_count: item.album_count ?? null,
@@ -144,24 +147,35 @@ export async function outboxPut(item, { blob = null, coverBlob = null } = {}) {
     cover_name: item.cover_name || null,
     cover_type: item.cover_type || null,
   };
-  try {
-    const tx = db.transaction([STORE_ITEMS, STORE_BLOBS], 'readwrite');
-    tx.objectStore(STORE_ITEMS).put(row);
-    if (blob instanceof Blob) {
-      tx.objectStore(STORE_BLOBS).put({
-        client_id: item.client_id,
-        blob,
-        coverBlob: coverBlob instanceof Blob ? coverBlob : null,
-      });
+  const op = (async () => {
+    try {
+      const tx = db.transaction([STORE_ITEMS, STORE_BLOBS], 'readwrite');
+      tx.objectStore(STORE_ITEMS).put(row);
+      if (blob instanceof Blob) {
+        tx.objectStore(STORE_BLOBS).put({
+          client_id: item.client_id,
+          blob,
+          coverBlob: coverBlob instanceof Blob ? coverBlob : null,
+        });
+      }
+      await txDone(tx);
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      if (pendingOutboxPuts.get(item.client_id) === op) {
+        pendingOutboxPuts.delete(item.client_id);
+      }
     }
-    await txDone(tx);
-    return true;
-  } catch (e) {
-    return false;
-  }
+  })();
+  pendingOutboxPuts.set(item.client_id, op);
+  return op;
 }
 
 export async function outboxUpdate(clientId, patch) {
+  if (clientId && pendingOutboxPuts.has(clientId)) {
+    await pendingOutboxPuts.get(clientId).catch(() => {});
+  }
   const db = await openDb();
   if (!db || !clientId) return false;
   try {
@@ -178,6 +192,9 @@ export async function outboxUpdate(clientId, patch) {
 }
 
 export async function outboxRemove(clientId) {
+  if (clientId && pendingOutboxPuts.has(clientId)) {
+    await pendingOutboxPuts.get(clientId).catch(() => {});
+  }
   const db = await openDb();
   if (!db || !clientId) return;
   try {

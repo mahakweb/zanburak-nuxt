@@ -268,6 +268,28 @@ export function pushRecentSticker(sticker) {
   }
 }
 
+export function removeRecentSticker(stickerId) {
+  if (!stickerId) return;
+  const target = String(stickerId);
+  const next = listRecentStickers().filter((s) => String(s?.id) !== target);
+  try {
+    localStorage.setItem(STICKER_RECENT_KEY, JSON.stringify(next));
+  } catch {
+    /* quota */
+  }
+}
+
+export function removeRecentStickersByPack(packId) {
+  if (!packId) return;
+  const target = String(packId);
+  const next = listRecentStickers().filter((s) => String(s?.packId) !== target);
+  try {
+    localStorage.setItem(STICKER_RECENT_KEY, JSON.stringify(next));
+  } catch {
+    /* quota */
+  }
+}
+
 /** Render a single emoji as a PNG sticker blob (Telegram-like send). */
 export function emojiToStickerBlob(emoji, size = 512) {
   return new Promise((resolve, reject) => {

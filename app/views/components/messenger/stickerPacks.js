@@ -1,6 +1,7 @@
 /**
  * Built-in + user sticker packs for the messenger (Telegram-style).
  */
+import { removeRecentSticker, removeRecentStickersByPack } from './stickerGifLibrary';
 
 export const BUILTIN_STICKER_PACKS = [
   {
@@ -217,6 +218,8 @@ export function uninstallPack(packId) {
   if (!packId) return;
   const id = String(packId);
   saveInstalledPackIds(loadInstalledPackIds().filter((x) => x !== id));
+  savePackOrder(loadPackOrder().filter((x) => x !== id));
+  removeRecentStickersByPack(id);
   // Drop local-only packs entirely; keep remote pack cache for chat preview sheets.
   const packs = loadCustomStickerPacks();
   const next = packs.filter((p) => {
@@ -229,7 +232,16 @@ export function uninstallPack(packId) {
 }
 
 export function deleteCustomPack(packId) {
-  uninstallPack(packId);
+  if (!packId) return;
+  const id = String(packId);
+  saveInstalledPackIds(loadInstalledPackIds().filter((x) => x !== id));
+  savePackOrder(loadPackOrder().filter((x) => x !== id));
+  removeRecentStickersByPack(id);
+  const packs = loadCustomStickerPacks();
+  const next = packs.filter((p) => String(p.id) !== id);
+  if (next.length !== packs.length) {
+    saveCustomStickerPacks(next);
+  }
 }
 
 /** True when id is a server pack/sticker UUID (not local pack_ / cu_ ids). */
@@ -321,12 +333,14 @@ export function updateCustomSticker(packId, stickerId, patch = {}) {
 }
 
 export function removeCustomSticker(packId, stickerId) {
+  removeRecentSticker(stickerId);
   const packs = loadCustomStickerPacks();
-  const pack = packs.find((p) => p.id === packId);
+  const pack = packs.find((p) => String(p.id) === String(packId));
   if (!pack) return false;
-  pack.stickers = (pack.stickers || []).filter((s) => s.id !== stickerId);
+  pack.stickers = (pack.stickers || []).filter((s) => String(s.id) !== String(stickerId));
   if (!pack.stickers.length && pack.id !== 'custom') {
-    saveCustomStickerPacks(packs.filter((p) => p.id !== packId));
+    saveCustomStickerPacks(packs.filter((p) => String(p.id) !== String(packId)));
+    saveInstalledPackIds(loadInstalledPackIds().filter((x) => x !== String(packId)));
   } else {
     saveCustomStickerPacks(packs);
   }
@@ -459,7 +473,8 @@ export function findStickersByEmoji(emoji) {
  * - markInstalled false: cache pack data for preview without installing
  */
 export function mergeServerPacks(serverPacks = [], { preferLocalSrc = true, installIds = null, markInstalled = true } = {}) {
-  if (!Array.isArray(serverPacks) || !serverPacks.length) return;
+  if (!Array.isArray(serverPacks)) return;
+  if (!serverPacks.length && !Array.isArray(installIds)) return;
   const existing = loadCustomStickerPacks();
   const localOnly = existing.filter((p) => !p.remote);
   const prevById = new Map(existing.map((p) => [String(p.id), p]));
@@ -506,6 +521,7 @@ export function mergeServerPacks(serverPacks = [], { preferLocalSrc = true, inst
       icon: p.icon || '⭐',
       custom: !!p.custom,
       remote: true,
+      ownerId: p.owner_id ?? p.ownerId ?? prev?.ownerId ?? null,
       stickers,
     };
   });
@@ -524,11 +540,7 @@ export function mergeServerPacks(serverPacks = [], { preferLocalSrc = true, inst
   if (Array.isArray(installIds)) {
     const installedSet = new Set(installIds.map(String));
     const keepLocal = loadInstalledPackIds().filter((id) => !remoteIds.has(String(id)) && !isServerPackId(id));
-    // Also keep previously installed remote packs that weren't in this response batch.
-    const keepOtherRemote = loadInstalledPackIds().filter((id) => (
-      isServerPackId(id) && !remoteIds.has(String(id))
-    ));
-    saveInstalledPackIds([...keepLocal, ...keepOtherRemote, ...installedSet]);
+    saveInstalledPackIds([...keepLocal, ...installedSet]);
   } else if (markInstalled) {
     saveInstalledPackIds([
       ...loadInstalledPackIds(),

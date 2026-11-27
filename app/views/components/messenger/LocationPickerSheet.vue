@@ -105,6 +105,43 @@
           {{ accuracyLabel }}
         </div>
       </div>
+
+      <!-- Telegram-style bottom action bar: Send selected location or Share Live Location -->
+      <div class="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 flex flex-col gap-2 flex-shrink-0 bg-white/80 dark:bg-[#17212b]/85 backdrop-blur-md border-t border-black/[0.06] dark:border-white/[0.06]">
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            class="flex-1 h-11 rounded-2xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[14px] font-semibold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition disabled:opacity-40"
+            :disabled="!canSend"
+            @click="confirm()"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1112 6a2.5 2.5 0 010 5.5z" />
+            </svg>
+            <span>{{ $t('messenger.sendLocation') }}</span>
+          </button>
+          <button
+            type="button"
+            class="h-11 px-3.5 rounded-2xl bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[13px] font-semibold flex items-center justify-center gap-1.5 active:scale-[0.99] transition disabled:opacity-40"
+            :disabled="!canSend"
+            @click="liveOpen = !liveOpen"
+          >
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>{{ $t('messenger.shareLiveLocation') }}</span>
+          </button>
+        </div>
+        <div v-if="liveOpen" class="flex items-center gap-1.5 pt-0.5">
+          <button
+            v-for="mins in [15, 60, 480]"
+            :key="mins"
+            type="button"
+            class="flex-1 h-9 rounded-xl bg-black/[0.05] dark:bg-white/[0.08] hover:bg-[#3390ec]/15 hover:text-[#3390ec] text-[12px] font-semibold text-gray-700 dark:text-gray-200 transition"
+            @click="confirm(mins)"
+          >
+            {{ mins < 60 ? $t('messenger.liveMinutes', { count: mins }) : $t('messenger.liveHours', { count: mins / 60 }) }}
+          </button>
+        </div>
+      </div>
     </div>
   </BottomSheetDrawer>
 </template>
@@ -141,6 +178,7 @@ export default {
       moving: false,
       gpsBusy: false,
       mapReady: false,
+      liveOpen: false,
     };
   },
   computed: {
@@ -221,7 +259,7 @@ export default {
         this.syncCenterFromMap();
         setTimeout(() => this.map?.invalidateSize(), 280);
         if (!Number.isFinite(this.initialLat) || !Number.isFinite(this.initialLng)) {
-          this.goToMyLocation({ silent: true });
+          this.goToMyLocation({ silent: false });
         } else {
           this.drawAccuracy(startLat, startLng, this.accuracy);
         }
@@ -276,12 +314,14 @@ export default {
         this.gpsBusy = false;
       }
     },
-    confirm() {
+    confirm(livePeriod = null) {
       if (!this.canSend) return;
+      this.liveOpen = false;
       this.$emit('confirm', {
         lat: this.center.lat,
         lng: this.center.lng,
         accuracy: this.accuracy,
+        live_period: Number.isFinite(Number(livePeriod)) && Number(livePeriod) > 0 ? Number(livePeriod) : null,
       });
     },
   },

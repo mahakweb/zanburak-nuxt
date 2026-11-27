@@ -1258,7 +1258,7 @@ import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
 import UAParser from 'ua-parser-js';
 import axiosInstance from '@/store/axiosInstance';
-import { getMyProfile, updateMyProfile, uploadProfilePic, deleteProfilePic, checkUserUsername, joinByUsername, joinByInvite } from '@/services/messenger';
+import { getMyProfile, updateMyProfile, uploadProfilePic, deleteProfilePic, checkUserUsername, previewJoin } from '@/services/messenger';
 import WallpaperPicker from './WallpaperPicker.vue';
 import MessengerAvatar from './MessengerAvatar.vue';
 import MessengerToggle from './MessengerToggle.vue';
@@ -2227,23 +2227,24 @@ export default {
       this.join.message = '';
       this.join.error = false;
       try {
-        let conv = null;
-        if (raw.startsWith('@') || /^[a-zA-Z][a-zA-Z0-9_]{2,31}$/.test(raw)) {
-          const username = raw.replace(/^@/, '');
-          const res = await joinByUsername(username);
-          conv = res?.id ? res : (res?.conversation || res?.data || res);
-        } else {
-          const code = raw.replace(/^.*\//, '').trim();
-          const res = await joinByInvite(code);
-          conv = res?.id ? res : (res?.conversation || res?.data || res);
-        }
-        this.join.message = this.$t('messenger.joinedCommunity');
-        if (conv?.id) {
-          this.messengerStore.upsertConversation(conv);
+        const isUsername = raw.startsWith('@') || /^[a-zA-Z][a-zA-Z0-9_]{2,31}$/.test(raw);
+        const preview = isUsername
+          ? await previewJoin({ username: raw.replace(/^@/, '') })
+          : await previewJoin({ code: raw.replace(/^.*\//, '').trim() });
+        const conv = preview?.conversation;
+        if (preview?.is_member && conv?.id) {
+          this.join.message = this.$t('messenger.joinedCommunity');
+          this.messengerStore.upsertConversation({ ...conv, is_preview: false });
           this.$emit('select-conversation', conv);
           this.$emit('close');
-        } else if (conv?.conversation_id) {
-          await this.messengerStore.ingestNewConversation(conv.conversation_id);
+          return;
+        }
+        if (conv?.id) {
+          this.$emit('open-join-preview', {
+            conversation: conv,
+            inviteCode: preview.invite_code || null,
+            canPreview: !!preview.can_preview,
+          });
           this.$emit('close');
         }
       } catch (e) {

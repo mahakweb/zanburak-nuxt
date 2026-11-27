@@ -28,7 +28,8 @@ export function syncOtpInputElements(inputRefs, otp) {
 	if (typeof document === "undefined") return;
 
 	// Resolve input elements from refs or query selector fallback
-	let elements = Array.isArray(inputRefs) && inputRefs.filter(Boolean).length > 0 ? inputRefs : null;
+	const validRefs = Array.isArray(inputRefs) ? inputRefs.filter(Boolean) : [];
+	let elements = validRefs.length === otp?.length ? validRefs : null;
 	if (!elements || elements.length === 0) {
 		const queried = document.querySelectorAll('input[id^="otp-part-"]');
 		if (queried && queried.length > 0) {
@@ -37,6 +38,14 @@ export function syncOtpInputElements(inputRefs, otp) {
 	}
 
 	if (!elements) return;
+
+	if (elements.length === 1 && Array.isArray(otp)) {
+		const joined = otp.join("");
+		if (elements[0] && elements[0].value !== joined) {
+			elements[0].value = joined;
+		}
+		return;
+	}
 
 	elements.forEach((el, index) => {
 		if (el && typeof el.value !== "undefined") {

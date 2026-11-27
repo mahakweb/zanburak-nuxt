@@ -22,8 +22,24 @@ function buildMailForm(payload) {
 }
 
 export const mailInboxService = {
-    getAccounts() {
-        return axiosInstance.get("/admin/mail/accounts");
+    getAccounts(params = {}) {
+        return axiosInstance.get("/admin/mail/accounts", { params });
+    },
+    createAccount(payload) {
+        return axiosInstance.post("/admin/mail/accounts", payload);
+    },
+    updateAccount(account, payload) {
+        return axiosInstance.post(`/admin/mail/accounts/${encodeURIComponent(account)}/update`, payload);
+    },
+    uploadAvatar(account, file) {
+        const form = new FormData();
+        form.append("avatar", file);
+        return axiosInstance.post(`/admin/mail/accounts/${encodeURIComponent(account)}/avatar`, form, {
+            headers: { "Content-Type": "multipart/form-data" },
+        });
+    },
+    deleteAccount(account) {
+        return axiosInstance.delete(`/admin/mail/accounts/${encodeURIComponent(account)}`);
     },
     getFolders(account) {
         return axiosInstance.get(`${base(account)}/folders`);

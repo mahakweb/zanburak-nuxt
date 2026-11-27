@@ -320,25 +320,18 @@
             <template v-else-if="downloaded && (isThisPlaying || waveProgress > 0)">{{ formatDuration(waveTimeSeconds) }}</template>
             <template v-else>{{ durationLabel || sizeLabel || '0:00' }}</template>
           </span>
-          <span class="voice-stamp" dir="ltr">
-            <span v-if="formattedTime" class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-            <template v-if="isMine">
-              <PendingClockIcon v-if="(message.pending || message.send_status === 'queued' || message.send_status === 'sending') && !(message.awaiting_server && !message.pending)" />
-              <template v-else-if="!message.failed">
-                <svg v-if="message.read_at" class="msg-meta-icon is-read" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                </svg>
-              </template>
-            </template>
-          </span>
+          <MessageMetaBadge
+            v-if="!hideInlineMeta && !showCaption"
+            variant="bubble"
+            :is-mine="isMine"
+            :pinned="pinned"
+            :edited="!!message.edited_at"
+            :formatted-time="formattedTime"
+            :show-pending-clock="(message.pending || message.send_status === 'queued' || message.send_status === 'sending') && !(message.awaiting_server && !message.pending)"
+            :show-send-ticks="!message.failed"
+            :is-read="!!message.read_at"
+            :is-delivered="!!message.delivered_at"
+          />
         </div>
       </div>
     </div>
@@ -452,25 +445,18 @@
             <template v-else-if="downloaded && (isThisPlaying || waveProgress > 0)">{{ formatDuration(waveTimeSeconds) }}</template>
             <template v-else>{{ durationLabel || sizeLabel || '0:00' }}</template>
           </span>
-          <span class="music-stamp" dir="ltr">
-            <span v-if="formattedTime" class="msg-meta-text" dir="auto">{{ formattedTime }}</span>
-            <template v-if="isMine">
-              <PendingClockIcon v-if="(message.pending || message.send_status === 'queued' || message.send_status === 'sending') && !(message.awaiting_server && !message.pending)" />
-              <template v-else-if="!message.failed">
-                <svg v-if="message.read_at" class="msg-meta-icon is-read" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else-if="message.delivered_at" class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M1 13l4 4L13 7" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 13l4 4L23 7" />
-                </svg>
-                <svg v-else class="msg-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 13l4 4L18 7" />
-                </svg>
-              </template>
-            </template>
-          </span>
+          <MessageMetaBadge
+            v-if="!hideInlineMeta && !showCaption"
+            variant="bubble"
+            :is-mine="isMine"
+            :pinned="pinned"
+            :edited="!!message.edited_at"
+            :formatted-time="formattedTime"
+            :show-pending-clock="(message.pending || message.send_status === 'queued' || message.send_status === 'sending') && !(message.awaiting_server && !message.pending)"
+            :show-send-ticks="!message.failed"
+            :is-read="!!message.read_at"
+            :is-delivered="!!message.delivered_at"
+          />
         </div>
       </div>
     </div>
@@ -521,7 +507,7 @@ import {
   setMediaPlayerDownloadProgress,
 } from './mediaPlayer';
 import UploadProgressRing from './UploadProgressRing.vue';
-import PendingClockIcon from './PendingClockIcon.vue';
+import MessageMetaBadge from './MessageMetaBadge.vue';
 
 export default {
 		setup() { return { messengerStore: useMessengerStore() } },
@@ -529,7 +515,7 @@ export default {
   inject: {
     consumeChatAccessoryTap: { default: null },
   },
-  components: { UploadProgressRing, PendingClockIcon },
+  components: { UploadProgressRing, MessageMetaBadge },
   props: {
     message: { type: Object, required: true },
     autoUnlock: { type: Boolean, default: false },
@@ -545,6 +531,8 @@ export default {
     hideCaption: { type: Boolean, default: false },
     /** Round media corners even when flush (caption sits below). */
     roundMedia: { type: Boolean, default: false },
+    pinned: { type: Boolean, default: false },
+    hideInlineMeta: { type: Boolean, default: false },
   },
   emits: ['open-link', 'open-lightbox', 'cancel-upload', 'open-menu'],
   data() {
@@ -1338,9 +1326,7 @@ export default {
         return;
       }
       if (!this.downloaded) {
-        this.onDownload().then(() => {
-          if (this.downloaded) this.openLightbox();
-        });
+        this.onDownload();
         return;
       }
       this.openLightbox();
@@ -2246,36 +2232,6 @@ export default {
   font-weight: 700;
   color: #e11d48;
 }
-.voice-stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  color: rgba(15, 23, 42, 0.82);
-  background: rgba(15, 23, 42, 0.1);
-  user-select: none;
-}
-.dark .voice-stamp {
-  color: rgba(226, 232, 240, 0.78);
-  background: rgba(0, 0, 0, 0.28);
-}
-.voice-stamp .msg-meta-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  display: block;
-}
-.voice-stamp .msg-meta-icon.is-read {
-  color: #3390ec;
-}
-.voice-stamp .msg-meta-text {
-  font-size: 11px;
-  line-height: 1;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
 
 /* ——— Audio / music ——— */
 .media-card--audio {
@@ -2500,34 +2456,5 @@ export default {
   font-weight: 700;
   color: #e11d48;
 }
-.music-stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: 999px;
-  color: rgba(15, 23, 42, 0.82);
-  background: rgba(15, 23, 42, 0.1);
-  user-select: none;
-}
-.dark .music-stamp {
-  color: rgba(226, 232, 240, 0.78);
-  background: rgba(0, 0, 0, 0.28);
-}
-.music-stamp .msg-meta-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  display: block;
-}
-.music-stamp .msg-meta-icon.is-read {
-  color: #3390ec;
-}
-.music-stamp .msg-meta-text {
-  font-size: 11px;
-  line-height: 1;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
+
 </style>

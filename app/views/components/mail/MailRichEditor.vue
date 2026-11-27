@@ -1,6 +1,6 @@
 <template>
-    <div class="mail-rich-editor rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-800">
-        <div class="flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+    <div class="mail-rich-editor rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden bg-white dark:bg-gray-800 transition focus-within:ring-2 focus-within:ring-teal-500/40 focus-within:border-teal-500">
+        <div class="flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/70">
             <button type="button" class="editor-btn" title="درشت" @mousedown.prevent @click="exec('bold')"><b>B</b></button>
             <button type="button" class="editor-btn" title="کج" @mousedown.prevent @click="exec('italic')"><i>I</i></button>
             <button type="button" class="editor-btn" title="زیرخط" @mousedown.prevent @click="exec('underline')"><u>U</u></button>
@@ -23,8 +23,8 @@
         </div>
         <div
             ref="editor"
-            class="mail-editor-surface overflow-y-auto custom-scrollbar px-3 py-3 text-sm text-gray-800 dark:text-gray-100 focus:outline-none"
-            :class="compact ? 'min-h-[72px] max-h-[160px]' : 'min-h-[140px] max-h-[320px]'"
+            class="mail-editor-surface overflow-y-auto custom-scrollbar px-3.5 py-3 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 caret-teal-500 focus:outline-none"
+            :class="compact ? 'min-h-[76px] max-h-[160px]' : 'min-h-[150px] max-h-[320px]'"
             :data-placeholder="placeholder"
             contenteditable="true"
             dir="rtl"
@@ -171,5 +171,9 @@ export default {
 .mail-editor-surface :deep(a) {
     color: #0d9488;
     text-decoration: underline;
+}
+
+:global(.dark) .mail-editor-surface :deep(a) {
+    color: #2dd4bf;
 }
 </style>

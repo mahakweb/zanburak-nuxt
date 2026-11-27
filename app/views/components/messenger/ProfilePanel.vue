@@ -287,11 +287,6 @@
       @close="avatarViewer.open = false"
       @menu-action="onAvatarViewerMenuAction"
     />
-    <SafetyNumberSheet
-      :open="safetyOpen"
-      :user-id="profile?.id"
-      @close="safetyOpen = false"
-    />
   </div>
 </template>
 
@@ -303,7 +298,6 @@ import MessengerToggle from './MessengerToggle.vue';
 import SharedMediaSection from './SharedMediaSection.vue';
 import MessengerSkeleton from './MessengerSkeleton.vue';
 import MediaViewerOverlay from './MediaViewerOverlay.vue';
-import SafetyNumberSheet from './SafetyNumberSheet.vue';
 import { bindCopyOnPress } from './clipboardPress';
 import { userProfileUrl, copyText } from './inviteLinks';
 import { peerDisplayName } from '@/utils/messengerPeerName';
@@ -320,7 +314,6 @@ export default {
     SharedMediaSection,
     MessengerSkeleton,
     MediaViewerOverlay,
-    SafetyNumberSheet,
   },
   props: {
     open: { type: Boolean, default: false },
@@ -338,7 +331,6 @@ export default {
       moreMenuOpen: false,
       moreMenuStyle: {},
       moreMenuAnchor: 'badge',
-      safetyOpen: false,
       usernameCopied: false,
       bioCopied: false,
       usernameCopiedTimer: null,
@@ -392,8 +384,6 @@ export default {
         items.push({ id: 'add-contact', label: this.$t('messenger.addContact'), icon: 'userPlus' });
       }
       items.push({ divider: true });
-      items.push({ id: 'safety-number', label: this.$t('messenger.safetyNumber'), icon: 'shield' });
-      items.push({ divider: true });
       if (this.isBlocked) {
         items.push({ id: 'unblock', label: this.$t('messenger.unblock'), icon: 'check' });
       } else {
@@ -422,7 +412,6 @@ export default {
         this.teardownCopyBindings();
         this.moreMenuOpen = false;
         this.closeContactForm();
-        this.safetyOpen = false;
       }
     },
     moreMenuOpen(open) {
@@ -601,7 +590,6 @@ export default {
       else if (type === 'edit-contact') this.openContactForm('edit');
       else if (type === 'delete-contact' && this.contact) this.$emit('delete-contact', this.contact.id);
       else if (type === 'add-contact') this.openContactForm('add');
-      else if (type === 'safety-number') this.safetyOpen = true;
       else if (type === 'copy-link' && this.profile?.username) {
         copyText(userProfileUrl(this.profile.username));
       }
@@ -769,10 +757,10 @@ export default {
 }
 /* Teleported: position set via moreMenuStyle (fixed, opens inward). */
 .tg-profile-more-menu {
-  width: max(12.5rem, 100%);
-  max-width: min(18rem, calc(100vw - 16px));
-  padding: 4px;
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
+  width: max-content;
+  min-width: 210px;
+  max-width: min(256px, calc(100vw - 16px));
+  padding: 5px;
   animation: tg-profile-more-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .dark .tg-profile-more-menu {

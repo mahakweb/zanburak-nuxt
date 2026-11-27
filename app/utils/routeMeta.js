@@ -100,7 +100,13 @@ export const ROUTE_META = {
   "admin-inbox": {
     "requiresAuth": true,
     "can": [
-      "support.inbox.view"
+      "support.inbox.view",
+      "mail_accounts.view",
+      "mail_accounts.create",
+      "mail_accounts.update",
+      "mail_accounts.avatar",
+      "mail_accounts.delete",
+      "support.inbox.manage"
     ]
   },
   "admin-course-create": {
