@@ -546,7 +546,7 @@ html.drawer-open body::-webkit-scrollbar-thumb {
 
 .Toastify__toast-container {
     padding: 16px !important;
-    z-index: 999999 !important;
+    z-index: 2147483647 !important;
     max-width: 420px !important;
     width: auto !important;
 }

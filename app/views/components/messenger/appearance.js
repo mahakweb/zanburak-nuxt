@@ -255,8 +255,103 @@ export function shapeUiDigits(text, fontIdOrSlot = null) {
 }
 
 /** CSS custom properties for the messenger shell. */
+export const ACCENT_PRESETS = [
+  { id: 'blue', color: '#3390ec' },
+  { id: 'cyan', color: '#38bdf8' },
+  { id: 'green', color: '#4fae4e' },
+  { id: 'pink', color: '#e05a9a' },
+  { id: 'orange', color: '#e68a3e' },
+  { id: 'purple', color: '#8b6fe8' },
+  { id: 'red', color: '#d9534f' },
+  { id: 'slate', color: '#607d8b' },
+  { id: 'gold', color: '#eab308' },
+];
+
+export const DEFAULT_ACCENT_COLOR = '#3390ec';
+export const DEFAULT_BUBBLE_RADIUS = 16;
+export const DEFAULT_MESSAGE_FONT_SIZE = 15;
+export const DEFAULT_BUBBLE_OUT = '#eeffde';
+export const DEFAULT_BUBBLE_OUT_DARK = '#3e6b41';
+export const DEFAULT_BUBBLE_IN = '#ffffff';
+export const DEFAULT_BUBBLE_IN_DARK = '#1e2c3a';
+const LS_APPEARANCE_KEY = 'messenger_chat_appearance';
+
+export function loadChatAppearance() {
+  try {
+    const raw = localStorage.getItem(LS_APPEARANCE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      const r = Number(p?.bubbleRadius);
+      const fs = Number(p?.messageFontSize);
+      return {
+        accentColor: typeof p?.accentColor === 'string' && p.accentColor ? p.accentColor : DEFAULT_ACCENT_COLOR,
+        bubbleOut: typeof p?.bubbleOut === 'string' && p.bubbleOut ? p.bubbleOut : DEFAULT_BUBBLE_OUT,
+        bubbleOutDark: typeof p?.bubbleOutDark === 'string' && p.bubbleOutDark ? p.bubbleOutDark : DEFAULT_BUBBLE_OUT_DARK,
+        bubbleIn: typeof p?.bubbleIn === 'string' && p.bubbleIn ? p.bubbleIn : DEFAULT_BUBBLE_IN,
+        bubbleInDark: typeof p?.bubbleInDark === 'string' && p.bubbleInDark ? p.bubbleInDark : DEFAULT_BUBBLE_IN_DARK,
+        bubbleRadius: Number.isFinite(r) ? Math.max(4, Math.min(22, r)) : DEFAULT_BUBBLE_RADIUS,
+        messageFontSize: Number.isFinite(fs) ? Math.max(12, Math.min(20, fs)) : DEFAULT_MESSAGE_FONT_SIZE,
+      };
+    }
+  } catch (e) { /* noop */ }
+  return {
+    accentColor: DEFAULT_ACCENT_COLOR,
+    bubbleOut: DEFAULT_BUBBLE_OUT,
+    bubbleOutDark: DEFAULT_BUBBLE_OUT_DARK,
+    bubbleIn: DEFAULT_BUBBLE_IN,
+    bubbleInDark: DEFAULT_BUBBLE_IN_DARK,
+    bubbleRadius: DEFAULT_BUBBLE_RADIUS,
+    messageFontSize: DEFAULT_MESSAGE_FONT_SIZE,
+  };
+}
+
+export function applyChatAppearanceCss(cfg = null) {
+  const cur = cfg || loadChatAppearance();
+  if (typeof document !== 'undefined' && document.documentElement?.style) {
+    const s = document.documentElement.style;
+    s.setProperty('--tg-accent', cur.accentColor || DEFAULT_ACCENT_COLOR);
+    s.setProperty('--tg-blue', cur.accentColor || DEFAULT_ACCENT_COLOR);
+    s.setProperty('--tg-bubble-out', cur.bubbleOut || DEFAULT_BUBBLE_OUT);
+    s.setProperty('--tg-bubble-out-dark', cur.bubbleOutDark || DEFAULT_BUBBLE_OUT_DARK);
+    s.setProperty('--tg-bubble-in', cur.bubbleIn || DEFAULT_BUBBLE_IN);
+    s.setProperty('--tg-bubble-in-dark', cur.bubbleInDark || DEFAULT_BUBBLE_IN_DARK);
+    s.setProperty('--msg-bubble-radius', `${cur.bubbleRadius ?? DEFAULT_BUBBLE_RADIUS}px`);
+    s.setProperty('--msg-font-size', `${cur.messageFontSize ?? DEFAULT_MESSAGE_FONT_SIZE}px`);
+  }
+  return cur;
+}
+
+export function saveChatAppearance(patch) {
+  const next = { ...loadChatAppearance(), ...(patch || {}) };
+  next.bubbleRadius = Math.max(4, Math.min(22, Number(next.bubbleRadius) || DEFAULT_BUBBLE_RADIUS));
+  next.messageFontSize = Math.max(12, Math.min(20, Number(next.messageFontSize) || DEFAULT_MESSAGE_FONT_SIZE));
+  if (!next.accentColor) next.accentColor = DEFAULT_ACCENT_COLOR;
+  if (patch?.accentColor && !patch?.bubbleOut) {
+    next.bubbleOut = `color-mix(in srgb, ${next.accentColor} 18%, #ffffff)`;
+    next.bubbleOutDark = `color-mix(in srgb, ${next.accentColor} 42%, #111827)`;
+  }
+  if (patch?.accentColor && !patch?.bubbleIn) {
+    next.bubbleIn = DEFAULT_BUBBLE_IN;
+    next.bubbleInDark = DEFAULT_BUBBLE_IN_DARK;
+  }
+  try {
+    localStorage.setItem(LS_APPEARANCE_KEY, JSON.stringify(next));
+  } catch (e) { /* noop */ }
+  return applyChatAppearanceCss(next);
+}
+
+export const TELEGRAM_CHAT_THEMES = [
+  { id: 'classic', label: 'کلاسیک', accentColor: '#4fae4e', bubbleOut: '#eeffde', bubbleOutDark: '#3e6b41', bubbleIn: '#ffffff', bubbleInDark: '#1e2c3a', bubbleRadius: 16, wpColor: '#a8cf9e', wpGlow: '#eef7cf', wpIntensity: 48, wpLight: 'sun', wpRotation: 0 },
+  { id: 'day', label: 'آبی روز', accentColor: '#3390ec', bubbleOut: '#dbeafe', bubbleOutDark: '#1e3a5f', bubbleIn: '#f8fbff', bubbleInDark: '#182536', bubbleRadius: 16, wpColor: '#98c7ea', wpGlow: '#e1f2ff', wpIntensity: 48, wpLight: 'diagonal', wpRotation: 0 },
+  { id: 'purple', label: 'بنفش', accentColor: '#8b6fe8', bubbleOut: '#ede9fe', bubbleOutDark: '#4c1d95', bubbleIn: '#faf8ff', bubbleInDark: '#231b38', bubbleRadius: 18, wpColor: '#b7a6e8', wpGlow: '#f0e6ff', wpIntensity: 50, wpLight: 'corner', wpRotation: 45 },
+  { id: 'gold', label: 'طلایی', accentColor: '#e68a3e', bubbleOut: '#fef3c7', bubbleOutDark: '#78350f', bubbleIn: '#fffdf7', bubbleInDark: '#292018', bubbleRadius: 14, wpColor: '#e5be78', wpGlow: '#fff4cc', wpIntensity: 50, wpLight: 'sun', wpRotation: 315 },
+  { id: 'rose', label: 'صورتی', accentColor: '#e05a9a', bubbleOut: '#fce7f3', bubbleOutDark: '#831843', bubbleIn: '#fff9fc', bubbleInDark: '#2a1824', bubbleRadius: 18, wpColor: '#e6a6c3', wpGlow: '#ffe4f0', wpIntensity: 50, wpLight: 'diagonal', wpRotation: 45 },
+  { id: 'night', label: 'شب تیره', accentColor: '#3390ec', bubbleOut: '#2b5278', bubbleOutDark: '#2b5278', bubbleIn: '#182533', bubbleInDark: '#182533', bubbleRadius: 16, wpColor: '#0b121c', wpGlow: '#1d3557', wpIntensity: 45, wpLight: 'blobs', wpRotation: 0 },
+];
+
 export function fontSlotStyle(slotsArg = null) {
   const slots = normalizeSlotMap(slotsArg || loadFontSlots());
+  applyChatAppearanceCss();
   return {
     '--msg-font-ui': fontFamily(slots.ui),
     '--msg-font-message': fontFamily(slots.message),

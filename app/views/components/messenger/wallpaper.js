@@ -140,11 +140,11 @@ export const DEFAULT_WALLPAPER = {
   type: 'pattern',
   pattern: FIRST_PATTERN,
   image: FIRST_IMAGE,
-  color: '#e6ddc9',
-  glow: '#fff1c2',
+  color: '#d3e4d8',
+  glow: '#eaf4de',
   light: 'sun',
   rotation: 0,
-  intensity: 22,
+  intensity: 28,
   scale: 88,
   blur: 0,
   dim: 0,
@@ -391,8 +391,28 @@ export function wallpaperToApi(cfg) {
   return out;
 }
 
+function adaptPatternTheme(c) {
+  const isDark = typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark');
+  if (c.type !== 'pattern') return c;
+  if (isDark && luminance(c.color) > 0.35) {
+    return {
+      ...c,
+      color: mixHex(c.color, '#0b0f16', 0.88),
+      glow: mixHex(c.glow, '#151f2e', 0.72),
+    };
+  }
+  if (!isDark && luminance(c.color) < 0.2) {
+    return {
+      ...c,
+      color: DEFAULT_WALLPAPER.color,
+      glow: DEFAULT_WALLPAPER.glow,
+    };
+  }
+  return c;
+}
+
 export function buildWallpaperStyle(cfg) {
-  const c = normalizeWallpaper(cfg);
+  const c = adaptPatternTheme(normalizeWallpaper(cfg));
   if ((c.type === 'image' || c.type === 'custom') && resolveWallpaperImageUrl(c)) {
     return {
       backgroundColor: c.color || '#0e1621',
@@ -465,11 +485,13 @@ export function buildWallpaperDimStyle(cfg) {
 }
 
 export function buildWallpaperPatternStyle(cfg) {
-  const c = normalizeWallpaper(cfg);
+  const c = adaptPatternTheme(normalizeWallpaper(cfg));
   const url = c.type === 'pattern' ? patternUrl(c.pattern) : '';
-  const alpha = patternAlpha(c.intensity);
-  if (!url || alpha <= 0.001) return { display: 'none' };
-  const tint = luminance(c.color) > 0.52 ? 'rgba(48, 58, 72, 0.95)' : 'rgba(255, 255, 255, 0.92)';
+  const rawAlpha = patternAlpha(c.intensity);
+  if (!url || rawAlpha <= 0.001) return { display: 'none' };
+  const isDarkBg = luminance(c.color) <= 0.52;
+  const alpha = isDarkBg ? Math.max(rawAlpha, 0.24) : rawAlpha;
+  const tint = isDarkBg ? 'rgba(255, 255, 255, 0.92)' : 'rgba(48, 58, 72, 0.95)';
   const maskUrl = `url("${url}")`;
   const maskSize = patternMaskSize(c.scale);
   return {

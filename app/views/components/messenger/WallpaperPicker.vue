@@ -120,20 +120,19 @@
       </template>
 
       <template v-if="draft.type === 'pattern'">
-        <p class="wp-label">{{ $t('messenger.color') }}</p>
-        <div class="wp-colors">
+        <p class="wp-label">تم‌های آماده تلگرامی</p>
+        <div class="wp-neon-grid">
           <button
-            v-for="col in colors"
-            :key="col"
+            v-for="tp in tgThemePresets"
+            :key="tp.id"
             type="button"
-            :class="['wp-color', draft.color === col ? 'is-on' : '']"
-            :style="{ backgroundColor: col }"
-            @click="set({ color: col })"
-          />
-          <label class="wp-color wp-color--custom" :title="$t('messenger.customColor')">
-            <input type="color" :value="draft.color" @input="set({ color: $event.target.value })" />
-            <span>+</span>
-          </label>
+            :class="['wp-neon-swatch', isTgThemePreset(tp) ? 'is-on' : '']"
+            :style="{ background: `radial-gradient(circle at 30% 30%, ${tp.glow} 0%, ${tp.color} 72%)` }"
+            :title="tp.label"
+            @click="applyTgThemePreset(tp)"
+          >
+            <span class="block text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/35 text-white truncate">{{ tp.label }}</span>
+          </button>
         </div>
 
         <div class="wp-slider-head wp-light-head">
@@ -482,6 +481,14 @@ export default {
       patternTextures: PATTERN_IMAGES,
       colors: COLORS,
       glowColors: GLOW_COLORS,
+      tgThemePresets: [
+        { id: 'classic', label: 'کلاسیک', color: '#cfe3d4', glow: '#fff4c8', intensity: 45 },
+        { id: 'day', label: 'روز آبی', color: '#c5daf0', glow: '#b8ecff', intensity: 45 },
+        { id: 'gold', label: 'طلایی', color: '#f0e2c8', glow: '#fde68a', intensity: 50 },
+        { id: 'rose', label: 'رز روشن', color: '#efd0dc', glow: '#ffc1d6', intensity: 45 },
+        { id: 'night', label: 'شب تیره', color: '#0e1621', glow: '#3390ec', intensity: 35 },
+        { id: 'crimson', label: 'مشکی قرمز', color: '#141115', glow: '#ef4444', intensity: 40 },
+      ],
       lightStyles: LIGHT_STYLES,
       neonPresets: NEON_PRESETS,
       draft: normalizeWallpaper(null),
@@ -623,6 +630,18 @@ export default {
         intensity: this.draft.type === 'neon' ? this.draft.intensity : 58,
         scale: this.draft.type === 'neon' ? this.draft.scale : 110,
         blur: this.draft.type === 'neon' ? this.draft.blur : 48,
+      });
+    },
+    isTgThemePreset(tp) {
+      return this.draft.color === tp.color && this.draft.glow === tp.glow;
+    },
+    applyTgThemePreset(tp) {
+      this.set({
+        type: 'pattern',
+        color: tp.color,
+        glow: tp.glow,
+        intensity: tp.intensity,
+        pattern: this.draft.pattern && this.draft.pattern !== 'none' ? this.draft.pattern : 'pattern-1',
       });
     },
     isNeonPreset(n) {

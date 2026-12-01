@@ -1550,7 +1550,14 @@ export default {
                     await this.uploadFile(this.course_id, 'trailer');
 
             } catch (error) {
-                this.errors = error.response.data.errors;
+                this.errors = error.response?.data?.errors || {};
+                this.goToFirstErrorStep(this.errors, {
+    title: 0, slug: 0, category_id: 0, status_id: 0, level_id: 0, type: 0,
+    price: 0, off_price: 0, allows_installment: 0, teacher_id: 0, users: 0, tags: 0, prerequisites: 0,
+    description: 1, short_description: 1, requirements: 1, learnings: 1, faq: 1,
+    certificate_enabled: 2, certificate_template_id: 2,
+    poster: 3, trailer: 3, attachments: 3,
+}, 0);
                 console.error('Course creation failed:', this.errors);
             } finally {
                 this.updateLoading = false

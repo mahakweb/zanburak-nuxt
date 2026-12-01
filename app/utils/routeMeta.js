@@ -310,6 +310,12 @@ export const ROUTE_META = {
       "bank_accounts.manage"
     ]
   },
+  "admin-bank-accounts-manage": {
+    "requiresAuth": true,
+    "can": [
+      "bank_accounts.view_all"
+    ]
+  },
   "admin-payments-create": {
     "requiresAuth": true,
     "can": [

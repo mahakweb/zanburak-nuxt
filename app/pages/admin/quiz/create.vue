@@ -389,6 +389,7 @@ export default {
             searchInputClass: 'h-10 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white text-sm rounded-xl outline-none focus:ring-2 focus:ring-amber-400/40 block w-full p-2.5 border border-transparent',
             loading: false,
             saving: false,
+            errors: {},
             form: defaultForm(),
             orderedQuestions: [],
             questionSearchBuffer: [],
@@ -639,7 +640,15 @@ export default {
                 showToastSuccess(this.isEdit ? 'آزمون به‌روزرسانی شد.' : 'آزمون ایجاد شد.');
                 this.$router.push({ name: 'admin-quizzes-list' });
             } catch (e) {
-                showToastError('ذخیره آزمون با خطا مواجه شد.');
+                const errs = e?.response?.data?.errors;
+                if (errs) {
+                    this.errors = errs;
+                    this.goToFirstErrorStep(errs, { title: 0, description: 0, instructions: 0, quizzable_type: 0, quizzable_id: 0, passing_score: 1, passing_percentage: 1, time_limit: 1, max_attempts: 1, start_at: 2, end_at: 2, questions: 3 }, 0);
+                    const firstMsg = Object.values(errs).flat()[0];
+                    showToastError(firstMsg || 'لطفاً خطاهای فرم را بررسی کنید.');
+                } else {
+                    showToastError('ذخیره آزمون با خطا مواجه شد.');
+                }
             } finally {
                 this.saving = false;
             }

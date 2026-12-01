@@ -22,7 +22,7 @@
         <!-- Profile / avatar header (Telegram-like) -->
         <header
           v-if="profileMode"
-          class="mv-header mv-chrome flex items-center justify-between gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex-shrink-0"
+          class="mv-header mv-chrome relative z-30 flex items-center justify-between gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 flex-shrink-0"
         >
           <button type="button" class="mv-btn mv-glass" :aria-label="$t('messenger.back')" @click="close">
             <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
@@ -91,7 +91,8 @@
         </header>
 
         <div
-          class="mv-stage relative flex-1 min-h-0 flex items-center justify-center overflow-hidden touch-none"
+          class="mv-stage absolute inset-0 z-10 flex items-center justify-center overflow-hidden touch-none"
+          :class="{ 'is-zoomed': scale > 1.02, 'has-filmstrip': !profileMode && filmstripItems.length > 1 }"
           dir="ltr"
           :style="stageDismissStyle"
           @pointerdown="onPointerDown"
@@ -175,7 +176,7 @@
                 :remote-url="remoteMediaUrl"
                 :poster="posterSrc"
                 :message="currentMessage"
-                :autoplay="false"
+                :autoplay="true"
                 :download-request="downloadTick"
                 @download-state="onPlayerDownloadState"
                 @ready="onPlayerReady"
@@ -205,10 +206,11 @@
           </div>
         </div>
 
+        <div v-if="!profileMode" class="mv-bottom-bars relative z-30 mt-auto flex flex-col flex-shrink-0 pointer-events-none">
         <!-- Nearby media filmstrip -->
         <div
-          v-if="!profileMode && filmstripItems.length > 1"
-          class="mv-filmstrip mv-chrome"
+          v-if="filmstripItems.length > 1"
+          class="mv-filmstrip mv-chrome pointer-events-auto"
           dir="ltr"
         >
           <button
@@ -229,8 +231,7 @@
 
         <!-- Telegram-style footer -->
         <footer
-          v-if="!profileMode"
-          class="mv-footer mv-chrome flex items-end justify-between gap-3 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex-shrink-0"
+          class="mv-footer mv-chrome pointer-events-auto flex items-end justify-between gap-3 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex-shrink-0"
         >
           <div class="min-w-0 text-start">
             <div v-if="counterLabel" class="text-[13px] font-semibold text-white/95 truncate">{{ counterLabel }}</div>
@@ -284,6 +285,7 @@
             </button>
           </div>
         </footer>
+        </div>
       </div>
     </transition>
   </teleport>
@@ -952,6 +954,7 @@ export default {
         startY: e.clientY,
         type: e.pointerType || 'mouse',
         moved: false,
+        downTarget: e.target,
         t: performance.now?.() || Date.now(),
       });
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
@@ -1064,6 +1067,18 @@ export default {
         if (this.scale <= 1.01 && axis !== 'y' && absX > SWIPE_THRESHOLD && absX > absY * 1.2) {
           if (dx < 0) this.next();
           else this.previous();
+          return;
+        }
+
+        // Click/tap anywhere outside media or controls closes the gallery (Telegram-like).
+        if (
+          !p.moved &&
+          this.scale <= 1.01 &&
+          p.downTarget &&
+          !p.downTarget.closest('.mv-media, .mv-player-wrap, .tg-player, .mv-caption-wrap, .mv-nav, .mv-filmstrip, .mv-download, .mv-header, .mv-bottom-bars, button, a')
+        ) {
+          this.lastTap = null;
+          this.close();
           return;
         }
 
@@ -1237,9 +1252,21 @@ export default {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+.mv-stage {
+  padding-top: 52px;
+  padding-bottom: 64px;
+  transition: padding 0.18s ease;
+}
+.mv-stage.has-filmstrip {
+  padding-bottom: 122px;
+}
+.mv-stage.is-zoomed {
+  padding-top: 0;
+  padding-bottom: 0;
+}
 .mv-nav {
   position: absolute;
-  z-index: 20;
+  z-index: 30;
   top: 50%;
   width: 52px;
   height: 52px;

@@ -62,6 +62,9 @@ export const discountFormHelpers = {
     methods: {
         errorAt(path) {
             if (!this.errors) return false;
+            if (path in this.errors) {
+                return this.errors[path];
+            }
             if (path.includes(".")) {
                 const parts = path.split(".");
                 let current = this.errors;

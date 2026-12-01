@@ -216,6 +216,15 @@ export const ADMIN_MENU_ITEMS = [
                             </svg>`,
                         },
                         {
+                            key: "bank-accounts-manage",
+                            title: "مدیریت حساب‌های کاربران",
+                            link: "admin-bank-accounts-manage",
+                            icon: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                                <path d="M2 10H22M6 15H10M14 15H18" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                            </svg>`,
+                        },
+                        {
                             key: "create-payment",
                             title: "ثبت پرداخت دستی",
                             link: "admin-payments-create",

@@ -21,6 +21,7 @@
     <!-- Wallpaper lives in the chat column (see <main>) so desktop resize
          reveals more tiles instead of shifting a full-shell crop. -->
     <div
+      v-if="!appLocked"
       ref="layout"
       class="messenger-layout w-full h-full min-h-0 max-w-none min-[1921px]:max-w-screen-2xl mx-auto flex gap-0 relative z-10 select-none overflow-hidden rounded-none shadow-none ring-0 border-0 bg-transparent min-[1921px]:h-[94vh] min-[1921px]:rounded-xl min-[1921px]:shadow-2xl min-[1921px]:ring-1 min-[1921px]:ring-black/5 dark:min-[1921px]:ring-white/10"
     >
@@ -248,7 +249,7 @@
     </div>
 
     <ActionSheet
-      :open="confirm.open"
+      :open="!appLocked && confirm.open"
       :title="confirm.title"
       :message="confirm.message"
       :actions="confirm.actions"
@@ -257,7 +258,7 @@
     />
 
     <DeleteMessageSheet
-      :open="deleteSheet.open"
+      :open="!appLocked && deleteSheet.open"
       :partner-name="deleteSheet.partner"
       :count="deleteSheet.count"
       :is-album="deleteSheet.isAlbum"
@@ -268,14 +269,14 @@
     />
 
     <WallpaperApplySheet
-      :open="wallpaperApply.open"
+      :open="!appLocked && wallpaperApply.open"
       :partner-name="wallpaperApply.partnerName"
       @close="wallpaperApply.open = false; focusActiveComposer()"
       @confirm="onWallpaperApplyConfirm"
     />
 
     <InputSheet
-      :open="renameSheet.open"
+      :open="!appLocked && renameSheet.open"
       :title="$t('messenger.renameContact')"
       :hint="$t('messenger.renameContactHint')"
       :placeholder="renameSheet.placeholder"
@@ -285,7 +286,7 @@
     />
 
     <JoinPreviewSheet
-      :open="joinPreview.open"
+      :open="!appLocked && joinPreview.open"
       :conversation="joinPreview.conversation"
       :busy="joinPreview.busy"
       @close="closeJoinPreview"
@@ -295,7 +296,7 @@
     <!-- Glass toast for multi-recipient forward (stays on list, no navigation) -->
     <transition name="fwd-glass-toast">
       <div
-        v-if="forwardToast.visible"
+        v-if="!appLocked && forwardToast.visible"
         class="fwd-glass-toast"
         role="status"
       >
@@ -425,7 +426,8 @@ export default {
       vvOffsetTop: 0,
       /** Locks shell height while the mobile emoji panel replaces the soft keyboard. */
       accessoryLock: null,
-      appLocked: isAppLocked(),
+      // Must start false so SSR and client hydration match; mounted() syncs isAppLocked().
+      appLocked: false,
       unsubAppLock: null,
       joinPreview: { open: false, conversation: null, inviteCode: null, busy: false },
       pendingInviteCode: null,
@@ -496,6 +498,7 @@ export default {
       return this.effectiveWallpaper;
     },
     wallpaperStyle() {
+      void this.wallpaperAssetTick;
       return buildWallpaperStyle(this.displayWallpaper);
     },
     wallpaperImageStyle() {
@@ -505,12 +508,15 @@ export default {
       });
     },
     wallpaperDimStyle() {
+      void this.wallpaperAssetTick;
       return buildWallpaperDimStyle(this.displayWallpaper);
     },
     wallpaperPatternStyle() {
+      void this.wallpaperAssetTick;
       return buildWallpaperPatternStyle(this.displayWallpaper);
     },
     wallpaperGlowStyle() {
+      void this.wallpaperAssetTick;
       return buildWallpaperGlowStyle(this.displayWallpaper);
     },
     fontStyle() {
@@ -799,6 +805,7 @@ export default {
     this.bindDesktopLayoutMq();
     this.$nextTick(() => { this.playerTeleportReady = true; });
     document.documentElement.addEventListener('onChangeLanguage', this.syncFontsToDirection);
+    document.documentElement.addEventListener('onChangeTheme', this.onThemeChanged);
   },
   beforeUnmount() {
     this.bootReady = false;
@@ -816,6 +823,7 @@ export default {
       vv.removeEventListener('scroll', this.onViewportResize);
     }
     window.removeEventListener('keydown', this.onGlobalKeydown, true);
+    document.documentElement.removeEventListener('onChangeTheme', this.onThemeChanged);
     document.documentElement.classList.remove('messenger-no-refresh');
     document.body.classList.remove('messenger-no-refresh');
     if (this._navHistory) {
@@ -1107,6 +1115,9 @@ export default {
 
     onAppUnlocked() {
       this.appLocked = false;
+    },
+    onThemeChanged() {
+      this.wallpaperAssetTick += 1;
     },
 
     onViewportResize() {

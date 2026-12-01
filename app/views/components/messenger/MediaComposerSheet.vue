@@ -1,122 +1,173 @@
 <template>
-  <!-- Voice / audio: compact bottom sheet -->
+  <!-- Voice / audio / file: sleek glassmorphic bottom sheet -->
   <BottomSheetDrawer
-    v-if="isSheetType"
-    :model-value="open"
+    :model-value="Boolean(open && isSheetType)"
     :draggable="true"
     :fit-content="true"
-    :initial-height="0.42"
-    :min-height="0.28"
-    :max-height="0.72"
+    :initial-height="0.32"
+    :min-height="0.22"
+    :max-height="0.65"
     :auto-close-on-min="true"
     :close-on-backdrop="true"
     :lock-scroll="true"
     backdrop-z-class="z-[2000000030]"
     panel-z-class="z-[2000000040]"
     :panel-class="sheetPanelClass"
-    content-class="px-4 pb-5 pt-1 overflow-auto custom-scrollbar"
+    content-class="px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 overflow-auto custom-scrollbar"
     :backdrop-class="sheetBackdropClass"
     @update:modelValue="(v) => { if (!v) onClose(); }"
     @close="onClose"
   >
     <!-- Multi file list -->
-    <div v-if="isFileSheetMulti" class="mb-3 space-y-2 max-h-48 overflow-y-auto custom-scrollbar">
+    <div v-if="isFileSheetMulti" class="mb-3.5 space-y-2 max-h-44 overflow-y-auto custom-scrollbar">
       <div
         v-for="(it, idx) in draftItems"
         :key="it.id"
-        class="flex items-center gap-2.5 px-2 py-2 rounded-xl"
-        :class="it.selected ? 'bg-black/[0.04] dark:bg-white/[0.06]' : 'opacity-45'"
+        class="flex items-center gap-2.5 px-2.5 py-2 rounded-2xl border border-black/[0.05] dark:border-white/[0.07] transition"
+        :class="it.selected ? 'bg-black/[0.03] dark:bg-white/[0.06]' : 'opacity-45 bg-transparent'"
       >
-        <span class="w-10 h-10 rounded-lg flex items-center justify-center text-white text-[10px] font-extrabold flex-shrink-0" :style="{ background: fileTileColor(it) }">
+        <span class="w-10 h-10 rounded-xl flex items-center justify-center text-white text-[10px] font-extrabold flex-shrink-0 shadow-sm" :style="{ background: fileTileColor(it) }">
           {{ fileTileExt(it) }}
         </span>
         <div class="min-w-0 flex-1">
-          <div class="text-[13px] font-semibold truncate text-gray-800 dark:text-gray-100">{{ it.fileName }}</div>
+          <div class="text-[13px] font-semibold truncate text-gray-900 dark:text-gray-100">{{ it.fileName }}</div>
           <div class="text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ formatBytes(it.size || 0) }}</div>
         </div>
         <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-[#3390ec]" @click="toggleSelected(idx)">
-          <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center" :class="it.selected ? 'bg-[#3390ec] border-[#3390ec]' : 'border-gray-300 dark:border-white/30'">
-            <svg v-if="it.selected" class="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+          <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center transition" :class="it.selected ? 'bg-[#3390ec] border-[#3390ec]' : 'border-gray-300 dark:border-white/30'">
+            <SolarIcon v-if="it.selected" name="check" class="w-3 h-3 text-white" />
           </span>
         </button>
       </div>
     </div>
 
-    <div v-else class="flex items-center gap-3 mb-4">
-      <div
-        class="w-11 h-11 flex items-center justify-center flex-shrink-0 overflow-hidden"
-        :class="type === 'audio'
-          ? 'rounded-full border border-gray-200 dark:border-white/10 bg-gray-900'
-          : (type === 'file' || activeType === 'file')
-            ? 'rounded-xl text-white text-[10px] font-extrabold'
-            : 'rounded-xl bg-[#3390ec]/12 text-[#3390ec]'"
-        :style="(type === 'file' || activeType === 'file') ? { background: fileTileColor(activeItem || { fileName, type: 'file' }) } : undefined"
-      >
-        <img v-if="type === 'audio' && coverUrl" :src="coverUrl" alt="" class="w-full h-full object-cover" />
-        <template v-else-if="type === 'file' || activeType === 'file'">{{ fileTileExt(activeItem || { fileName }) }}</template>
-        <svg v-else-if="type === 'voice'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9.1" y="3.5" width="5.8" height="10.2" rx="2.9" />
-          <path stroke-linecap="round" d="M6.2 11.2a5.8 5.8 0 0011.6 0M12 17v3.5M9.2 20.5h5.6" />
-        </svg>
-        <svg v-else class="w-5 h-5 text-amber-200" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10 17.5V6.2l10-1.7v11.4" />
-          <circle cx="7.5" cy="17.5" r="2.5" />
-          <circle cx="17.5" cy="15.9" r="2.5" />
-        </svg>
+    <!-- Telegram-style Audio / Voice player card -->
+    <div
+      v-else-if="type === 'audio' || type === 'voice'"
+      class="mb-3.5 rounded-2xl bg-black/[0.035] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] p-3"
+    >
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          class="relative w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 bg-[#3390ec] hover:bg-[#4ea4f5] text-white shadow-md shadow-[#3390ec]/25 active:scale-95 transition overflow-hidden"
+          :aria-label="sheetAudioPlaying ? 'Pause' : 'Play'"
+          @click="toggleSheetAudio"
+        >
+          <img v-if="type === 'audio' && coverUrl" :src="coverUrl" alt="" class="absolute inset-0 w-full h-full object-cover opacity-35" />
+          <SolarIcon :name="sheetAudioPlaying ? 'pause' : 'play'" class="relative z-10 w-5 h-5" :class="!sheetAudioPlaying ? 'ms-0.5' : ''" />
+        </button>
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[13px] font-semibold truncate text-gray-900 dark:text-gray-100">
+              {{ fileName || title }}
+            </div>
+            <button
+              v-if="previewUrl"
+              type="button"
+              class="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-black/[0.06] dark:bg-white/[0.1] text-gray-700 dark:text-gray-200 hover:bg-[#3390ec] hover:text-white transition"
+              @click="cycleSheetAudioSpeed"
+            >
+              {{ sheetAudioSpeed }}x
+            </button>
+          </div>
+
+          <!-- Interactive scrub bar -->
+          <div
+            v-if="previewUrl"
+            class="mc-audio-scrub mt-2"
+            dir="ltr"
+            @pointerdown="onSheetAudioPointerDown"
+          >
+            <div class="mc-audio-track" />
+            <div class="mc-audio-fill" :style="{ width: `${sheetAudioPct}%` }" />
+            <div class="mc-audio-knob" :style="{ left: `${sheetAudioPct}%` }" />
+          </div>
+
+          <div class="flex items-center justify-between gap-2 mt-1 text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+            <span>{{ formatDuration(sheetAudioCurrent) }} / {{ formatDuration(sheetAudioTotal) }}</span>
+            <span v-if="size" class="truncate">{{ formatBytes(size) }}</span>
+          </div>
+        </div>
       </div>
-      <div class="min-w-0 flex-1">
-        <div class="text-[13px] font-semibold truncate text-gray-800 dark:text-gray-100">{{ fileName || title }}</div>
-        <div v-if="fileMetaLine" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">{{ fileMetaLine }}</div>
-      </div>
+
+      <audio
+        v-if="previewUrl"
+        ref="sheetAudioEl"
+        :src="previewUrl"
+        preload="metadata"
+        class="hidden"
+        @loadedmetadata="onSheetAudioMeta"
+        @timeupdate="onSheetAudioTime"
+        @ended="onSheetAudioEnded"
+        @play="sheetAudioPlaying = true"
+        @pause="sheetAudioPlaying = false"
+      />
     </div>
 
-    <audio
-      v-if="previewUrl && (type === 'audio' || type === 'voice')"
-      :src="previewUrl"
-      controls
-      class="w-full mb-3 h-9 rounded-xl"
-    />
+    <!-- Single File card -->
+    <div
+      v-else
+      class="flex items-center gap-3 mb-3.5 rounded-2xl bg-black/[0.035] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] p-3"
+    >
+      <div
+        class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 text-white text-[10px] font-extrabold shadow-sm"
+        :style="{ background: fileTileColor(activeItem || { fileName, type: 'file' }) }"
+      >
+        {{ fileTileExt(activeItem || { fileName }) }}
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="text-[13px] font-semibold truncate text-gray-900 dark:text-gray-100">{{ fileName || title }}</div>
+        <div v-if="fileMetaLine" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">{{ fileMetaLine }}</div>
+      </div>
+      <SolarIcon name="file" class="w-5 h-5 text-gray-400 dark:text-gray-500 flex-shrink-0" />
+    </div>
 
+    <!-- Comfortable Caption + Solar Send button -->
     <div class="flex items-end gap-2">
       <textarea
         ref="captionInput"
         v-model="caption"
         v-no-autofill="'strong'"
         name="messenger-caption"
-        rows="1"
+        rows="2"
         :dir="captionDir"
         :placeholder="$t('messenger.captionPlaceholder')"
-        class="flex-1 min-w-0 resize-none rounded-2xl px-3 py-2.5 text-[14px] leading-5 bg-[#f1f1f1] dark:bg-white/5 border-0 focus:outline-none text-gray-800 dark:text-gray-100 max-h-24"
+        class="flex-1 min-w-0 min-h-[54px] max-h-32 resize-none rounded-2xl px-3.5 py-2.5 text-[14px] leading-5 bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] focus:border-[#3390ec]/50 focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition"
         enterkeyhint="send"
         @focus="onCaptionFocus"
         @blur="onCaptionBlur"
+        @input="autoGrowCaption"
       />
       <button
         type="button"
-        class="flex-shrink-0 w-10 h-10 mb-0.5 flex items-center justify-center rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white active:scale-95 transition shadow-sm"
+        class="flex-shrink-0 w-11 h-11 mb-0.5 flex items-center justify-center rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white active:scale-95 transition shadow-md shadow-[#3390ec]/25"
         :title="$t('messenger.send')"
         :aria-label="$t('messenger.send')"
         @click="onSendSimple"
       >
-        <svg class="w-[18px] h-[18px] rtl:-scale-x-100" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.993.993 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" />
-        </svg>
+        <SolarIcon name="sendBold" class="w-[18px] h-[18px] rtl:-scale-x-100" />
       </button>
     </div>
   </BottomSheetDrawer>
 
-  <!-- Photo / video: minimal fullscreen editor -->
+  <!-- Photo / video: fullscreen on mobile, Telegram-style rounded glass sheet on desktop -->
   <teleport to="body">
     <transition name="mc-fade">
       <div
         v-if="open && isFullscreenType"
-        class="mc-fs fixed inset-0 z-[2000000050] flex flex-col bg-black text-white"
-        :class="{ 'is-kb': keyboardOpen }"
-        :style="fsViewportStyle"
+        class="mc-backdrop fixed inset-0 z-[2000000050] flex flex-col md:flex-row md:items-end md:justify-center md:px-4 md:pb-5 md:bg-black/45 md:backdrop-blur-md"
         role="dialog"
         aria-modal="true"
+        @click.self="onClose"
       >
-        <header class="mc-header flex items-center gap-1.5 px-3 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1.5 flex-shrink-0">
+        <div
+          class="mc-fs flex flex-col w-full h-full md:max-w-[680px] md:rounded-3xl md:px-4 md:pt-2 md:pb-4 md:border md:border-black/10 dark:md:border-white/10 md:shadow-2xl md:backdrop-blur-2xl"
+          :class="{ 'is-kb': keyboardOpen }"
+          :style="fsViewportStyle"
+        >
+        <div class="hidden md:block w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto mb-2 flex-shrink-0" aria-hidden="true" />
+        <header class="mc-header relative z-20 flex items-center gap-1.5 px-3 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1.5 md:px-1 md:pt-0 md:pb-2.5 flex-shrink-0">
           <button
             type="button"
             class="mc-icon-btn flex-shrink-0"
@@ -125,9 +176,7 @@
             :title="$t('messenger.cancel')"
             @click="onClose"
           >
-            <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
-            </svg>
+            <SolarIcon name="close" class="w-[18px] h-[18px]" />
           </button>
 
           <div v-if="isMulti" class="mc-strip flex-1 min-w-0" dir="ltr">
@@ -188,11 +237,7 @@
               :title="$t('messenger.more')"
               @click="menuOpen = !menuOpen"
             >
-              <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <circle cx="12" cy="5" r="1.6" />
-                <circle cx="12" cy="12" r="1.6" />
-                <circle cx="12" cy="19" r="1.6" />
-              </svg>
+              <SolarIcon name="moreDotsVertical" class="w-[18px] h-[18px]" />
             </button>
             <transition name="mc-menu">
               <div v-if="menuOpen" class="mc-menu" role="menu">
@@ -235,14 +280,12 @@
             @click="onSendBtnClick"
           >
             <span v-if="busy" class="text-[10px] font-semibold tabular-nums tracking-tight">{{ exportPct > 0 ? `${exportPct}%` : '…' }}</span>
-            <svg v-else class="w-4 h-4 rtl:-scale-x-100" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.993.993 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" />
-            </svg>
+            <SolarIcon v-else name="sendBold" class="w-[17px] h-[17px] rtl:-scale-x-100" />
           </button>
         </header>
 
         <div
-          class="mc-stage-wrap relative flex-1 min-h-0 flex items-center justify-center bg-black overflow-hidden"
+          class="mc-stage-wrap relative flex-1 min-h-0 flex items-center justify-center bg-black md:rounded-2xl overflow-hidden"
           :style="stageKeyboardStyle"
           @click="menuOpen = false; qualityOpen = false"
         >
@@ -343,10 +386,11 @@
                 @click="toggleVideoPlay"
               >
                 <span v-if="!videoPlaying" class="mc-play-fab">
-                  <svg class="w-6 h-6 ms-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72L19 12 8 5.14z" /></svg>
+                  <SolarIcon name="play" class="w-6 h-6 ms-0.5 text-white" />
                 </span>
               </button>
               <span v-if="muteAudio" class="mc-gif-tag pointer-events-none">GIF</span>
+              <span v-if="playbackSpeed !== 1" class="mc-speed-tag pointer-events-none">{{ playbackSpeed }}x</span>
             </div>
           </div>
 
@@ -357,34 +401,34 @@
         </div>
 
         <div
-          class="mc-dock flex-shrink-0 px-3.5 pt-3"
+          class="mc-dock flex-shrink-0 px-3.5 pt-3 md:px-1 md:pt-3 md:pb-0.5"
           :style="dockPaddingStyle"
         >
           <template v-if="activeType === 'photo'">
             <!-- Paint tools -->
             <div v-if="paintMode" class="mb-3 space-y-2.5">
-              <div class="flex items-center justify-center gap-1 flex-wrap">
+              <div class="flex items-center justify-center gap-1.5 flex-wrap">
                 <button type="button" class="mc-tool" :class="{ active: paintTool === 'pen' }" :title="$t('messenger.mediaPaintPen')" @click="paintTool = 'pen'">
-                  <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 20l4.5-1L20 7.5 16.5 4 5 15.5 4 20z" /></svg>
+                  <SolarIcon name="pen" class="w-[18px] h-[18px]" />
                 </button>
                 <button type="button" class="mc-tool" :class="{ active: paintTool === 'eraser' }" :title="$t('messenger.mediaPaintEraser')" @click="paintTool = 'eraser'">
-                  <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l7-7 7 7H3zm7-7l4-4 4 4-4 4-4-4z" /></svg>
+                  <SolarIcon name="eraser" class="w-[18px] h-[18px]" />
                 </button>
                 <button type="button" class="mc-tool" :class="{ active: paintTool === 'text' }" :title="$t('messenger.mediaPaintText')" @click="paintTool = 'text'">
                   <span class="text-[13px] font-extrabold leading-none">T</span>
                 </button>
                 <button type="button" class="mc-tool" :class="{ active: paintTool === 'emoji' }" :title="$t('messenger.mediaPaintEmoji')" @click="paintTool = 'emoji'">
-                  <span class="text-[15px] leading-none">☺</span>
+                  <SolarIcon name="emoji" class="w-[18px] h-[18px]" />
                 </button>
                 <span class="mc-tool-sep" aria-hidden="true" />
                 <button type="button" class="mc-tool" :disabled="!canUndoPaint" :title="$t('messenger.mediaPaintUndo')" @click="onPaintUndo">
-                  <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14l-4-4 4-4M5 10h9a5 5 0 110 10h-1" /></svg>
+                  <SolarIcon name="undo" class="w-[18px] h-[18px]" />
                 </button>
                 <button type="button" class="mc-tool" :disabled="!canRedoPaint" :title="$t('messenger.mediaPaintRedo')" @click="onPaintRedo">
-                  <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 14l4-4-4-4M19 10H10a5 5 0 100 10h1" /></svg>
+                  <SolarIcon name="redo" class="w-[18px] h-[18px]" />
                 </button>
-                <button type="button" class="mc-tool" :title="$t('messenger.mediaPaintDone')" @click="exitPaintMode">
-                  <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                <button type="button" class="mc-tool active" :title="$t('messenger.mediaPaintDone')" @click="exitPaintMode">
+                  <SolarIcon name="check" class="w-[18px] h-[18px]" />
                 </button>
               </div>
               <div v-if="paintTool === 'pen' || paintTool === 'text'" class="flex items-center justify-center gap-2">
@@ -424,18 +468,13 @@
 
             <!-- Filter tools (under its own button, like paint) -->
             <div v-else-if="filterMode" class="mb-3 space-y-2">
-              <div class="flex items-center justify-center gap-1 mb-1">
+              <div class="flex items-center justify-center gap-1.5 mb-1">
                 <button type="button" class="mc-tool active" :title="$t('messenger.mediaFilters')" aria-hidden="true">
-                  <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                    <circle cx="7.5" cy="8.5" r="2.5" />
-                    <circle cx="16" cy="7" r="2" />
-                    <circle cx="14.5" cy="15.5" r="3" />
-                    <circle cx="6.5" cy="16" r="1.8" />
-                  </svg>
+                  <SolarIcon name="tuning" class="w-[18px] h-[18px]" />
                 </button>
                 <span class="mc-tool-sep" aria-hidden="true" />
                 <button type="button" class="mc-tool" :title="$t('messenger.mediaPaintDone')" @click="exitFilterMode">
-                  <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  <SolarIcon name="check" class="w-[18px] h-[18px]" />
                 </button>
               </div>
               <div class="mc-filters" dir="ltr">
@@ -469,7 +508,7 @@
                 :aria-label="a.label"
                 @click="setAspect(a.id)"
               >
-                <span class="mc-aspect" :data-ratio="a.id" aria-hidden="true" />
+                <SolarIcon :name="aspectIconName(a.id)" class="w-[18px] h-[18px]" />
               </button>
               <span class="mc-tool-sep" aria-hidden="true" />
               <button
@@ -479,10 +518,7 @@
                 :aria-label="$t('messenger.mediaRotate')"
                 @click="rotate90"
               >
-                <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M19.5 12a7.5 7.5 0 11-2.1-5.15" />
-                  <path stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M17.2 3.8v3.9h3.9" />
-                </svg>
+                <SolarIcon name="retry" class="w-[18px] h-[18px]" />
               </button>
               <button
                 type="button"
@@ -492,12 +528,7 @@
                 :aria-label="$t('messenger.mediaFilters')"
                 @click="enterFilterMode"
               >
-                <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <circle cx="7.5" cy="8.5" r="2.5" />
-                  <circle cx="16" cy="7" r="2" />
-                  <circle cx="14.5" cy="15.5" r="3" />
-                  <circle cx="6.5" cy="16" r="1.8" />
-                </svg>
+                <SolarIcon name="tuning" class="w-[18px] h-[18px]" />
               </button>
               <button
                 type="button"
@@ -507,15 +538,13 @@
                 :aria-label="$t('messenger.mediaPaint')"
                 @click="enterPaintMode"
               >
-                <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 20l4.5-1L20 7.5 16.5 4 5 15.5 4 20z" />
-                </svg>
+                <SolarIcon name="pen" class="w-[18px] h-[18px]" />
               </button>
             </div>
           </template>
 
           <template v-else-if="activeType === 'video'">
-            <div class="mc-trim-wrap mb-3" dir="ltr">
+            <div class="mc-trim-wrap max-w-[360px] mx-auto w-full mb-2.5" dir="ltr">
               <div class="mc-trim-meta">
                 <span>{{ formatDuration(trimStart) }}</span>
                 <span class="mc-trim-len">{{ formatDuration(videoCurrent) }} / {{ formatDuration(Math.max(0, trimEnd - trimStart)) }}</span>
@@ -529,21 +558,49 @@
                 <div class="mc-trim-playhead" :style="{ left: `${playheadPct}%` }" />
               </div>
             </div>
-            <div class="flex items-center justify-center gap-1 mb-3">
+            <div v-if="speedMenuOpen" class="mc-speed-bar mb-2.5" dir="ltr">
+              <button
+                v-for="spd in speedOptions"
+                :key="spd"
+                type="button"
+                class="mc-speed-chip"
+                :class="{ active: playbackSpeed === spd }"
+                @click="setPlaybackSpeed(spd)"
+              >
+                {{ spd }}x
+              </button>
+            </div>
+            <div class="flex items-center justify-center gap-1.5 mb-2.5">
               <button
                 type="button"
                 class="mc-tool"
+                :title="videoPlaying ? 'Pause' : 'Play'"
+                :aria-label="videoPlaying ? 'Pause' : 'Play'"
+                @click="toggleVideoPlay"
+              >
+                <SolarIcon :name="videoPlaying ? 'pause' : 'play'" class="w-[17px] h-[17px]" />
+              </button>
+              <button
+                type="button"
+                class="mc-tool mc-tool-pill"
                 :class="{ active: muteAudio }"
                 :title="muteAudio ? $t('messenger.mediaAsGif') : $t('messenger.mediaWithSound')"
                 :aria-label="muteAudio ? $t('messenger.mediaAsGif') : $t('messenger.mediaWithSound')"
                 @click="muteAudio = !muteAudio"
               >
-                <svg v-if="muteAudio" class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6" />
-                </svg>
-                <svg v-else class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
-                </svg>
+                <SolarIcon :name="muteAudio ? 'gif' : 'volumeLoud'" class="w-[17px] h-[17px]" />
+                <span class="text-[11px] font-bold tracking-wide">GIF</span>
+              </button>
+              <button
+                type="button"
+                class="mc-tool mc-tool-pill"
+                :class="{ active: speedMenuOpen || playbackSpeed !== 1 }"
+                title="Playback speed"
+                aria-label="Playback speed"
+                @click="speedMenuOpen = !speedMenuOpen"
+              >
+                <SolarIcon name="speed" class="w-[17px] h-[17px]" />
+                <span class="text-[11px] font-bold tabular-nums">{{ playbackSpeed }}x</span>
               </button>
               <button
                 type="button"
@@ -552,9 +609,7 @@
                 :aria-label="$t('messenger.mediaSendFromHere')"
                 @click="setSendFromHere"
               >
-                <svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h11M12 6l6 6-6 6M4 18V6" />
-                </svg>
+                <SolarIcon name="scissors" class="w-[17px] h-[17px]" />
               </button>
             </div>
           </template>
@@ -573,6 +628,7 @@
             @blur="onCaptionBlur"
             @input="autoGrowCaption"
           />
+        </div>
         </div>
       </div>
     </transition>
@@ -691,6 +747,7 @@ import {
   videoNeedsProcessing,
 } from './mediaEdit';
 import MediaPaintOverlay from './MediaPaintOverlay.vue';
+import SolarIcon from './SolarIcon.vue';
 import { emojiImgUrl, onEmojiImgError } from './emojiRender';
 import {
   PAINT_COLORS,
@@ -714,6 +771,7 @@ function emptyDraft() {
     trimStart: 0,
     trimEnd: 0,
     muteAudio: false,
+    playbackSpeed: 1,
     trimSet: false,
     cropData: null,
     canvasData: null,
@@ -724,7 +782,7 @@ function emptyDraft() {
 
 export default {
   name: 'MediaComposerSheet',
-  components: { BottomSheetDrawer, VueCropper, MediaPaintOverlay },
+  components: { BottomSheetDrawer, VueCropper, MediaPaintOverlay, SolarIcon },
   props: {
     open: { type: Boolean, default: false },
     type: { type: String, default: 'photo' },
@@ -756,6 +814,13 @@ export default {
       videoCurrent: 0,
       videoPlaying: false,
       muteAudio: false,
+      sheetAudioPlaying: false,
+      sheetAudioCurrent: 0,
+      sheetAudioDuration: 0,
+      sheetAudioSpeed: 1,
+      playbackSpeed: 1,
+      speedMenuOpen: false,
+      speedOptions: [0.5, 1, 1.5, 2],
       trimming: null,
       draftItems: [],
       activeIndex: 0,
@@ -789,8 +854,18 @@ export default {
     };
   },
   computed: {
-    sheetPanelClass() { return MESSENGER_SHEET_PANEL; },
+    sheetPanelClass() {
+      return `${MESSENGER_SHEET_PANEL} !bg-white/85 dark:!bg-[#0a0a0c]/85 backdrop-blur-2xl border-t border-black/[0.08] dark:border-white/[0.1] text-gray-900 dark:text-white`;
+    },
     sheetBackdropClass() { return MESSENGER_SHEET_BACKDROP; },
+    sheetAudioTotal() {
+      return this.sheetAudioDuration || Number(this.duration) || 0;
+    },
+    sheetAudioPct() {
+      const total = this.sheetAudioTotal;
+      if (!total || total <= 0) return 0;
+      return Math.max(0, Math.min(100, (this.sheetAudioCurrent / total) * 100));
+    },
     keyboardOpen() {
       return this.keyboardInset > 80 || this.captionFocused;
     },
@@ -1038,10 +1113,18 @@ export default {
       }
       if (this.activeItem?.type === 'video') this.syncVideoDraft();
     },
+    playbackSpeed(v) {
+      const el = this.$refs.videoEl;
+      if (el) {
+        el.playbackRate = Number(v) || 1;
+      }
+      if (this.activeItem?.type === 'video') this.syncVideoDraft();
+    },
   },
   beforeUnmount() {
     this.unbindTrim();
     this.pauseVideo();
+    this.pauseSheetAudio();
     this.unlockBodyScroll();
     this.unbindVisualViewport();
     if (this._paintRo) {
@@ -1232,6 +1315,7 @@ export default {
         aspectMode: this.aspectMode,
         rotation: this.rotation,
         muteAudio: this.muteAudio,
+        playbackSpeed: this.playbackSpeed,
         paint: clonePaintState(this.paintState),
       };
 
@@ -1280,6 +1364,8 @@ export default {
       this.aspectMode = d.aspectMode || 'free';
       this.rotation = Number(d.rotation) || 0;
       this.muteAudio = !!d.muteAudio;
+      this.playbackSpeed = Number(d.playbackSpeed) || 1;
+      this.speedMenuOpen = false;
       this.paintState = clonePaintState(d.paint);
       this.paintMode = false;
       this.filterMode = false;
@@ -1309,6 +1395,7 @@ export default {
         if (el) {
           el.muted = this.muteAudio;
           el.loop = this.muteAudio;
+          el.playbackRate = this.playbackSpeed || 1;
           if (item?.type === 'video' && this.trimStart > 0.05) {
             try { el.currentTime = this.trimStart; } catch (e) { /* noop */ }
           }
@@ -1375,9 +1462,6 @@ export default {
         };
       }
       this.updatePaintFit();
-      this.$nextTick(() => {
-        window.dispatchEvent(new Event('resize'));
-      });
     },
     updatePaintFit() {
       const stage = this.$refs.paintStage;
@@ -1402,7 +1486,8 @@ export default {
       };
     },
     async exitPaintMode() {
-      this.$refs.paintOverlay?.commitText?.();
+      this.$refs.paintOverlay?.commitActiveTransform?.();
+      await this.$nextTick();
       if (this.activeItem?.draft) {
         this.activeItem.draft.paint = clonePaintState(this.paintState);
       }
@@ -1625,6 +1710,12 @@ export default {
       this.filterMode = false;
       this.$nextTick(() => this.applyCropperFilter());
     },
+    aspectIconName(id) {
+      if (id === '1:1') return 'aspectSquare';
+      if (id === '4:5') return 'aspectPortrait';
+      if (id === '16:9') return 'aspectLandscape';
+      return 'aspectFree';
+    },
     setAspect(id) {
       // Aspect change invalidates previous crop box — clear saved crop for this item.
       this.saveActiveDraft();
@@ -1672,6 +1763,7 @@ export default {
 
       el.muted = this.muteAudio;
       el.loop = this.muteAudio;
+      el.playbackRate = this.playbackSpeed || 1;
       if (this.trimStart > 0.05) {
         try { el.currentTime = this.trimStart; } catch (e) { /* noop */ }
       }
@@ -1708,11 +1800,76 @@ export default {
       }
       this.videoPlaying = false;
     },
+    pauseSheetAudio() {
+      const el = this.$refs.sheetAudioEl;
+      if (el) {
+        try { el.pause(); } catch (e) { /* noop */ }
+      }
+      this.sheetAudioPlaying = false;
+    },
+    toggleSheetAudio() {
+      const el = this.$refs.sheetAudioEl;
+      if (!el) return;
+      if (el.paused) {
+        el.playbackRate = this.sheetAudioSpeed || 1;
+        el.play().catch(() => {});
+      } else {
+        el.pause();
+      }
+    },
+    cycleSheetAudioSpeed() {
+      const speeds = [1, 1.5, 2];
+      const idx = speeds.indexOf(this.sheetAudioSpeed);
+      this.sheetAudioSpeed = speeds[(idx + 1) % speeds.length];
+      const el = this.$refs.sheetAudioEl;
+      if (el) el.playbackRate = this.sheetAudioSpeed;
+    },
+    onSheetAudioMeta() {
+      const el = this.$refs.sheetAudioEl;
+      if (!el) return;
+      const d = Number(el.duration);
+      if (Number.isFinite(d) && d > 0) this.sheetAudioDuration = d;
+      el.playbackRate = this.sheetAudioSpeed || 1;
+    },
+    onSheetAudioTime() {
+      const el = this.$refs.sheetAudioEl;
+      if (!el) return;
+      this.sheetAudioCurrent = el.currentTime || 0;
+    },
+    onSheetAudioEnded() {
+      this.sheetAudioPlaying = false;
+      this.sheetAudioCurrent = 0;
+    },
+    onSheetAudioPointerDown(e) {
+      const track = e.currentTarget;
+      const el = this.$refs.sheetAudioEl;
+      const total = this.sheetAudioTotal;
+      if (!track || !el || !total) return;
+      const rect = track.getBoundingClientRect();
+      const seek = (clientX) => {
+        const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const t = pct * total;
+        el.currentTime = t;
+        this.sheetAudioCurrent = t;
+      };
+      seek(e.clientX);
+      const move = (ev) => seek(ev.clientX);
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    },
     setSendFromHere() {
       const el = this.$refs.videoEl;
       const t = el ? el.currentTime : this.videoCurrent;
       this.trimStart = Math.max(0, Math.min((this.trimEnd || this.videoDuration) - 0.2, t));
       this.syncVideoDraft();
+    },
+    setPlaybackSpeed(spd) {
+      this.playbackSpeed = Number(spd) || 1;
+      this.speedMenuOpen = false;
     },
     syncVideoDraft() {
       const item = this.activeItem;
@@ -1723,6 +1880,7 @@ export default {
       draft.videoDuration = this.videoDuration || Number(item.duration) || 0;
       draft.trimSet = true;
       draft.muteAudio = this.muteAudio;
+      draft.playbackSpeed = this.playbackSpeed || 1;
       item.draft = draft;
     },
     onTrimPointerDown(e) {
@@ -1940,6 +2098,24 @@ export default {
       return this.exportVideoItem(item, draft);
     },
     async exportPhotoItem(item, draft, isActive) {
+      const hasPhotoEdits =
+        (draft.filterId && draft.filterId !== 'original') ||
+        paintHasEdits(draft.paint) ||
+        Boolean(draft.rotation) ||
+        (draft.aspectMode && draft.aspectMode !== 'free') ||
+        Boolean(draft.cropData);
+      if (!this.compress && !hasPhotoEdits && item.file) {
+        return {
+          type: 'photo',
+          file: item.file,
+          fileName: item.fileName || item.file.name || 'photo.jpg',
+          size: item.file.size || item.size,
+          duration: null,
+          width: item.width,
+          height: item.height,
+          previewUrl: item.previewUrl,
+        };
+      }
       const opts = this.photoOpts();
       let canvas = null;
       if (isActive && !this.paintMode) {
@@ -1998,34 +2174,40 @@ export default {
     },
     async exportVideoItem(item, draft) {
       const silent = !!draft.muteAudio;
+      const speed = Number(draft.playbackSpeed) || 1;
       const vOpts = this.videoOpts();
       const needs = videoNeedsProcessing({
         start: draft.trimStart,
         end: draft.trimEnd,
         duration: item.duration || this.videoDuration,
-        compress: this.compress,
+        playbackRate: speed,
       });
       let outFile = item.file;
       let outPreview = item.previewUrl;
-      let outDuration = Math.max(1, Math.round((draft.trimEnd || item.duration || 1) - (draft.trimStart || 0)));
+      let outDuration = Math.max(1, Math.round(((draft.trimEnd || item.duration || 1) - (draft.trimStart || 0)) / speed));
       let outW = item.width;
       let outH = item.height;
 
       if (needs && item.previewUrl) {
-        const remuxed = await remuxVideoSegment(item.previewUrl, {
-          start: draft.trimStart || 0,
-          end: draft.trimEnd || item.duration,
-          mute: silent,
-          fileName: item.fileName || 'video.webm',
-          videoBitsPerSecond: vOpts.videoBitsPerSecond,
-          maxEdge: vOpts.maxEdge,
-          onProgress: (p) => { this.exportPct = p; },
-        });
-        outFile = remuxed.file;
-        outPreview = remuxed.previewUrl;
-        outDuration = remuxed.duration;
-        outW = remuxed.width;
-        outH = remuxed.height;
+        try {
+          const remuxed = await remuxVideoSegment(item.previewUrl, {
+            start: draft.trimStart || 0,
+            end: draft.trimEnd || item.duration,
+            mute: silent,
+            playbackRate: speed,
+            fileName: item.fileName || 'video.webm',
+            videoBitsPerSecond: vOpts.videoBitsPerSecond,
+            maxEdge: vOpts.maxEdge,
+            onProgress: (p) => { this.exportPct = p; },
+          });
+          outFile = remuxed.file;
+          outPreview = remuxed.previewUrl;
+          outDuration = remuxed.duration;
+          outW = remuxed.width;
+          outH = remuxed.height;
+        } catch (e) {
+          // Fall back to original file if browser remux fails or times out.
+        }
       }
 
       return {
@@ -2046,19 +2228,52 @@ export default {
 </script>
 
 <style scoped>
+.mc-audio-scrub {
+  position: relative;
+  height: 18px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.mc-audio-track {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 3.5px;
+  margin-top: -1.75px;
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.22);
+}
+.mc-audio-fill {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  height: 3.5px;
+  margin-top: -1.75px;
+  border-radius: 999px;
+  background: #3390ec;
+}
+.mc-audio-knob {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: #3390ec;
+  box-shadow: 0 1px 4px rgba(51, 144, 236, 0.45);
+}
 .mc-fs {
   height: 100%;
   height: 100dvh;
   max-height: 100dvh;
+  background: #000;
+  color: #fff;
   overflow: hidden;
   overscroll-behavior: none;
   /* Keep page from rubber-banding under the editor on mobile */
   touch-action: manipulation;
-  transition: height 0.2s cubic-bezier(0.22, 1, 0.36, 1), top 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.mc-fs.is-kb .mc-dock {
-  /* Keep caption + send firmly in the visible VV band */
-  box-shadow: 0 -12px 28px rgba(0, 0, 0, 0.35);
+  transition: height 0.2s cubic-bezier(0.22, 1, 0.36, 1), top 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .mc-stage-wrap {
   will-change: transform;
@@ -2177,22 +2392,30 @@ export default {
   from { opacity: 0; transform: scale(0.88); }
   to { opacity: 1; transform: none; }
 }
-.mc-gif-tag {
+.mc-gif-tag,
+.mc-speed-tag {
   position: absolute;
   top: 14px;
-  inset-inline-end: 14px;
-  min-height: 20px;
-  padding: 0 7px;
-  border-radius: 6px;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.52);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  color: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.94);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
+}
+.mc-gif-tag {
+  inset-inline-end: 14px;
+}
+.mc-speed-tag {
+  inset-inline-start: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .mc-busy-ring {
   width: 36px;
@@ -2609,6 +2832,35 @@ export default {
   color: #fff;
   box-shadow: 0 2px 10px rgba(51, 144, 236, 0.35);
 }
+.mc-tool-pill {
+  width: auto;
+  padding: 0 12px;
+  gap: 5px;
+}
+.mc-speed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.mc-speed-chip {
+  height: 28px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.mc-speed-chip.active {
+  background: #3390ec;
+  border-color: #3390ec;
+  color: #fff;
+}
 .mc-tool-sep {
   width: 1px;
   height: 14px;
@@ -2706,7 +2958,7 @@ export default {
 }
 .mc-trim {
   position: relative;
-  height: 26px;
+  height: 20px;
   touch-action: none;
   user-select: none;
   padding-inline: 6px;
@@ -2715,16 +2967,16 @@ export default {
   position: absolute;
   inset-inline: 6px;
   top: 50%;
-  height: 2.5px;
-  margin-top: -1.25px;
+  height: 3px;
+  margin-top: -1.5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
 }
 .mc-trim-range {
   position: absolute;
   top: 50%;
-  height: 2.5px;
-  margin-top: -1.25px;
+  height: 3px;
+  margin-top: -1.5px;
   margin-inline-start: 6px;
   border-radius: 999px;
   background: #3390ec;
@@ -2732,29 +2984,171 @@ export default {
 .mc-trim-handle {
   position: absolute;
   top: 50%;
-  width: 8px;
-  height: 22px;
+  width: 5px;
+  height: 15px;
   transform: translate(-50%, -50%);
-  border-radius: 4px;
+  border-radius: 999px;
   background: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  border: 1.5px solid #3390ec;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   cursor: ew-resize;
   z-index: 3;
 }
 .mc-trim-handle::before {
   content: '';
   position: absolute;
-  inset: -10px -12px;
+  inset: -8px -10px;
 }
 .mc-trim-playhead {
   position: absolute;
   top: 50%;
-  width: 1.5px;
-  height: 14px;
+  width: 2px;
+  height: 11px;
   transform: translate(-50%, -50%);
-  border-radius: 1px;
-  background: rgba(251, 191, 36, 0.9);
+  border-radius: 999px;
+  background: #fbbf24;
   pointer-events: none;
   z-index: 2;
+}
+@media (min-width: 768px) {
+  .mc-fade-enter-from .mc-fs,
+  .mc-fade-leave-to .mc-fs {
+    transform: translateY(36px);
+  }
+  .mc-fs {
+    height: min(86vh, 760px);
+    max-height: 90vh;
+    background: rgba(255, 255, 255, 0.78);
+    color: #111827;
+  }
+  :global(.dark) .mc-fs {
+    background: rgba(24, 25, 30, 0.78);
+    color: #ffffff;
+  }
+  .mc-header {
+    background: transparent;
+  }
+  .mc-dock {
+    background: transparent;
+  }
+  .mc-icon-btn {
+    background: rgba(0, 0, 0, 0.06);
+    color: #1f2937;
+  }
+  .mc-icon-btn:active {
+    background: rgba(0, 0, 0, 0.12);
+  }
+  .mc-quality-chip {
+    background: rgba(0, 0, 0, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    color: #1f2937;
+  }
+  .mc-quality-chip-dot {
+    background: rgba(31, 41, 55, 0.35);
+  }
+  .mc-quality-chip-size {
+    color: rgba(31, 41, 55, 0.6);
+  }
+  .mc-tool {
+    background: rgba(0, 0, 0, 0.06);
+    border-color: rgba(0, 0, 0, 0.08);
+    color: #1f2937;
+  }
+  .mc-tool.active {
+    background: #3390ec;
+    border-color: #3390ec;
+    color: #fff;
+  }
+  .mc-speed-chip {
+    background: rgba(0, 0, 0, 0.06);
+    border-color: rgba(0, 0, 0, 0.08);
+    color: #374151;
+  }
+  .mc-speed-chip.active {
+    background: #3390ec;
+    border-color: #3390ec;
+    color: #fff;
+  }
+  .mc-trim-meta {
+    color: rgba(31, 41, 55, 0.58);
+  }
+  .mc-trim-len {
+    color: rgba(31, 41, 55, 0.85);
+  }
+  .mc-trim-track {
+    background: rgba(0, 0, 0, 0.15);
+  }
+  .mc-caption {
+    background: rgba(0, 0, 0, 0.055);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    color: #111827;
+  }
+  .mc-caption::placeholder {
+    color: rgba(17, 24, 39, 0.42);
+  }
+  .mc-filter-label {
+    color: rgba(31, 41, 55, 0.65);
+  }
+  .mc-filter.active .mc-filter-label {
+    color: #111827;
+  }
+  :global(.dark) .mc-icon-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+  :global(.dark) .mc-quality-chip {
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+  :global(.dark) .mc-quality-chip-dot {
+    background: rgba(255, 255, 255, 0.35);
+  }
+  :global(.dark) .mc-quality-chip-size {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  :global(.dark) .mc-tool {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.88);
+  }
+  :global(.dark) .mc-tool.active {
+    background: #3390ec;
+    border-color: #3390ec;
+    color: #fff;
+  }
+  :global(.dark) .mc-speed-chip {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.78);
+  }
+  :global(.dark) .mc-speed-chip.active {
+    background: #3390ec;
+    border-color: #3390ec;
+    color: #fff;
+  }
+  :global(.dark) .mc-trim-meta {
+    color: rgba(255, 255, 255, 0.45);
+  }
+  :global(.dark) .mc-trim-len {
+    color: rgba(255, 255, 255, 0.72);
+  }
+  :global(.dark) .mc-trim-track {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  :global(.dark) .mc-caption {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+  :global(.dark) .mc-caption::placeholder {
+    color: rgba(255, 255, 255, 0.38);
+  }
+  :global(.dark) .mc-filter-label {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  :global(.dark) .mc-filter.active .mc-filter-label {
+    color: #fff;
+  }
 }
 </style>

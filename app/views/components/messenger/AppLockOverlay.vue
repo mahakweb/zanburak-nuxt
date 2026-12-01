@@ -1,13 +1,14 @@
 <template>
-  <transition name="app-lock-fade">
-    <div
-      v-if="open"
-      class="app-lock-overlay"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="$t('messenger.passcodeLock')"
-      @keydown.stop="onKeydown"
-    >
+  <div class="app-lock-root">
+    <Teleport to="body" v-if="isMounted">
+      <div
+        v-if="open"
+        class="app-lock-overlay"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="$t('messenger.passcodeLock')"
+        @keydown.stop="onKeydown"
+      >
       <div class="app-lock-overlay__glow" aria-hidden="true" />
       <div class="app-lock-overlay__inner">
         <div class="app-lock-overlay__brand">
@@ -36,7 +37,8 @@
         />
       </div>
     </div>
-  </transition>
+    </Teleport>
+  </div>
 </template>
 
 <script>
@@ -58,6 +60,7 @@ export default {
   emits: ['unlocked'],
   data() {
     return {
+      isMounted: false,
       pin: '',
       error: '',
       busy: false,
@@ -78,6 +81,9 @@ export default {
       // Keep unlock screen minimal — only show errors, not status copy.
       return '';
     },
+  },
+  mounted() {
+    this.isMounted = true;
   },
   watch: {
     open: {
@@ -167,9 +173,9 @@ export default {
 
 <style scoped>
 .app-lock-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 2147483000;
   display: flex;
   align-items: center;
   justify-content: center;

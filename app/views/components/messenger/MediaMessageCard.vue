@@ -110,9 +110,7 @@
           @canplay="streamBuffering = false"
         />
         <span class="media-play-btn" aria-hidden="true">
-          <svg class="w-6 h-6 ms-0.5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5.14v13.72L19 12 8 5.14z" />
-          </svg>
+          <SolarIcon name="play" class="w-6 h-6 ms-0.5" />
         </span>
         <span v-if="durationLabel" class="media-duration-badge">{{ durationLabel }}</span>
         <span v-if="streamBuffering" class="media-buffer-badge">{{ $t('messenger.mediaBuffering') }}</span>
@@ -189,9 +187,7 @@
           class="media-play-btn"
           aria-hidden="true"
         >
-          <svg class="w-6 h-6 ms-0.5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5.14v13.72L19 12 8 5.14z" />
-          </svg>
+          <SolarIcon name="play" class="w-6 h-6 ms-0.5" />
         </span>
         <button
           v-if="!isUploading && !isAnimation && !downloaded && !downloading"
@@ -202,10 +198,7 @@
           :aria-label="loadFailed ? $t('messenger.mediaDownloadFailed') : $t('messenger.download')"
           @click.stop="onDownload"
         >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 20h14" />
-          </svg>
+          <SolarIcon name="download" class="w-4 h-4" />
         </button>
         <span v-if="loadFailed && !downloading && !isUploading" class="media-fail-chip">{{ $t('messenger.mediaDownloadFailed') }}</span>
       </template>
@@ -218,11 +211,7 @@
         :aria-label="$t('messenger.more')"
         @click.stop="onOpenMenu"
       >
-        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.75" />
-          <circle cx="12" cy="12" r="1.75" />
-          <circle cx="12" cy="19" r="1.75" />
-        </svg>
+        <SolarIcon name="moreDotsVertical" class="w-[18px] h-[18px]" />
       </button>
       <slot name="overlay" />
     </div>
@@ -504,6 +493,7 @@ import {
 } from './mediaPlayer';
 import UploadProgressRing from './UploadProgressRing.vue';
 import MessageMetaBadge from './MessageMetaBadge.vue';
+import SolarIcon from './SolarIcon.vue';
 
 export default {
 		setup() { return { messengerStore: useMessengerStore() } },
@@ -511,7 +501,7 @@ export default {
   inject: {
     consumeChatAccessoryTap: { default: null },
   },
-  components: { UploadProgressRing, MessageMetaBadge },
+  components: { UploadProgressRing, MessageMetaBadge, SolarIcon },
   props: {
     message: { type: Object, required: true },
     autoUnlock: { type: Boolean, default: false },
@@ -1138,7 +1128,7 @@ export default {
     },
     async loadPeaks(src) {
       if ((this.type !== 'voice' && this.type !== 'audio') || !src) return;
-      const bars = this.type === 'audio' ? 64 : 78;
+      const bars = this.type === 'audio' ? 64 : 72;
       const peaks = await analyzeWaveform(src, bars);
       if (peaks?.length) this.peaks = peaks;
     },
@@ -1974,6 +1964,8 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 244px;
+  max-width: 100%;
   min-width: 0;
   color: inherit;
   overflow: visible;
@@ -2187,7 +2179,8 @@ export default {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 14px;
+  height: 16px;
+  min-height: 16px;
   direction: ltr;
 }
 .voice-duration {

@@ -847,10 +847,10 @@ export default {
             return this.selectedIds.length > 0 && !this.isAllSelected
         },
         isLoggedin() {
-            return this.authStore.status.loggedIn;
+            return Boolean(this.authStore?.status?.loggedIn);
         },
         currentUser() {
-            return this.authStore.status.userInfo;
+            return this.authStore?.status?.userInfo ?? null;
         },
         canSettle() {
             return hasAnyPermission(this.currentUser, ['settlements.change_status']);

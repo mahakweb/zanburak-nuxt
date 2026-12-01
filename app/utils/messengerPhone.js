@@ -27,6 +27,39 @@ export function normalizeIranMobile(value) {
   return `+98${digits}`;
 }
 
+/**
+ * Normalize Iranian or international mobile/phone numbers for contact sync.
+ * Preserves +CC... for international numbers (e.g. +1, +44, +971) and +98... for Iran.
+ * @returns {string|null}
+ */
+export function normalizeContactPhone(value) {
+  const raw = toAsciiDigits(String(value || '').trim());
+  if (!raw) return null;
+
+  const iran = normalizeIranMobile(raw);
+  if (iran) return iran;
+
+  let digits = raw.replace(/\D+/g, '');
+  if (!digits) return null;
+
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+    if (digits.length >= 7 && digits.length <= 15) return `+${digits}`;
+    return null;
+  }
+
+  if (raw.startsWith('+')) {
+    if (digits.length >= 7 && digits.length <= 15) return `+${digits}`;
+    return null;
+  }
+
+  if (digits.length >= 7 && digits.length <= 15) {
+    return digits.startsWith('0') ? digits : `+${digits}`;
+  }
+
+  return null;
+}
+
 export function extractPhonesFromVcard(text) {
   const entries = [];
   const cards = String(text || '').split(/BEGIN:VCARD/i).slice(1);
@@ -35,7 +68,7 @@ export function extractPhonesFromVcard(text) {
     const name = nameMatch ? nameMatch[1].replace(/\\,/g, ',').trim() : '';
     const telMatches = [...card.matchAll(/TEL[^:]*:([^\r\n]+)/gi)];
     for (const m of telMatches) {
-      const phone = normalizeIranMobile(m[1]);
+      const phone = normalizeContactPhone(m[1]);
       if (phone) entries.push({ name: name || phone, phone });
     }
   }
@@ -51,7 +84,7 @@ export function extractPhonesFromCsv(text) {
     let name = '';
     let phone = null;
     for (const part of parts) {
-      const n = normalizeIranMobile(part);
+      const n = normalizeContactPhone(part);
       if (n) phone = n;
       else if (!name && part && !/^\d+$/.test(part)) name = part;
     }

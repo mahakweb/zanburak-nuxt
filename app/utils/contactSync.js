@@ -1,4 +1,4 @@
-import { extractPhonesFromCsv, extractPhonesFromVcard, normalizeIranMobile } from '@/utils/messengerPhone';
+import { extractPhonesFromCsv, extractPhonesFromVcard, normalizeContactPhone } from '@/utils/messengerPhone';
 
 const SYNC_STORAGE_KEY = 'messenger_contact_sync_v1';
 const ONBOARDING_SKIP_KEY = 'messenger_contact_onboarding_skipped_v1';
@@ -33,7 +33,7 @@ export async function pickDeviceContacts() {
     const tels = Array.isArray(c.tel) ? c.tel : (c.tel ? [c.tel] : []);
     for (const tel of tels) {
       const raw = typeof tel === 'string' ? tel : (tel?.value || String(tel || ''));
-      const phone = normalizeIranMobile(raw);
+      const phone = normalizeContactPhone(raw);
       if (phone) out.push({ name: String(name || phone).trim(), phone });
     }
   }
@@ -56,7 +56,7 @@ export function dedupeContacts(list) {
   const map = new Map();
   for (const row of list || []) {
     if (!row?.phone) continue;
-    const phone = normalizeIranMobile(row.phone) || row.phone;
+    const phone = normalizeContactPhone(row.phone) || row.phone;
     const name = (row.name || phone).trim();
     if (!map.has(phone) || (map.get(phone).name === phone && name !== phone)) {
       map.set(phone, { name, phone });

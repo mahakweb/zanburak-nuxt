@@ -91,7 +91,7 @@
 
       <div data-msg-bubble @contextmenu.prevent="onContextMenu" @touchstart.passive="onTouchStart" @touchend="onTouchEnd"
         @touchmove.passive="onTouchMove" @touchcancel="onTouchCancel" :style="bubbleSwipeStyle" :class="[
-          'relative text-[15px]',
+          'relative msg-bubble-text-size',
           (isFullBleedMedia || isSticker)
             ? (isFullBleedMedia && hasMediaCaption
               ? 'w-full max-w-[320px]'
@@ -102,14 +102,14 @@
             : (isFullBleedMedia || isMedia ? 'p-0.5' : (tight ? 'px-3 py-1' : 'px-3 py-1.5')),
           !isSingleEmojiOnly && !isSticker && (isMine
             ? 'msg-bubble-mine text-gray-900 dark:text-gray-100'
-            : 'msg-bubble-other bg-white dark:bg-[#1e2c3a] text-gray-900 dark:text-gray-100'),
+            : 'msg-bubble-other text-gray-900 dark:text-gray-100'),
           !isSingleEmojiOnly && !isSticker ? bubbleShape : '',
           isSticker ? 'msg-sticker-bubble' : '',
         ]">
         <!-- Telegram-style tail on the last bubble of a group (must stay outside overflow clip). -->
         <span v-if="hasTail && !isSticker" :class="[
           'msg-tail absolute bottom-[1px] w-[12px] h-[15px] pointer-events-none z-[2]',
-          isMine ? 'msg-tail-mine text-[#eeffde] dark:text-[#3e6b41]' : 'msg-tail-other text-white dark:text-[#1e2c3a]',
+          isMine ? 'msg-tail-mine' : 'msg-tail-other',
         ]">
         <svg class="w-4 h-4 block transform rtl:scale-x-[-1]" fill="none" viewBox="0 0 20 20">
           <path
@@ -675,7 +675,21 @@ export default {
      * Keep all corners equally round — no sharp tail corner on the media itself.
      */
     mediaClipStyle() {
-      return { borderRadius: '12px' };
+      const r = 'max(2px, calc(var(--msg-bubble-radius, 16px) - 2px))';
+      const hasHeaderAbove = Boolean(
+        this.forwardedFromName || this.channelHeader || this.senderLabel || this.message?.reply_to
+      );
+      const topR = hasHeaderAbove ? '6px' : r;
+      const botBase = this.hasMediaCaption ? '6px' : r;
+      const tailCorner = this.hasTail && !this.hasMediaCaption;
+      const botStart = tailCorner && !this.isMine ? '3px' : botBase;
+      const botEnd = tailCorner && this.isMine ? '3px' : botBase;
+      return {
+        borderStartStartRadius: topR,
+        borderStartEndRadius: topR,
+        borderEndStartRadius: botStart,
+        borderEndEndRadius: botEnd,
+      };
     },
     /** Soft pill like Telegram; all corners rounded (not clipped sharp to the tail). */
     mediaTimeBadgeStyle() {
@@ -1300,6 +1314,9 @@ export default {
   appearance: none;
 }
 
+.msg-bubble-text-size {
+  font-size: var(--msg-font-size, 15px);
+}
 .msg-bubble-mine {
   background: var(--tg-bubble-out, #eeffde);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
@@ -1309,9 +1326,11 @@ export default {
   box-shadow: none;
 }
 .msg-bubble-other {
+  background: var(--tg-bubble-in, #ffffff);
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
 }
 .dark .msg-bubble-other {
+  background: var(--tg-bubble-in-dark, #1e2c3a);
   box-shadow: none;
 }
 
@@ -1319,11 +1338,19 @@ export default {
    mirrors automatically for RTL/LTR. */
 .msg-tail-other {
   inset-inline-start: -14px;
+  color: var(--tg-bubble-in, #ffffff);
+}
+.dark .msg-tail-other {
+  color: var(--tg-bubble-in-dark, #1e2c3a);
 }
 
 .msg-tail-mine {
   inset-inline-end: -14px;
+  color: var(--tg-bubble-out, #eeffde);
   transform: scaleX(-1);
+}
+.dark .msg-tail-mine {
+  color: var(--tg-bubble-out-dark, #3e6b41);
 }
 
 /* Sit flush with the bubble's bottom edge — absolute so avatar height

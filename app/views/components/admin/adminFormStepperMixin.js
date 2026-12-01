@@ -1,3 +1,13 @@
+export function resolveStepIndexForErrors(errors, stepFieldMap = {}, defaultStep = 0) {
+    if (!errors || typeof errors !== 'object') return defaultStep;
+    for (const key of Object.keys(errors)) {
+        if (key in stepFieldMap) return stepFieldMap[key];
+        const prefix = key.split('.')[0];
+        if (prefix in stepFieldMap) return stepFieldMap[prefix];
+    }
+    return defaultStep;
+}
+
 export function createStepperMixin(stepsKey = 'FORM_STEPS') {
     const stepsPropertyKey = stepsKey;
 
@@ -39,6 +49,14 @@ export function createStepperMixin(stepsKey = 'FORM_STEPS') {
             validateFormStep(stepIndex) {
                 void stepIndex;
                 return true;
+            },
+            goToFirstErrorStep(errors, stepFieldMap = {}, defaultStep = 0) {
+                const targetStep = resolveStepIndexForErrors(errors, stepFieldMap, defaultStep);
+                const steps = getSteps(this);
+                if (targetStep >= 0 && targetStep < steps.length) {
+                    this.currentStep = targetStep;
+                }
+                return targetStep;
             },
         },
     };

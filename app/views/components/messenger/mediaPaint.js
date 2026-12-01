@@ -124,8 +124,13 @@ function drawText(ctx, layer, width, height) {
   const text = String(layer.text || '').trim();
   if (!text) return;
   const size = Math.max(12, ((Number(layer.size) || 28) / 360) * Math.min(width, height));
+  const cx = (Number(layer.x) || 0.5) * width;
+  const cy = (Number(layer.y) || 0.5) * height;
+  const rot = Number(layer.rotation) || 0;
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
+  ctx.translate(cx, cy);
+  if (rot) ctx.rotate((rot * Math.PI) / 180);
   ctx.fillStyle = layer.color || '#ffffff';
   ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textAlign = 'center';
@@ -133,7 +138,7 @@ function drawText(ctx, layer, width, height) {
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
   ctx.shadowBlur = size * 0.12;
   ctx.shadowOffsetY = size * 0.04;
-  ctx.fillText(text, (Number(layer.x) || 0.5) * width, (Number(layer.y) || 0.5) * height);
+  ctx.fillText(text, 0, 0);
   ctx.restore();
 }
 
@@ -141,12 +146,17 @@ function drawEmoji(ctx, layer, width, height) {
   const emoji = String(layer.emoji || '');
   if (!emoji) return;
   const size = Math.max(16, ((Number(layer.size) || 48) / 360) * Math.min(width, height));
+  const cx = (Number(layer.x) || 0.5) * width;
+  const cy = (Number(layer.y) || 0.5) * height;
+  const rot = Number(layer.rotation) || 0;
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
+  ctx.translate(cx, cy);
+  if (rot) ctx.rotate((rot * Math.PI) / 180);
   ctx.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(emoji, (Number(layer.x) || 0.5) * width, (Number(layer.y) || 0.5) * height);
+  ctx.fillText(emoji, 0, 0);
   ctx.restore();
 }
 
@@ -158,11 +168,19 @@ export function applyPaintToCanvas(sourceCanvas, paintState) {
   if (!sourceCanvas) return null;
   const layers = paintState?.layers;
   if (!Array.isArray(layers) || !layers.length) return sourceCanvas;
+  // Rasterize paint layers onto a separate transparent canvas first so
+  // eraser strokes (destination-out) only erase paint, never the photo itself.
+  const paintCanvas = document.createElement('canvas');
+  paintCanvas.width = sourceCanvas.width;
+  paintCanvas.height = sourceCanvas.height;
+  const paintCtx = paintCanvas.getContext('2d');
+  rasterizePaintLayers(paintCtx, layers, paintCanvas.width, paintCanvas.height);
+
   const out = document.createElement('canvas');
   out.width = sourceCanvas.width;
   out.height = sourceCanvas.height;
   const ctx = out.getContext('2d');
   ctx.drawImage(sourceCanvas, 0, 0);
-  rasterizePaintLayers(ctx, layers, out.width, out.height);
+  ctx.drawImage(paintCanvas, 0, 0);
   return out;
 }

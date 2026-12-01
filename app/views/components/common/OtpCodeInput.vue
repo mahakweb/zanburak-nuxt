@@ -6,7 +6,7 @@
 		:style="{ width: totalWidth + 'px', height: boxHeight + 'px' }"
 		@submit.prevent
 	>
-		<!-- 6 visual digit box frames (no text here — the real input below renders the actual visible digits) -->
+		<!-- 6 visual digit boxes that render each digit centered inside its own frame -->
 		<div
 			aria-hidden="true"
 			class="pointer-events-none absolute inset-0 flex items-center"
@@ -15,12 +15,22 @@
 			<div
 				v-for="idx in length"
 				:key="idx"
-				:style="{ width: boxWidth + 'px', height: boxHeight + 'px' }"
-				:class="boxClasses(idx - 1)"
-			/>
+				:style="{ width: boxWidth + 'px', height: boxHeight + 'px', fontSize: variant === 'panel' ? '18px' : '16px' }"
+				:class="[
+					boxClasses(idx - 1),
+					'flex items-center justify-center font-mono font-bold',
+					hasError ? 'text-rose-600 dark:text-rose-400' : 'text-gray-800 dark:text-white'
+				]"
+			>
+				<span v-if="digits[idx - 1]">{{ digits[idx - 1] }}</span>
+				<span
+					v-else-if="isFocused && activeIndex === idx - 1 && !disabled"
+					class="otp-caret inline-block w-[2px] h-5 rounded-full bg-amber-500 dark:bg-amber-400"
+				/>
+			</div>
 		</div>
 
-		<!-- Single real, 100% visible, non-transparent input so Android Autofill / iOS QuickType / WebOTP always populates it -->
+		<!-- Single real, 100% visible, non-zero-opacity input overlay so Android Autofill / iOS QuickType / WebOTP always populates it -->
 		<input
 			ref="input"
 			:id="inputId"
@@ -36,19 +46,14 @@
 			:disabled="disabled"
 			:value="codeString"
 			aria-label="کد تایید ۶ رقمی"
-			class="otp-real-input relative z-10 block h-full w-full bg-transparent border-0 outline-none focus:outline-none focus:ring-0 font-mono font-bold"
-			:class="hasError
-				? 'text-rose-600 dark:text-rose-400'
-				: 'text-gray-800 dark:text-white'"
-			:style="inputStyle"
+			class="otp-real-input absolute inset-0 z-10 block h-full w-full bg-transparent border-0 outline-none focus:outline-none focus:ring-0"
 			@beforeinput="onBeforeInput"
 			@input="onInput"
 			@change="onInput"
-			@compositionend="onInput"
 			@paste="onPaste"
-			@keyup="onKeyUp"
 			@focus="onFocus"
 			@blur="onBlur"
+			@click="moveCaretToEnd"
 		/>
 	</form>
 </template>
@@ -90,7 +95,6 @@ export default {
 			isFocused: false,
 			lastCompletedCode: "",
 			_pollTimer: null,
-			_onTextInput: null,
 		};
 	},
 	computed: {
@@ -105,16 +109,6 @@ export default {
 		},
 		totalWidth() {
 			return this.length * this.boxWidth + (this.length - 1) * this.boxGap;
-		},
-		inputStyle() {
-			const step = this.boxWidth + this.boxGap;
-			const halfBox = this.boxWidth / 2;
-			return {
-				fontSize: this.variant === "panel" ? "18px" : "16px",
-				paddingLeft: `calc(${halfBox}px - 0.5ch)`,
-				paddingRight: "0px",
-				letterSpacing: `calc(${step}px - 1ch)`,
-			};
 		},
 		codeString() {
 			const raw = Array.isArray(this.modelValue) ? this.modelValue.join("") : "";
@@ -139,17 +133,6 @@ export default {
 		},
 	},
 	mounted() {
-		const el = this.$refs.input;
-		if (el) {
-			this._onTextInput = (e) => {
-				const raw = e?.data || el.value || "";
-				if (raw) {
-					this.applyRawValue(el.value || raw);
-				}
-			};
-			el.addEventListener("textInput", this._onTextInput);
-		}
-
 		// Fallback for Android Autofill / WebViews that mutate input.value silently without firing input/change
 		this._pollTimer = setInterval(() => {
 			const inputEl = this.$refs.input;
@@ -165,16 +148,11 @@ export default {
 			clearInterval(this._pollTimer);
 			this._pollTimer = null;
 		}
-		const el = this.$refs.input;
-		if (el && this._onTextInput) {
-			el.removeEventListener("textInput", this._onTextInput);
-		}
 	},
 	methods: {
-		focus() {
+		moveCaretToEnd() {
 			const el = this.$refs.input;
 			if (!el) return;
-			el.focus();
 			try {
 				const len = el.value?.length || 0;
 				el.setSelectionRange(len, len);
@@ -182,12 +160,19 @@ export default {
 				/* ignore */
 			}
 		},
+		focus() {
+			const el = this.$refs.input;
+			if (!el) return;
+			el.focus();
+			this.moveCaretToEnd();
+		},
 		onFocus() {
 			this.isFocused = true;
 			const el = this.$refs.input;
 			if (el && el.value && el.value !== this.codeString) {
 				this.applyRawValue(el.value);
 			}
+			this.moveCaretToEnd();
 		},
 		onBlur() {
 			this.isFocused = false;
@@ -207,12 +192,6 @@ export default {
 		onInput(event) {
 			const raw = event?.target?.value ?? this.$refs.input?.value ?? "";
 			this.applyRawValue(raw);
-		},
-		onKeyUp() {
-			const el = this.$refs.input;
-			if (el && el.value !== this.codeString) {
-				this.applyRawValue(el.value);
-			}
 		},
 		onPaste(event) {
 			const pasted = (event.clipboardData || window.clipboardData)?.getData("text") || "";
@@ -267,5 +246,27 @@ export default {
 	white-space: nowrap;
 	text-align: left;
 	direction: ltr;
+	color: transparent;
+	caret-color: transparent;
+	-webkit-text-fill-color: transparent;
+	font-size: 16px;
+}
+
+.otp-real-input::selection {
+	background: transparent;
+	color: transparent;
+}
+
+.otp-caret {
+	animation: otp-blink 1s step-end infinite;
+}
+
+@keyframes otp-blink {
+	0%, 100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0;
+	}
 }
 </style>

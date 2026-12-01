@@ -2404,6 +2404,7 @@
   "panel.financial.validUntilPrefix": "Bu fatura şu tarihe kadar geçerlidir:",
   "panel.financial.validUntilSuffix": ". Bu süreden sonra ödemeyi yeniden denemek mümkün olmayacaktır.",
   "panel.financial.viewInvoice": "Faturayı görüntüle",
+  "panel.financial.actions": "İşlemler",
   "panel.financial.wallet": "Cüzdan",
   "panel.financial.walletAndGateway": "Wallet + gateway",
   "panel.financial.walletEmpty": "No wallet transactions",

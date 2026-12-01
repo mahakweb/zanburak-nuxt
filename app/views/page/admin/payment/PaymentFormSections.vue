@@ -208,19 +208,22 @@
                 <div>
                     <label class="field-label">مبلغ کل (تومان) <span class="text-rose-500">*</span></label>
                     <input v-model.number="root.totalAmount" type="number" min="0" class="form-input font-anjoman" @input="root.updateTotals" :class="{ 'ring-2 ring-rose-500': errorAt('amount') }" />
+                    <p v-if="errorText('amount')" class="mt-1 text-xs font-semibold text-rose-500">{{ errorText('amount') }}</p>
                 </div>
                 <div>
                     <label class="field-label">تخفیف کل (تومان)</label>
-                    <input v-model.number="root.totalDiscount" type="number" min="0" class="form-input font-anjoman" @input="root.updateTotals" />
+                    <input v-model.number="root.totalDiscount" type="number" min="0" class="form-input font-anjoman" @input="root.updateTotals" :class="{ 'ring-2 ring-rose-500': errorAt('discount_amount') }" />
+                    <p v-if="errorText('discount_amount')" class="mt-1 text-xs font-semibold text-rose-500">{{ errorText('discount_amount') }}</p>
                 </div>
                 <div>
                     <label class="field-label">کد تخفیف کل</label>
                     <div class="relative">
-                        <input v-model="root.totalDiscountCode" type="text" class="form-input" @input="root.validateTotalDiscount" />
+                        <input v-model="root.totalDiscountCode" type="text" class="form-input" @input="root.validateTotalDiscount" :class="{ 'ring-2 ring-rose-500': errorAt('discount_code') }" />
                         <div v-if="root.totalDiscountLoading" class="absolute end-3 top-1/2 -translate-y-1/2">
                             <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-amber-400"></div>
                         </div>
                     </div>
+                    <p v-if="errorText('discount_code')" class="mt-1 text-xs font-semibold text-rose-500">{{ errorText('discount_code') }}</p>
                 </div>
                 <div>
                     <label class="field-label">روش پرداخت <span class="text-rose-500">*</span></label>
@@ -230,6 +233,7 @@
                         <option value="bank">درگاه بانکی</option>
                         <option value="wallet_bank">کیف پول + درگاه</option>
                     </select>
+                    <p v-if="errorText('payment_method')" class="mt-1 text-xs font-semibold text-rose-500">{{ errorText('payment_method') }}</p>
                     <p v-if="root.hasWalletItem()" class="mt-1 text-[10px] text-amber-600 dark:text-amber-400">برای شارژ کیف پول نمی‌توان از کیف پول پرداخت کرد.</p>
                 </div>
                 <div v-if="root.paymentMethod === 'bank' || root.paymentMethod === 'wallet_bank'">
@@ -240,10 +244,12 @@
                         <option value="zarinpal">زرین‌پال</option>
                         <option value="digipay">دیجی‌پی</option>
                     </select>
+                    <p v-if="errorText('driver')" class="mt-1 text-xs font-semibold text-rose-500">{{ errorText('driver') }}</p>
                 </div>
                 <div>
                     <label class="field-label">تاریخ انقضا</label>
-                    <input v-model="root.expiredAt" type="datetime-local" class="form-input" />
+                    <input v-model="root.expiredAt" type="datetime-local" class="form-input" :class="{ 'ring-2 ring-rose-500': errorAt('expired_at') }" />
+                    <p v-if="errorText('expired_at')" class="mt-1 text-xs font-semibold text-rose-500">{{ errorText('expired_at') }}</p>
                 </div>
                 <div v-if="!root.isEditMode" class="flex items-center md:col-span-2">
                     <input v-model="root.autoApprove" type="checkbox" id="payment-auto-approve" class="custom-checkbox" :class="root.autoApprove ? 'is-checked' : ''" />
@@ -251,7 +257,8 @@
                 </div>
                 <div class="md:col-span-2">
                     <label class="field-label">توضیحات</label>
-                    <textarea v-model="root.description" rows="3" class="form-input resize-none"></textarea>
+                    <textarea v-model="root.description" rows="3" class="form-input resize-none" :class="{ 'ring-2 ring-rose-500': errorAt('description') }"></textarea>
+                    <p v-if="errorText('description')" class="mt-1 text-xs font-semibold text-rose-500">{{ errorText('description') }}</p>
                 </div>
             </div>
         </section>
@@ -347,6 +354,9 @@ export default {
     methods: {
         errorAt(path) {
             return this.root?.errorAt(path);
+        },
+        errorText(path) {
+            return this.root?.errorText(path) || '';
         },
     },
 };

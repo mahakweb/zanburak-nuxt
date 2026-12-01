@@ -1750,6 +1750,11 @@ export default {
                     ...this.errors,
                     ...error.response?.data?.errors
                 };
+                this.goToFirstErrorStep(this.errors, {
+    title: 0, slug: 0, type: 0, is_free: 0, status: 0, is_published: 0, published_at: 0, sort_order: 0, number: 0,
+    description: 1, body: 1, summary: 1, content: 1,
+    video: 2, file: 2, attachments: 2, duration: 2, video_url: 2,
+}, 0);
                 console.error('Episode update failed:', this.errors);
                 this.showToast("خطا در ذخیره جلسه", true);
             }).finally(() => {

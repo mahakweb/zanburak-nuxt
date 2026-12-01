@@ -2404,6 +2404,7 @@
   "panel.financial.validUntilPrefix": "هذه الفاتورة صالحة حتى",
   "panel.financial.validUntilSuffix": ". بعد هذا الوقت، لن يكون من الممكن إعادة محاولة الدفع.",
   "panel.financial.viewInvoice": "عرض الفاتورة",
+  "panel.financial.actions": "الإجراءات",
   "panel.financial.wallet": "محفظة",
   "panel.financial.walletAndGateway": "Wallet + gateway",
   "panel.financial.walletEmpty": "No wallet transactions",

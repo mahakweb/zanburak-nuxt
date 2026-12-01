@@ -628,6 +628,7 @@ export default {
                 });
             } catch (error) {
                 this.errors = error.response?.data?.errors || {};
+                this.goToFirstErrorStep(this.errors, {}, 0);
                 this.showToast("خطا در ایجاد جلسه", true);
             } finally {
                 this.submitLoading = false;

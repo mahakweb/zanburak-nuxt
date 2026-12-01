@@ -2152,6 +2152,258 @@ export const SOLAR_CHAT_ICONS = {
         "d": "M15.5 9.50004L13 12M13 12L10.5 14.5M13 12L10.5 9.50002M13 12L15.5 14.5"
       }
     }
+  ],
+  "tuning": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M19 3V7M19 11V21M12 3V13M12 17V21M5 3V5M5 9V21"
+      }
+    },
+    {
+      "tag": "circle",
+      "attrs": {
+        "cx": "19",
+        "cy": "9",
+        "r": "2",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    },
+    {
+      "tag": "circle",
+      "attrs": {
+        "cx": "12",
+        "cy": "15",
+        "r": "2",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    },
+    {
+      "tag": "circle",
+      "attrs": {
+        "cx": "5",
+        "cy": "7",
+        "r": "2",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    }
+  ],
+  "crop": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "1.5",
+        "d": "M6 2V14C6 16.8284 6 18.2426 6.87868 19.1213C7.75736 20 9.17157 20 12 20H22"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "1.5",
+        "d": "M2 6H14C16.8284 6 18.2426 6 19.1213 6.87868C20 7.75736 20 9.17157 20 12V22"
+      }
+    }
+  ],
+  "volumeLoud": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5",
+        "d": "M14 5.95981C14 4.30293 14 3.47449 13.4892 3.16565C12.9784 2.85682 12.2886 3.31643 10.909 4.23565L7.63051 6.42014C7.28522 6.6502 7.11257 6.76524 6.92099 6.83424C6.72941 6.90324 6.52452 6.9182 6.11474 6.94812L4.53007 7.06378C3.22555 7.159 2.57328 7.20661 2.28664 7.64865C2 8.09069 2 8.74456 2 10.0523V13.9477C2 15.2554 2 15.9093 2.28664 16.3514C2.57328 16.7934 3.22555 16.841 4.53007 16.9362L6.11474 17.0519C6.52452 17.0818 6.72941 17.0968 6.92099 17.1658C7.11257 17.2348 7.28522 17.3498 7.63051 17.5799L10.909 19.7644C12.2886 20.6836 12.9784 21.1432 13.4892 20.8343C14 20.5255 14 19.6971 14 18.0402V5.95981Z"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M17.5 8.5C18.4319 9.48966 19 10.7204 19 12C19 13.2796 18.4319 14.5103 17.5 15.5M20 6C21.5646 7.5646 22.5 9.67307 22.5 12C22.5 14.3269 21.5646 16.4354 20 18"
+      }
+    }
+  ],
+  "volumeOff": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5",
+        "d": "M14 5.95981C14 4.30293 14 3.47449 13.4892 3.16565C12.9784 2.85682 12.2886 3.31643 10.909 4.23565L7.63051 6.42014C7.28522 6.6502 7.11257 6.76524 6.92099 6.83424C6.72941 6.90324 6.52452 6.9182 6.11474 6.94812L4.53007 7.06378C3.22555 7.159 2.57328 7.20661 2.28664 7.64865C2 8.09069 2 8.74456 2 10.0523V13.9477C2 15.2554 2 15.9093 2.28664 16.3514C2.57328 16.7934 3.22555 16.841 4.53007 16.9362L6.11474 17.0519C6.52452 17.0818 6.72941 17.0968 6.92099 17.1658C7.11257 17.2348 7.28522 17.3498 7.63051 17.5799L10.909 19.7644C12.2886 20.6836 12.9784 21.1432 13.4892 20.8343C14 20.5255 14 19.6971 14 18.0402V5.95981Z"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M22 9.5L17 14.5M17 9.5L22 14.5"
+      }
+    }
+  ],
+  "undo": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "1.5",
+        "d": "M4 7H15C17.7614 7 20 9.23858 20 12C20 14.7614 17.7614 17 15 17H8M4 7L7 4M4 7L7 10"
+      }
+    }
+  ],
+  "redo": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "1.5",
+        "d": "M20 7H9C6.23858 7 4 9.23858 4 12C4 14.7614 6.23858 17 9 17H16M20 7L17 4M20 7L17 10"
+      }
+    }
+  ],
+  "speed": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M19.0711 19.0711C20.8807 17.2614 22 14.7614 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 14.7614 3.11929 17.2614 4.92893 19.0711"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M12 14C13.1046 14 14 13.1046 14 12C14 10.8954 13.1046 10 12 10C10.8954 10 10 10.8954 10 12C10 13.1046 10.8954 14 12 14ZM13.5 10.5L17 7"
+      }
+    }
+  ],
+  "scissors": [
+    {
+      "tag": "circle",
+      "attrs": {
+        "cx": "6",
+        "cy": "18",
+        "r": "3",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    },
+    {
+      "tag": "circle",
+      "attrs": {
+        "cx": "6",
+        "cy": "6",
+        "r": "3",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M21 5L8.12132 15.8787M21 19L8.12132 8.12132"
+      }
+    }
+  ],
+  "aspectFree": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "1.5",
+        "stroke-dasharray": "3 2.5",
+        "d": "M7 3H17C19.2091 3 21 4.79086 21 7V17C21 19.2091 19.2091 21 17 21H7C4.79086 21 3 19.2091 3 17V7C3 4.79086 4.79086 3 7 3Z"
+      }
+    }
+  ],
+  "aspectSquare": [
+    {
+      "tag": "rect",
+      "attrs": {
+        "x": "4",
+        "y": "4",
+        "width": "16",
+        "height": "16",
+        "rx": "3",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    }
+  ],
+  "aspectPortrait": [
+    {
+      "tag": "rect",
+      "attrs": {
+        "x": "6",
+        "y": "3",
+        "width": "12",
+        "height": "18",
+        "rx": "3",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    }
+  ],
+  "aspectLandscape": [
+    {
+      "tag": "rect",
+      "attrs": {
+        "x": "3",
+        "y": "6",
+        "width": "18",
+        "height": "12",
+        "rx": "3",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.5"
+      }
+    }
   ]
 };
 

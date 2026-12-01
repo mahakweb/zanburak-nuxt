@@ -103,6 +103,9 @@ export const paymentFormHelpers = {
         },
         errorAt(path) {
             if (!this.validationErrors) return false;
+            if (path in this.validationErrors) {
+                return this.validationErrors[path];
+            }
             if (path.includes('.')) {
                 const parts = path.split('.');
                 let current = this.validationErrors;
@@ -115,7 +118,12 @@ export const paymentFormHelpers = {
                 }
                 return current;
             }
-            return this.validationErrors[path];
+            return false;
+        },
+        errorText(path) {
+            const err = this.errorAt(path);
+            if (!err) return '';
+            return Array.isArray(err) ? (err[0] || '') : String(err);
         },
         debouncedSearch() {
             clearTimeout(this.searchTimeout);

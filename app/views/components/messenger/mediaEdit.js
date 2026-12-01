@@ -27,8 +27,24 @@ export function getPhotoFilter(id) {
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to load image'));
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('Image load timeout'));
+    }, 8000);
+    img.onload = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error('Failed to load image'));
+    };
     img.src = src;
   });
 }
@@ -107,30 +123,40 @@ export function remuxVideoSegment(srcUrl, {
   start = 0,
   end = null,
   mute = false,
+  playbackRate = 1,
   fileName = 'video.webm',
   onProgress = null,
   videoBitsPerSecond = 2_500_000,
   maxEdge = null,
 } = {}) {
+  const speed = Math.max(0.25, Math.min(4, Number(playbackRate) || 1));
   return new Promise((resolve, reject) => {
     const video = document.createElement('video');
-    video.src = srcUrl;
     video.muted = true;
     video.playsInline = true;
     video.preload = 'auto';
-    video.crossOrigin = 'anonymous';
 
     let recorder = null;
     let stream = null;
     let raf = 0;
+    let pollTimer = 0;
+    let hardTimer = 0;
+    let seekTimer = 0;
     let canvas = null;
     let ctx = null;
     let finished = false;
+    let started = false;
     const chunks = [];
 
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = 0;
+      if (hardTimer) clearTimeout(hardTimer);
+      hardTimer = 0;
+      if (seekTimer) clearTimeout(seekTimer);
+      seekTimer = 0;
       try { video.pause(); } catch (e) { /* noop */ }
       try { video.removeAttribute('src'); video.load(); } catch (e) { /* noop */ }
       if (stream) {
@@ -155,7 +181,9 @@ export function remuxVideoSegment(srcUrl, {
 
     video.onerror = () => fail(new Error('Video load failed'));
 
-    video.onloadedmetadata = async () => {
+    const onMeta = async () => {
+      if (started || finished) return;
+      started = true;
       try {
         const duration = Number(video.duration) || 0;
         if (!Number.isFinite(duration) || duration <= 0) {
@@ -166,6 +194,9 @@ export function remuxVideoSegment(srcUrl, {
         let t1 = end == null || end === '' ? duration : Number(end);
         if (!Number.isFinite(t1) || t1 <= t0) t1 = duration;
         t1 = Math.min(duration, Math.max(t0 + 0.1, t1));
+
+        const maxWaitMs = Math.max(15000, Math.round(((t1 - t0) / speed) * 1000) + 10000);
+        hardTimer = setTimeout(() => fail(new Error('Video export timeout')), maxWaitMs);
 
         const srcW = video.videoWidth || 640;
         const srcH = video.videoHeight || 360;
@@ -191,12 +222,14 @@ export function remuxVideoSegment(srcUrl, {
               const source = actx.createMediaElementSource(video);
               const dest = actx.createMediaStreamDestination();
               source.connect(dest);
-              source.connect(actx.destination);
               dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-              // Keep element muted so we don't double-play through speakers;
-              // audio still flows through the graph to the recorder.
               video.muted = true;
-              if (actx.state === 'suspended') await actx.resume();
+              if (actx.state === 'suspended') {
+                await Promise.race([
+                  actx.resume(),
+                  new Promise((r) => setTimeout(r, 400)),
+                ]);
+              }
             }
           } catch (e) {
             // Silent remux if audio graph fails.
@@ -216,6 +249,10 @@ export function remuxVideoSegment(srcUrl, {
         };
         recorder.onerror = () => fail(new Error('Recorder error'));
         recorder.onstop = () => {
+          if (!chunks.length) {
+            fail(new Error('Empty recording'));
+            return;
+          }
           const blob = new Blob(chunks, { type: mime.split(';')[0] });
           const ext = mime.includes('mp4') ? 'mp4' : 'webm';
           const base = String(fileName || 'video').replace(/\.[^.]+$/, '');
@@ -223,19 +260,27 @@ export function remuxVideoSegment(srcUrl, {
           done(file, {
             width: w,
             height: h,
-            duration: Math.max(1, Math.round(t1 - t0)),
+            duration: Math.max(1, Math.round((t1 - t0) / speed)),
             previewUrl: URL.createObjectURL(blob),
             mime: blob.type,
           });
         };
 
+        const stopRec = () => {
+          if (finished) return;
+          if (recorder && recorder.state !== 'inactive') {
+            try { recorder.stop(); } catch (e) { fail(e); }
+          }
+        };
+
         const draw = () => {
           if (finished) return;
-          if (video.currentTime >= t1 - 0.04) {
-            try { recorder.stop(); } catch (e) { fail(e); }
+          if (video.ended || video.currentTime >= t1 - 0.04) {
+            try { ctx.drawImage(video, 0, 0, w, h); } catch (e) { /* noop */ }
+            stopRec();
             return;
           }
-          ctx.drawImage(video, 0, 0, w, h);
+          try { ctx.drawImage(video, 0, 0, w, h); } catch (e) { /* noop */ }
           if (typeof onProgress === 'function') {
             const span = t1 - t0;
             const pct = span > 0 ? Math.min(99, Math.round(((video.currentTime - t0) / span) * 100)) : 0;
@@ -244,26 +289,50 @@ export function remuxVideoSegment(srcUrl, {
           raf = requestAnimationFrame(draw);
         };
 
-        video.currentTime = t0;
-        video.onseeked = async () => {
+        video.onended = () => stopRec();
+
+        let began = false;
+        const beginRecord = async () => {
+          if (began || finished) return;
+          began = true;
+          if (seekTimer) { clearTimeout(seekTimer); seekTimer = 0; }
           video.onseeked = null;
           try {
+            video.playbackRate = speed;
             recorder.start(200);
             await video.play();
             draw();
+            pollTimer = setInterval(() => {
+              if (finished) return;
+              if (video.ended || video.currentTime >= t1 - 0.04) stopRec();
+            }, 150);
           } catch (e) {
             fail(e);
           }
         };
+
+        if (Math.abs((video.currentTime || 0) - t0) < 0.05) {
+          beginRecord();
+        } else {
+          video.onseeked = beginRecord;
+          seekTimer = setTimeout(beginRecord, 600);
+          video.currentTime = t0;
+        }
       } catch (e) {
         fail(e);
       }
     };
+
+    video.onloadedmetadata = onMeta;
+    video.src = srcUrl;
+    if (video.readyState >= 1) onMeta();
   });
 }
 
-/** True when video needs client remux (trim). Mute-only uses meta flags. */
-export function videoNeedsRemux({ start, end, duration }) {
+/** True when video needs client remux (trimmed or playback speed changed). */
+export function videoNeedsRemux({ start, end, duration, playbackRate = 1 }) {
+  const spd = Number(playbackRate) || 1;
+  if (Math.abs(spd - 1) > 0.05) return true;
   const d = Number(duration) || 0;
   if (d <= 0) return false;
   const s = Math.max(0, Number(start) || 0);
@@ -271,9 +340,9 @@ export function videoNeedsRemux({ start, end, duration }) {
   return s > 0.15 || (Number.isFinite(e) && e < d - 0.15);
 }
 
-/** Remux when trimming or when compression is requested. */
-export function videoNeedsProcessing({ start, end, duration, compress }) {
-  return !!compress || videoNeedsRemux({ start, end, duration });
+/** Remux only when trimming or changing speed; untouched videos send immediately. */
+export function videoNeedsProcessing({ start, end, duration, playbackRate = 1 }) {
+  return videoNeedsRemux({ start, end, duration, playbackRate });
 }
 
 /** Human resolution label like Telegram (1080, 720, 480…). */

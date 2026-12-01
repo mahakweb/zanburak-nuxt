@@ -581,19 +581,60 @@ html.messenger-no-anim *::after {
   }
 }
 
+/* Dynamic message bubble corner radius (Telegram Chat Settings) */
+[data-msg-bubble].rounded-2xl {
+  border-radius: var(--msg-bubble-radius, 16px);
+}
+[data-msg-bubble].rounded-s-2xl {
+  border-start-start-radius: var(--msg-bubble-radius, 16px);
+  border-end-start-radius: var(--msg-bubble-radius, 16px);
+}
+[data-msg-bubble].rounded-e-2xl {
+  border-start-end-radius: var(--msg-bubble-radius, 16px);
+  border-end-end-radius: var(--msg-bubble-radius, 16px);
+}
+[data-msg-bubble].rounded-ee-none {
+  border-end-end-radius: 0 !important;
+}
+[data-msg-bubble].rounded-ee-md {
+  border-end-end-radius: 6px !important;
+}
+[data-msg-bubble].rounded-es-md {
+  border-end-start-radius: 6px !important;
+}
+[data-msg-bubble].rounded-e-md {
+  border-start-end-radius: 6px !important;
+  border-end-end-radius: 6px !important;
+}
+[data-msg-bubble].rounded-s-md {
+  border-start-start-radius: 6px !important;
+  border-end-start-radius: 6px !important;
+}
+[data-msg-bubble].rounded-ee-none {
+  border-end-end-radius: 0 !important;
+}
+[data-msg-bubble].rounded-es-none {
+  border-end-start-radius: 0 !important;
+}
+[data-msg-bubble] .album-wrap {
+  border-radius: max(2px, calc(var(--msg-bubble-radius, 16px) - 2px));
+  overflow: hidden;
+}
+
 /* ---------- Forwarded message header (Telegram Web A) ---------- */
 .msg-fwd {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 4px;
-  row-gap: 1px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
   margin: 0 0 4px;
-  min-width: 0;
+  width: 0;
+  min-width: max(100%, 135px);
   max-width: 100%;
+  overflow: hidden;
   color: var(--tg-blue, #3390ec);
-  line-height: 1.25;
+  line-height: 1.3;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
@@ -635,12 +676,11 @@ html[dir="rtl"] .msg-fwd-icon,
 }
 .msg-fwd-label {
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.01em;
   opacity: 0.92;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 .msg-fwd-name {
   display: inline-block;
@@ -650,10 +690,11 @@ html[dir="rtl"] .msg-fwd-icon,
   background: transparent;
   text-align: start;
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 600;
   color: inherit;
   line-height: 1.3;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -1476,6 +1517,7 @@ html[dir="rtl"] .msg-fwd-icon,
 .messenger-shell .msg-meta--bubble {
   margin-inline-start: auto;
   margin-inline-end: 0;
+  margin-bottom: 0;
   align-self: flex-end;
   flex-shrink: 0;
   padding: 0;
@@ -1511,21 +1553,23 @@ html[dir="rtl"] .msg-fwd-icon,
 
 /* Frosted dark capsule for bare media, location, sticker, and big emoji */
 .messenger-shell .msg-meta--overlay {
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.42);
-  -webkit-backdrop-filter: blur(8px) saturate(1.25);
-  backdrop-filter: blur(8px) saturate(1.25);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
   color: #ffffff;
+  font-size: 9.5px;
 }
 .messenger-shell .msg-meta--overlay.msg-meta--positioned {
   position: absolute;
   bottom: 6px;
-  inset-inline-end: 6px;
+  inset-inline-end: 11px;
   inset-inline-start: auto;
   left: auto;
-  right: auto;
+  right: 11px;
   z-index: 5;
   margin: 0;
 }

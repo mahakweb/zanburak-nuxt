@@ -924,6 +924,119 @@
               </button>
             </div>
 
+            <!-- Telegram-style Live Chat Preview (exact 1:1 copy of ChatArea background) -->
+            <div class="tg-live-preview relative mx-3 mb-3 h-[210px] rounded-2xl overflow-hidden border border-black/[0.08] dark:border-white/10 p-3 flex flex-col justify-center gap-2" :style="liveWallpaperPreviewStyle">
+              <div class="absolute inset-0 overflow-hidden pointer-events-none">
+                <div class="w-full h-full" :style="liveWallpaperImageStyle" />
+              </div>
+              <div class="absolute inset-0 pointer-events-none" :style="liveWallpaperDimStyle" />
+              <div class="absolute inset-0 pointer-events-none" :style="liveWallpaperPatternStyle" />
+              <div class="absolute inset-0 pointer-events-none" :style="liveWallpaperGlowStyle" />
+
+              <div class="relative z-10 self-start max-w-[78%] px-3 py-1.5 text-gray-900 dark:text-gray-100 shadow-sm" :style="{ backgroundColor: isPreviewDark ? chatAppearance.bubbleInDark : chatAppearance.bubbleIn, borderRadius: `${chatAppearance.bubbleRadius}px`, borderEndStartRadius: '4px', fontSize: `${chatAppearance.messageFontSize}px` }">
+                سلام! ظاهر جدید چطوره؟
+              </div>
+              <div class="relative z-10 self-end max-w-[78%] px-3 py-1.5 text-gray-900 dark:text-gray-100 shadow-sm" :style="{ backgroundColor: isPreviewDark ? chatAppearance.bubbleOutDark : chatAppearance.bubbleOut, borderRadius: `${chatAppearance.bubbleRadius}px`, borderEndEndRadius: '4px', fontSize: `${chatAppearance.messageFontSize}px` }">
+                خیلی تمیز و شبیه تلگرامه ✨
+              </div>
+              <div class="relative z-10 self-start max-w-[78%] px-3 py-1.5 text-gray-900 dark:text-gray-100 shadow-sm" :style="{ backgroundColor: isPreviewDark ? chatAppearance.bubbleInDark : chatAppearance.bubbleIn, borderRadius: `${chatAppearance.bubbleRadius}px`, borderEndStartRadius: '4px', fontSize: `${chatAppearance.messageFontSize}px` }">
+                گردی گوشه‌ها و تم رنگی عالی شده!
+              </div>
+            </div>
+
+            <!-- Ready-made Telegram Themes (2 colors: incoming + outgoing) -->
+            <p class="menu-section-title">تم‌های رنگی آماده</p>
+            <div class="grid grid-cols-3 gap-2 mx-3 mb-3">
+              <button
+                v-for="th in telegramChatThemes"
+                :key="th.id"
+                type="button"
+                class="flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 transition"
+                :class="chatAppearance.bubbleOut === th.bubbleOut ? 'border-[#3390ec] bg-[#3390ec]/10' : 'border-transparent bg-black/[0.04] dark:bg-white/[0.05]'"
+                @click="applyTelegramChatTheme(th)"
+              >
+                <span class="w-full h-7 rounded-lg flex items-center justify-between px-1.5 shadow-inner" :style="{ background: `linear-gradient(135deg, ${th.wpGlow}, ${th.wpColor})` }">
+                  <span class="w-3.5 h-2.5 rounded-full border border-black/10" :style="{ backgroundColor: th.id === 'night' ? th.bubbleInDark : th.bubbleIn }" />
+                  <span class="w-4 h-2.5 rounded-full border border-black/10" :style="{ backgroundColor: th.id === 'night' ? th.bubbleOutDark : th.bubbleOut }" />
+                </span>
+                <span class="text-[11px] font-semibold text-gray-700 dark:text-gray-200 truncate w-full text-center">{{ th.label }}</span>
+              </button>
+            </div>
+
+            <!-- Telegram-style Accent Color row -->
+            <div class="flex items-center justify-center gap-2 px-4 pb-3 flex-wrap">
+              <button
+                v-for="ac in accentPresets"
+                :key="ac.id"
+                type="button"
+                class="w-7 h-7 rounded-full flex items-center justify-center transition-transform active:scale-90"
+                :class="chatAppearance.accentColor === ac.color ? 'ring-2 ring-offset-2 ring-[#3390ec] dark:ring-offset-[#1c242f] scale-110' : ''"
+                :style="{ backgroundColor: ac.color }"
+                :aria-label="ac.id"
+                @click="setAccentColor(ac.color)"
+              />
+              <label class="w-7 h-7 rounded-full border border-dashed border-gray-400 dark:border-white/30 flex items-center justify-center cursor-pointer text-xs font-bold text-gray-500 dark:text-gray-300" :title="$t('messenger.customColor')">
+                <input type="color" class="sr-only" :value="chatAppearance.accentColor" @input="setAccentColor($event.target.value)" />
+                +
+              </label>
+            </div>
+
+            <!-- Telegram-style Message Corners slider + quick presets -->
+            <p class="menu-section-title">گردی حباب پیام‌ها</p>
+            <div class="menu-settings-group px-4 py-3">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-1.5">
+                  <button
+                    v-for="r in [6, 12, 16, 20]"
+                    :key="r"
+                    type="button"
+                    class="px-2 py-0.5 rounded-lg text-[11px] font-semibold tabular-nums transition"
+                    :class="chatAppearance.bubbleRadius === r ? 'bg-[#3390ec] text-white' : 'bg-black/[0.06] dark:bg-white/10 text-gray-600 dark:text-gray-300'"
+                    @click="setBubbleRadius(r)"
+                  >{{ r }}px</button>
+                </div>
+                <span class="text-xs font-bold tabular-nums text-[#3390ec] flex-shrink-0">{{ chatAppearance.bubbleRadius }}px</span>
+              </div>
+              <input
+                type="range"
+                min="4"
+                max="22"
+                step="1"
+                :value="chatAppearance.bubbleRadius"
+                class="tg-range w-full cursor-pointer"
+                :style="cornerRangeStyle"
+                @input="setBubbleRadius(Number($event.target.value))"
+              />
+            </div>
+
+            <!-- Message Text Size slider -->
+            <p class="menu-section-title">اندازه متن پیام‌ها</p>
+            <div class="menu-settings-group px-4 py-3">
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-1.5">
+                  <button
+                    v-for="fs in [13, 15, 17, 19]"
+                    :key="fs"
+                    type="button"
+                    class="px-2 py-0.5 rounded-lg text-[11px] font-semibold tabular-nums transition"
+                    :class="chatAppearance.messageFontSize === fs ? 'bg-[#3390ec] text-white' : 'bg-black/[0.06] dark:bg-white/10 text-gray-600 dark:text-gray-300'"
+                    @click="setMessageFontSize(fs)"
+                  >{{ fs }}px</button>
+                </div>
+                <span class="text-xs font-bold tabular-nums text-[#3390ec] flex-shrink-0">{{ chatAppearance.messageFontSize }}px</span>
+              </div>
+              <input
+                type="range"
+                min="12"
+                max="20"
+                step="1"
+                :value="chatAppearance.messageFontSize"
+                class="tg-range w-full cursor-pointer"
+                :style="fontSizeRangeStyle"
+                @input="setMessageFontSize(Number($event.target.value))"
+              />
+            </div>
+
             <p class="menu-section-title">{{ $t('messenger.animations') }}</p>
             <div class="menu-settings-group">
               <div class="menu-settings-row menu-settings-row-last">
@@ -1283,7 +1396,8 @@ import ContactSyncPanel from './ContactSyncPanel.vue';
 import PrivacyRulePanel from './PrivacyRulePanel.vue';
 import { formatPresenceText } from '@/utils/messengerPresence';
 import { shouldPeriodicSync, contactsFromCache } from '@/utils/contactSync';
-import { FONTS, FONT_SLOTS, FONT_SLOT_GROUPS, fontFamily, getFontSlot, defaultFontId, shapeUiDigits } from './appearance';
+import { FONTS, FONT_SLOTS, FONT_SLOT_GROUPS, ACCENT_PRESETS, TELEGRAM_CHAT_THEMES, loadChatAppearance, saveChatAppearance, fontFamily, getFontSlot, defaultFontId, shapeUiDigits } from './appearance';
+import { buildWallpaperStyle, buildWallpaperImageStyle, buildWallpaperDimStyle, buildWallpaperPatternStyle, buildWallpaperGlowStyle, saveWallpaper } from './wallpaper';
 import { toSingleLine, onHorizontalWheel } from './textHelpers';
 import { autoDownloadContextSummary } from './autoDownloadSettings';
 import { applyThemePreference } from '@/utils/themePreference';
@@ -1360,6 +1474,10 @@ export default {
       theme: localStorage.getItem('theme') || 'system',
       currentLocale: localStorage.getItem('locale') || 'fa',
       themeOptions: [{ value: 'system' }, { value: 'light' }, { value: 'dark' }],
+      accentPresets: ACCENT_PRESETS,
+      telegramChatThemes: TELEGRAM_CHAT_THEMES,
+      chatAppearance: loadChatAppearance(),
+      previewTick: 0,
       fontOptions: FONTS,
       fontSlotEdit: null,
       langOptions: [
@@ -1403,6 +1521,58 @@ export default {
   computed: {
     ...mapState(useMessengerStore, ['settings', 'blockedContacts', 'font', 'fontSlots', 'conversations', 'contactsLoading', 'blockedLoading', 'loading', 'contactsSort', 'e2eRecovery']),
     ...mapState(useMessengerStore, ['canMessengerFeature']),
+    isPreviewDark() {
+      void this.previewTick;
+      void this.theme;
+      return typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark');
+    },
+    liveWallpaperCfg() {
+      void this.previewTick;
+      void this.theme;
+      return this.messengerStore?.effectiveWallpaper || this.messengerStore?.wallpaper;
+    },
+    liveWallpaperPreviewStyle() {
+      void this.previewTick;
+      void this.theme;
+      return buildWallpaperStyle(this.liveWallpaperCfg);
+    },
+    liveWallpaperImageStyle() {
+      void this.previewTick;
+      return buildWallpaperImageStyle(this.liveWallpaperCfg, () => { this.previewTick += 1; });
+    },
+    liveWallpaperDimStyle() {
+      void this.previewTick;
+      return buildWallpaperDimStyle(this.liveWallpaperCfg);
+    },
+    liveWallpaperPatternStyle() {
+      void this.previewTick;
+      void this.theme;
+      const s = buildWallpaperPatternStyle(this.liveWallpaperCfg);
+      if (!s || s.display === 'none') return { display: 'none' };
+      return {
+        ...s,
+        zIndex: '1',
+        opacity: String(Math.max(0.26, Number(s.opacity) || 0.26)),
+        WebkitMaskSize: '165px 357px',
+        maskSize: '165px 357px',
+      };
+    },
+    liveWallpaperGlowStyle() {
+      void this.previewTick;
+      return buildWallpaperGlowStyle(this.liveWallpaperCfg);
+    },
+    cornerRangeStyle() {
+      const pct = Math.max(0, Math.min(100, ((Number(this.chatAppearance.bubbleRadius) - 4) / 18) * 100));
+      return {
+        background: `linear-gradient(to var(--tg-range-dir, right), #3390ec 0%, #3390ec ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
+      };
+    },
+    fontSizeRangeStyle() {
+      const pct = Math.max(0, Math.min(100, ((Number(this.chatAppearance.messageFontSize) - 12) / 8) * 100));
+      return {
+        background: `linear-gradient(to var(--tg-range-dir, right), #3390ec 0%, #3390ec ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
+      };
+    },
     themeSelectOptions() {
       return this.themeOptions.map((o) => ({ value: o.value, label: this.$t('messenger.theme_' + o.value) }));
     },
@@ -2558,6 +2728,47 @@ export default {
         .then(() => this.messengerStore.fetchBlocked())
         .catch(() => {});
     },
+    setAccentColor(color) {
+      this.chatAppearance = saveChatAppearance({ accentColor: color });
+    },
+    setBubbleRadius(radius) {
+      this.chatAppearance = saveChatAppearance({ bubbleRadius: radius });
+    },
+    setMessageFontSize(size) {
+      this.chatAppearance = saveChatAppearance({ messageFontSize: size });
+    },
+    applyTelegramChatTheme(th) {
+      this.chatAppearance = saveChatAppearance({
+        accentColor: th.accentColor,
+        bubbleOut: th.bubbleOut,
+        bubbleOutDark: th.bubbleOutDark,
+        bubbleIn: th.bubbleIn,
+        bubbleInDark: th.bubbleInDark,
+        bubbleRadius: th.bubbleRadius,
+      });
+      this.applyTheme(th.id === 'night' ? 'dark' : 'light');
+      const cur = this.messengerStore?.wallpaper || {};
+      const nextWp = saveWallpaper({
+        type: 'pattern',
+        light: th.wpLight || 'sun',
+        rotation: th.wpRotation || 0,
+        scale: cur.scale || 88,
+        pattern: cur.pattern && cur.pattern !== 'none' ? cur.pattern : 'pattern-1',
+        color: th.wpColor,
+        glow: th.wpGlow,
+        intensity: th.wpIntensity,
+      });
+      const cid = this.messengerStore?.activeConversationId;
+      if (cid != null && this.messengerStore?._apply_SET_CONVERSATION_WALLPAPER) {
+        this.messengerStore._apply_SET_CONVERSATION_WALLPAPER({ conversationId: cid, config: null });
+      }
+      if (this.messengerStore?._apply_REPLACE_WALLPAPER) {
+        this.messengerStore._apply_REPLACE_WALLPAPER(nextWp);
+      }
+      if (this.messengerStore?.setWallpaper) {
+        this.messengerStore.setWallpaper(nextWp);
+      }
+    },
     applyTheme(value) {
       this.theme = applyThemePreference(value);
       this.messengerStore.saveSettings({ theme: this.theme });
@@ -3602,5 +3813,45 @@ export default {
   width: 16px;
   height: 16px;
   color: #3390ec;
+}
+.tg-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+.tg-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 0;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 2px 8px rgba(15, 23, 42, 0.22);
+  transition: transform 0.12s ease;
+  cursor: pointer;
+}
+.tg-range::-webkit-slider-thumb:active {
+  transform: scale(1.08);
+}
+.tg-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 0;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 2px 8px rgba(15, 23, 42, 0.22);
+  cursor: pointer;
+}
+:global([dir='rtl']) .tg-range {
+  --tg-range-dir: left;
 }
 </style>

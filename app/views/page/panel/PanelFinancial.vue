@@ -427,9 +427,9 @@
 		<BottomSheetDrawer v-model="isOpenPaymentDetailsModal" :initialHeight="0.85" :maxHeight="0.95" :minHeight="0.6"
 			:autoCloseOnMin="!retryPayLoading" :closeOnBackdrop="!retryPayLoading" :lockScroll="true"
 			:panelClass="'bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 rounded-t-3xl lg:rounded-b-3xl lg:w-[40rem] shadow-2xl'"
-			:contentClass="'px-4 pb-4 overflow-auto custom-scrollbar text-center'"
+			:contentClass="'px-4 pb-4 overflow-hidden flex flex-col max-h-[82vh] text-center'"
 			:backdropClass="'bg-black/50 backdrop-blur-sm'">
-			<div class="relative overflow-hidden">
+			<div class="relative overflow-hidden flex-1 flex flex-col min-h-0">
 				<button
 					v-if="paymentSheetStep === 'gateway'"
 					type="button"
@@ -442,7 +442,8 @@
 					</svg>
 				</button>
 				<Transition :name="paymentSheetStep === 'gateway' ? 'pay-step-forward' : 'pay-step-back'" mode="out-in">
-					<div v-if="paymentSheetStep === 'invoice'" key="invoice" class="relative">
+					<div v-if="paymentSheetStep === 'invoice'" key="invoice" class="relative flex-1 flex flex-col min-h-0">
+						<div class="flex-1 overflow-y-auto px-1 custom-scrollbar hover-scrollbar pb-3">
 				<div class="bg-gray-100 dark:bg-gray-200 p-1 mb-3.5 mx-auto w-16 h-16 rounded-3xl">
 					<svg v-if="selectedPayment.is_paid" class="text-green-500 w-full h-full" viewBox="0 0 24 24"
 						fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -579,7 +580,7 @@
 					</div>
 
 					<!-- Warning -->
-					<div v-if="selectedPayment.can_retry"
+					<div v-if="selectedPayment.can_retry && selectedPayment.expired_at"
 						class="flex items-start bg-amber-100 dark:bg-amber-900/20 text-amber-900 dark:text-amber-200 rounded-xl border border-amber-200/60 dark:border-amber-800/40 p-3 text-xs font-medium leading-4">
 						<svg class="shrink-0 w-4 h-4 me-1" viewBox="0 0 24 24" fill="none"
 							xmlns="http://www.w3.org/2000/svg">
@@ -702,63 +703,102 @@
 
 				
 
-				<!-- Attempts -->
-				<p class="mb-1 mt-4 text-xs font-semibold text-gray-700">{{ $t("panel.financial.attemptsHistory") }}</p>
-				<div class="space-y-1 text-xs font-semibold text-gray-700 dark:text-gray-900">
-					<div v-for="(attempt, i) in selectedPayment.attempts" :key="i"
-						class="relative overflow-hidden rounded-xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-200">
-						<span class="absolute inset-y-0 start-0 w-1 rounded-e-full" :class="{
-							'bg-gradient-to-b from-emerald-400 to-green-500': attempt.status === 'paid',
-							'bg-gradient-to-b from-rose-400 to-red-500': attempt.status === 'failed' || (attempt.status === 'pending' && !selectedPayment.can_retry),
-							'bg-gradient-to-b from-amber-400 to-orange-500': attempt.status === 'pending' && selectedPayment.can_retry,
-						}"></span>
-						<div class="p-2 md:p-3 ps-3 md:ps-4">
-							<div class="">
-								<span>
-									{{ $t("panel.financial.dateLabel") }} &nbsp;&nbsp;
-									{{ new Date(attempt.updated_at).toLocaleDateString('fa-IR',
-										{
-											year: 'numeric',
-											month: 'short',
-											day: '2-digit',
-										}).replace(/\//g, '-') }}
-								</span>
-								<span class="ms-2">
-									{{ $t("panel.financial.timeLabel") }} &nbsp;&nbsp;
-									{{ new Date(attempt.updated_at).toLocaleTimeString('fa-IR',
-										{
-											hour: '2-digit',
-											minute: '2-digit',
-											hour12: true,
-										}).replace('بعدازظهر', 'ب.ظ').replace('قبل‌ازظهر', 'ق.ظ') }}
-								</span>
-							</div>
-							<div class="ms-1 flex items-center px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded-md text-gray-800 dark:text-gray-200">
-								<img
-									v-if="gatewayLabel(attempt.gateway).icon"
-									:src="gatewayLabel(attempt.gateway).icon"
-									:alt="gatewayLabel(attempt.gateway).name"
-									class="me-1 h-5 w-5 shrink-0 rounded object-contain"
-									loading="lazy"
-								/>
-								{{ gatewayLabel(attempt.gateway).name || attempt.gateway || '—' }}
-							</div>
-						</div>
-						<hr class="border-t border-gray-300 dark:border-gray-400 border-dashed my-1.5">
-						<div class="flex items-center justify-between">
-							<div class="">{{ $t("panel.financial.attemptRef") }} &nbsp;&nbsp; {{ attempt.attempt_reference }}</div>
-							<div class="ms-1">{{ $t("panel.financial.statusLabel") }} &nbsp;&nbsp; {{ attempt.status === 'paid' ?
-								$t("panel.financial.attemptSuccess") :
-								(attempt.status === 'failed' ? $t("panel.financial.attemptFailed") : (attempt.status ===
-									'pending' && selectedPayment.can_retry
-									? $t("panel.financial.attemptPending") : $t("panel.financial.attemptFailed"))) }}
+				<!-- Attempts (only shown when at least 1 attempt exists) -->
+				<div v-if="selectedPayment.attempts && selectedPayment.attempts.length > 0" class="mt-5 text-start">
+					<div class="mb-2.5 flex items-center justify-between">
+						<p class="text-xs font-bold text-gray-700 dark:text-gray-200">
+							{{ $t("panel.financial.attemptsHistory") }}
+						</p>
+						<span class="inline-flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 px-2.5 py-0.5 text-[11px] font-bold text-gray-600 dark:text-gray-300">
+							{{ selectedPayment.attempts.length.toLocaleString('fa-IR') }}
+						</span>
+					</div>
+					<div class="space-y-2.5">
+						<div v-for="(attempt, i) in selectedPayment.attempts" :key="attempt.id || i"
+							class="relative overflow-hidden rounded-2xl border border-gray-200/80 dark:border-gray-700/80 bg-gray-50/70 dark:bg-gray-800/50 p-3.5 sm:p-4 shadow-sm transition-colors">
+							<span class="absolute inset-y-0 start-0 w-1 rounded-e-full" :class="{
+								'bg-gradient-to-b from-emerald-400 to-green-500': attempt.status === 'paid',
+								'bg-gradient-to-b from-rose-400 to-red-500': attempt.status === 'failed' || (attempt.status === 'pending' && !selectedPayment.can_retry),
+								'bg-gradient-to-b from-amber-400 to-orange-500': attempt.status === 'pending' && selectedPayment.can_retry,
+							}"></span>
+							<div class="ps-2">
+								<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-dashed border-gray-200 dark:border-gray-700">
+									<div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-gray-900/80 border border-gray-200/70 dark:border-gray-700 rounded-lg text-xs font-semibold text-gray-800 dark:text-gray-100">
+										<img
+											v-if="gatewayLabel(attempt.gateway).icon"
+											:src="gatewayLabel(attempt.gateway).icon"
+											:alt="gatewayLabel(attempt.gateway).name"
+											class="h-4 w-4 shrink-0 rounded object-contain"
+											loading="lazy"
+										/>
+										<span>{{ gatewayLabel(attempt.gateway).name || attempt.gateway || '—' }}</span>
+									</div>
+									<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold"
+										:class="{
+											'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300': attempt.status === 'paid',
+											'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300': attempt.status === 'pending' && selectedPayment.can_retry,
+											'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300': attempt.status === 'failed' || (attempt.status === 'pending' && !selectedPayment.can_retry),
+										}">
+										<span class="h-1.5 w-1.5 rounded-full" :class="{
+											'bg-emerald-500': attempt.status === 'paid',
+											'bg-amber-500': attempt.status === 'pending' && selectedPayment.can_retry,
+											'bg-rose-500': attempt.status === 'failed' || (attempt.status === 'pending' && !selectedPayment.can_retry),
+										}"></span>
+										{{ attempt.status === 'paid' ?
+											$t("panel.financial.attemptSuccess") :
+											(attempt.status === 'pending' && selectedPayment.can_retry
+												? $t("panel.financial.attemptPending") : $t("panel.financial.attemptFailed")) }}
+									</span>
+								</div>
+								<div class="pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+									<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<span>
+											{{ new Date(attempt.updated_at).toLocaleDateString('fa-IR', { year: 'numeric', month: 'short', day: '2-digit' }).replace(/\//g, '-') }}
+										</span>
+										<span class="text-gray-300 dark:text-gray-600">•</span>
+										<span>
+											{{ new Date(attempt.updated_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: true }).replace('بعدازظهر', 'ب.ظ').replace('قبل‌ازظهر', 'ق.ظ') }}
+										</span>
+									</div>
+									<div v-if="attempt.attempt_reference" class="flex items-center gap-1">
+										<span>{{ $t("panel.financial.attemptRef") }}</span>
+										<span dir="ltr" class="font-mono text-[11px] font-semibold text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700/60 px-2 py-0.5 rounded-md">
+											{{ attempt.attempt_reference }}
+										</span>
+									</div>
+								</div>
 							</div>
 						</div>
 					</div>
 				</div>
 			</div>
+						</div>
+						<!-- Sticky Footer Pay Button -->
+						<div v-if="selectedPayment.can_retry"
+							class="shrink-0 pt-3 pb-1 border-t border-gray-100 dark:border-gray-800 bg-white/95 dark:bg-gray-900/95 sticky bottom-0 z-10">
+							<div class="flex items-center justify-end gap-2">
+								<button type="button" @click="closePaymentDetailsModal" :disabled="retryPayLoading"
+									class="px-4 h-10 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60">
+									{{ $t('cart.back') }}
+								</button>
+								<button v-if="retryPayLoading" type="button" disabled
+									class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-neutral-950 px-5 text-sm font-medium text-neutral-200 disabled:pointer-events-none disabled:opacity-60">
+									<span>{{ $t('cart.pleaseWait') }}</span>
+									<svg class="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+										<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+										<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+									</svg>
+								</button>
+								<button v-else type="button" @click="onRetryPay"
+									:disabled="paymentMethodForRetry === 'wallet' && retryPayableAmount > 0 && walletBalance <= 0"
+									class="px-6 h-10 flex items-center justify-center rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 text-sm font-bold shadow-sm shadow-amber-500/20 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
+									{{ retryPayableAmount === 0 || (paymentMethodForRetry === 'wallet' && walletSufficientForRetry) ?
+										$t('cart.confirmReceipt') : (paymentMethodForRetry === 'wallet' ? $t('cart.payWalletAndGateway') : $t('cart.confirmGateway')) }}
+								</button>
+							</div>
+						</div>
 					</div>
-					<div v-else key="gateway" class="space-y-4 px-1 pt-12 text-start">
+					<div v-else key="gateway" class="flex-1 overflow-y-auto space-y-4 px-1 pt-12 text-start custom-scrollbar hover-scrollbar">
 						<p class="text-sm font-bold text-gray-900 dark:text-gray-100">{{ $t('cart.walletInsufficientTitle') }}</p>
 						<p class="text-xs leading-6 text-gray-600 dark:text-gray-300">
 							{{ $t('cart.walletInsufficientDesc', { wallet: walletBalance.toLocaleString(), remainder: gatewaySplitAmount.toLocaleString() }) }}
@@ -1290,8 +1330,22 @@ export default {
 			this.selectedPayment = payment;
 			this.paymentSheetStep = 'invoice';
 			this.paymentMethodForRetry = payment.payment_method === 'wallet' ? 'wallet' : 'bank';
+			const selectableGateways = this.availableGateways && this.availableGateways.length
+				? this.availableGateways
+				: this.gateways;
 			const fromVariant = findGatewayByVariant(this.gateways, payment.gateway_variant);
-			this.selectedGateway = fromVariant || getDefaultGateway(this.gateways);
+			let fromDriver = null;
+			if (!fromVariant && payment.driver) {
+				if (payment.driver === 'digipay' && Number(payment.digipay_preferred_gateway) === 2) {
+					fromDriver = selectableGateways.find((g) => g.id === 'digipay-ipg') || null;
+				}
+				if (!fromDriver) {
+					fromDriver = selectableGateways.find(
+						(g) => g.driver === payment.driver || g.english_name === payment.driver
+					) || null;
+				}
+			}
+			this.selectedGateway = fromVariant || fromDriver || getDefaultGateway(selectableGateways) || getDefaultGateway(this.gateways);
 			this.retryPricingSignature = `${this.selectedGateway?.id || ''}|${this.paymentMethodForRetry}|${payment.amount}`;
 			this.isOpenPaymentDetailsModal = true;
 		},

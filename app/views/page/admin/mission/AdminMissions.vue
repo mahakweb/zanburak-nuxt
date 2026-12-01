@@ -709,19 +709,21 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     <div>
                         <label class="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">عنوان ماموریت *</label>
-                        <input v-model="missionForm.title" type="text" :class="fieldClass" />
+                        <input v-model="missionForm.title" type="text" :class="[fieldClass, missionErrors?.title ? 'ring-2 ring-rose-500' : '']" />
                         <span v-if="missionErrors?.title" class="text-xs text-rose-500">{{ missionErrors.title[0] }}</span>
                     </div>
                     <div v-if="missionMode === 'create'">
                         <label class="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">شناسه (slug)</label>
-                        <input v-model="missionForm.id" type="text" dir="ltr" placeholder="auto-generated" :class="[fieldClass, 'font-mono']" />
+                        <input v-model="missionForm.id" type="text" dir="ltr" placeholder="auto-generated" :class="[fieldClass, 'font-mono', missionErrors?.id ? 'ring-2 ring-rose-500' : '']" />
+                        <span v-if="missionErrors?.id" class="text-xs text-rose-500">{{ missionErrors.id[0] }}</span>
                     </div>
                     <div>
                         <label class="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">دسته‌بندی *</label>
-                        <select v-model="missionForm.category_id" :class="fieldClass">
+                        <select v-model="missionForm.category_id" :class="[fieldClass, missionErrors?.category_id ? 'ring-2 ring-rose-500' : '']">
                             <option value="">انتخاب کنید</option>
                             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.title }}</option>
                         </select>
+                        <span v-if="missionErrors?.category_id" class="text-xs text-rose-500">{{ missionErrors.category_id[0] }}</span>
                     </div>
                     <div class="md:col-span-2">
                         <label class="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">تصویر ماموریت</label>
@@ -760,7 +762,8 @@
                 </div>
                 <div>
                     <label class="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">توضیحات</label>
-                    <textarea v-model="missionForm.description" rows="2" :class="fieldClass"></textarea>
+                    <textarea v-model="missionForm.description" rows="2" :class="[fieldClass, missionErrors?.description ? 'ring-2 ring-rose-500' : '']"></textarea>
+                    <span v-if="missionErrors?.description" class="text-xs text-rose-500">{{ missionErrors.description[0] }}</span>
                 </div>
                 <label class="flex items-center gap-2 text-xs font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
                     <input v-model="missionForm.is_active" type="checkbox" class="rounded text-amber-500 focus:ring-amber-500" />
@@ -799,7 +802,8 @@
 
                 <div>
                     <label class="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">تاریخ انقضا (اختیاری)</label>
-                    <input v-model="missionForm.expired_at" type="datetime-local" :class="fieldClass" />
+                    <input v-model="missionForm.expired_at" type="datetime-local" :class="[fieldClass, missionErrors?.expired_at ? 'ring-2 ring-rose-500' : '']" />
+                    <span v-if="missionErrors?.expired_at" class="text-xs text-rose-500">{{ missionErrors.expired_at[0] }}</span>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2 border-t border-gray-200/60 dark:border-gray-700/60">
@@ -1163,6 +1167,9 @@ export default {
 
             const fd = new FormData();
             fd.append('icon', file);
+            if (this.missionMode === 'edit' && this.missionForm.id) {
+                fd.append('mission_id', this.missionForm.id);
+            }
             if (this.missionForm.icon && /^https?:\/\//i.test(this.missionForm.icon)) {
                 fd.append('old_icon', this.missionForm.icon);
             }
@@ -1171,6 +1178,10 @@ export default {
                     timeout: 120000,
                 });
                 this.missionForm.icon = res.data.icon;
+                if (this.missionMode === 'edit' && this.missionForm.id) {
+                    const target = (this.missions || []).find(m => m.id === this.missionForm.id);
+                    if (target) target.icon = res.data.icon;
+                }
                 this.toastOk(res.data.message || 'تصویر آپلود شد');
             } catch (err) {
                 const msg = err?.response?.data?.errors?.icon?.[0]

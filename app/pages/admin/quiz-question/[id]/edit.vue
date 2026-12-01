@@ -239,6 +239,7 @@ export default {
             DIFFICULTY_LABELS,
             loading: false,
             saving: false,
+            errors: {},
             tagsText: '',
             suggestedTags: [],
             categories: [],
@@ -577,7 +578,15 @@ export default {
                 showToastSuccess('سوال ذخیره شد.');
                 this.$router.push({ name: 'admin-quiz-questions' });
             } catch (e) {
-                showToastError('ذخیره سوال با خطا مواجه شد.');
+                const errs = e?.response?.data?.errors;
+                if (errs) {
+                    this.errors = errs;
+                    this.goToFirstErrorStep(errs, { type: 0, text: 0, explanation: 0, options: 1, correct_answer: 1, category_id: 2, difficulty: 2, default_score: 2, tags: 2 }, 0);
+                    const firstMsg = Object.values(errs).flat()[0];
+                    showToastError(firstMsg || 'لطفاً خطاهای فرم را بررسی کنید.');
+                } else {
+                    showToastError('ذخیره سوال با خطا مواجه شد.');
+                }
             } finally {
                 this.saving = false;
             }
