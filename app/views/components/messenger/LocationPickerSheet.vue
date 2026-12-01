@@ -147,8 +147,8 @@
 </template>
 
 <script>
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import L from '@neshan-maps-platform/leaflet';
+import '@neshan-maps-platform/leaflet/dist/leaflet.css';
 import BottomSheetDrawer from '@/views/components/common/BottomSheetDrawer.vue';
 import { formatCoords, requestCurrentPosition } from './geolocation';
 import { MESSENGER_SHEET_PANEL, MESSENGER_SHEET_BACKDROP } from './sheetStyles';
@@ -229,18 +229,21 @@ export default {
       this.center = { lat: startLat, lng: startLng };
       if (Number.isFinite(this.initialAccuracy)) this.accuracy = this.initialAccuracy;
 
-      this.map = L.map(this.$refs.mapEl, {
+      const neshanKey = this.$config?.public?.neshanMapKey || 'web.765fee12b16140f1b703ecc2111620b4';
+      const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
+      this.map = new L.Map(this.$refs.mapEl, {
+        key: neshanKey,
+        maptype: isDark ? 'standard-night' : 'dreamy',
+        poi: true,
+        traffic: false,
+        center: [startLat, startLng],
+        zoom: DEFAULT_ZOOM,
         zoomControl: false,
         attributionControl: true,
-      }).setView([startLat, startLng], DEFAULT_ZOOM);
+      });
 
       L.control.zoom({ position: 'topright' }).addTo(this.map);
-
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        maxZoom: 20,
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-      }).addTo(this.map);
 
       this.map.on('movestart', () => {
         this.moving = true;

@@ -13,7 +13,7 @@
                     منبع ≈ {{ sourceLabel }}
                 </span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div v-if="canManageAdvanced" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
                     v-for="t in storageTargets"
                     :key="t.id"
@@ -26,6 +26,13 @@
                     <span class="block text-xs font-bold text-gray-900 dark:text-white">{{ shortStorageLabel(t.id) }}</span>
                     <span class="mt-0.5 block text-[10px] text-gray-500 dark:text-gray-400 leading-snug">{{ t.label }}</span>
                 </button>
+            </div>
+            <div v-else class="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                    <span class="block text-xs font-bold text-gray-900 dark:text-white">هاست دانلود (DL)</span>
+                    <span class="mt-0.5 block text-[10px] text-gray-500 dark:text-gray-400">هاست دانلود (dl.zanburak.ir)</span>
+                </div>
+                <span class="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">قفل‌شده (پیش‌فرض)</span>
             </div>
         </section>
 
@@ -125,6 +132,7 @@
 
         <!-- Watermark -->
         <section
+            v-if="canManageAdvanced"
             class="rounded-2xl border bg-white dark:bg-gray-900/70 p-4 shadow-sm transition duration-300"
             :class="wm.enabled
                 ? 'border-yellow-400/60 ring-1 ring-yellow-400/20'
@@ -390,9 +398,24 @@
                         </div>
 
                         <div class="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-black shadow-inner self-start w-full" dir="ltr">
-                            <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/10" dir="rtl">
-                                <span class="text-[11px] font-semibold text-gray-200">پیش‌نمایش</span>
-                                <div class="flex gap-1.5">
+                            <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/10 bg-gray-900" dir="rtl">
+                                <span class="text-[11px] font-semibold text-gray-200">
+                                    {{ isSettingsPage ? 'پیش‌نمایش جایگاه و استایل واترمارک' : 'پیش‌نمایش' }}
+                                </span>
+                                <div v-if="isSettingsPage" class="flex items-center gap-1">
+                                    <button
+                                        v-for="bg in stageBgOptions"
+                                        :key="bg.id"
+                                        type="button"
+                                        class="rounded-lg px-2 py-1 text-[10px] font-bold transition"
+                                        :class="stageBg === bg.color
+                                            ? 'bg-amber-400 text-gray-900'
+                                            : 'bg-white/10 text-gray-200 hover:bg-white/20'"
+                                        @click="stageBg = bg.color; paintPreview()">
+                                        {{ bg.label }}
+                                    </button>
+                                </div>
+                                <div v-else class="flex gap-1.5">
                                     <button
                                         type="button"
                                         class="rounded-lg px-2 py-1 text-[10px] font-bold bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 transition"
@@ -409,10 +432,10 @@
                                     </button>
                                 </div>
                             </div>
-                            <div class="relative aspect-video bg-black flex items-center justify-center">
+                            <div class="relative aspect-video flex items-center justify-center" :style="{ backgroundColor: isSettingsPage ? stageBg : '#000000' }">
                                 <canvas ref="previewCanvas" class="w-full h-full object-contain block"></canvas>
                                 <p
-                                    v-if="!previewFile"
+                                    v-if="!isSettingsPage && !previewFile"
                                     class="absolute inset-0 flex items-center justify-center text-[11px] text-gray-400 px-4 text-center"
                                     dir="rtl">
                                     ابتدا ویدیو را انتخاب کنید تا پیش‌نمایش ساخته شود
@@ -422,6 +445,23 @@
                     </div>
                 </div>
             </Transition>
+        </section>
+
+        <!-- Locked Watermark Summary for Instructors -->
+        <section
+            v-else
+            class="rounded-2xl border border-gray-200/80 dark:border-gray-700/80 bg-white dark:bg-gray-900/70 p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h4 class="text-sm font-bold text-gray-900 dark:text-white">واترمارک</h4>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                        {{ wm.enabled ? (wm.type === 'image' ? 'واترمارک تصویری پیش‌فرض سایت اعمال می‌شود' : `متن «${wm.text || 'zanburak.ir'}» در پایین راست اعمال می‌شود`) : 'غیرفعال (تنظیمات پیش‌فرض سایت)' }}
+                    </p>
+                </div>
+                <span class="rounded-full bg-gray-100 dark:bg-gray-800 px-2.5 py-1 text-[10px] font-bold text-gray-600 dark:text-gray-300">
+                    پیش‌فرض سایت
+                </span>
+            </div>
         </section>
 
         <!-- Scrubbing Thumbnails -->
@@ -466,6 +506,7 @@
 <script>
 import AdminToggleSwitch from '@/views/components/admin/AdminToggleSwitch.vue';
 import {
+    VIDEO_QUALITY_LADDER,
     availableQualitiesForHeight,
     defaultSelectedQualities,
     defaultWatermarkOptions,
@@ -489,13 +530,16 @@ export default {
                 stream_qualities: [],
                 download_qualities: [],
                 qualities: [],
-                storage_disk: 'static',
+                storage_disk: 'dl',
                 watermark: defaultWatermarkOptions(),
             }),
         },
         watermarkFile: { type: [Object, File], default: null },
         previewFile: { type: [Object, File], default: null },
         variant: { type: String, default: 'episode' },
+        canManageAdvanced: { type: Boolean, default: true },
+        isSettingsPage: { type: Boolean, default: false },
+        existingWatermarkImageUrl: { type: String, default: '' },
     },
     emits: ['update:modelValue', 'update:watermarkFile'],
     data() {
@@ -506,7 +550,14 @@ export default {
             downloadSelected: [],
             thumbnailsEnabled: false,
             syncedHeight: null,
-            storageDisk: 'static',
+            storageDisk: 'dl',
+            _isEmitting: false,
+            stageBg: '#111827',
+            stageBgOptions: [
+                { id: 'dark', label: 'تیره', color: '#111827' },
+                { id: 'gray', label: 'طوسی', color: '#4B5563' },
+                { id: 'light', label: 'روشن', color: '#E5E7EB' },
+            ],
             storageTargets: VIDEO_STORAGE_TARGETS,
             wm: defaultWatermarkOptions(),
             watermarkFileName: '',
@@ -538,10 +589,11 @@ export default {
             return this.variant === 'trailer';
         },
         available() {
+            if (this.isSettingsPage) return [...VIDEO_QUALITY_LADDER];
             return availableQualitiesForHeight(this.sourceHeight, this.sourceWidth);
         },
         sourceLabel() {
-            if (!this.sourceHeight) return 'نامشخص';
+            if (this.isSettingsPage || !this.sourceHeight) return '';
             const top = this.available[0];
             return top ? `${top}p` : `${this.sourceHeight}p`;
         },
@@ -596,13 +648,13 @@ export default {
             immediate: true,
             handler(h) {
                 if (h === this.syncedHeight) return;
-                const wasInitial = this.syncedHeight === null || this.syncedHeight === undefined;
+                const prevHeight = this.syncedHeight;
                 this.syncedHeight = h;
-                if (!wasInitial && h) {
+                if (h && (prevHeight === null || prevHeight === undefined || prevHeight !== h)) {
                     const avail = this.available;
                     this.streamSelected = this.streamSelected.filter((q) => avail.includes(q));
                     this.downloadSelected = this.downloadSelected.filter((q) => avail.includes(q));
-                    if (!this.streamSelected.length && this.wantStream) {
+                    if (!this.streamSelected.length || !prevHeight) {
                         this.streamSelected = defaultSelectedQualities(h, this.sourceWidth);
                     }
                     if (!this.downloadSelected.length && this.wantDownload) {
@@ -612,6 +664,13 @@ export default {
                 } else {
                     this.hydrateFromModel(!this.streamSelected.length);
                 }
+            },
+        },
+        modelValue: {
+            deep: true,
+            handler(val) {
+                if (this._isEmitting || !val) return;
+                this.hydrateFromModel(true);
             },
         },
         sourceWidth: {
@@ -628,6 +687,19 @@ export default {
         watermarkFile(file) {
             this.loadWatermarkImage(file);
         },
+        existingWatermarkImageUrl: {
+            immediate: true,
+            handler(url) {
+                if (!this.watermarkFile && url) {
+                    this.loadWatermarkImageFromUrl(url);
+                }
+            },
+        },
+    },
+    mounted() {
+        if (this.isSettingsPage) {
+            this.$nextTick(() => this.paintPreview());
+        }
     },
     beforeUnmount() {
         this.revokePreviewUrl();
@@ -748,13 +820,41 @@ export default {
             };
             img.src = url;
         },
+        loadWatermarkImageFromUrl(url) {
+            if (!url) return;
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                this.watermarkImageEl = img;
+                this.paintPreview();
+            };
+            img.src = url;
+        },
         paintPreview() {
             const canvas = this.$refs.previewCanvas;
+            if (!canvas) return;
             const video = this.$refs.previewVideo;
-            if (!canvas || !this.frameReady || !video?.videoWidth) return;
+            if (this.isSettingsPage) {
+                if (canvas.width !== 1280 || canvas.height !== 720) {
+                    canvas.width = 1280;
+                    canvas.height = 720;
+                }
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = this.stageBg || '#111827';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                // Subtle center crosshair/label so admin sees frame bounds
+                ctx.save();
+                ctx.strokeStyle = this.stageBg === '#E5E7EB' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
+                ctx.restore();
+            } else {
+                if (!this.frameReady || !video?.videoWidth) return;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            }
             const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             if (!this.wm.enabled) return;
 
             const pad = Math.round(Math.min(canvas.width, canvas.height) * 0.03);
@@ -839,16 +939,19 @@ export default {
             const outs = this.modelValue?.outputs || (this.isTrailer ? ['trailer'] : ['stream']);
             this.wantStream = this.isTrailer || outs.includes('stream') || outs.includes('trailer') || outs.length === 0;
             this.wantDownload = this.isTrailer ? false : outs.includes('download');
-            this.storageDisk = this.modelValue?.storage_disk || 'static';
+            this.storageDisk = this.canManageAdvanced ? (this.modelValue?.storage_disk || 'dl') : 'dl';
             this.thumbnailsEnabled = !!this.modelValue?.thumbnails_enabled;
             this.wm = {
                 ...defaultWatermarkOptions(),
                 ...(this.modelValue?.watermark || {}),
             };
 
-            const defaults = defaultSelectedQualities(this.sourceHeight || 1080, this.sourceWidth || 0);
+            const avail = this.available;
+            const defaults = defaultSelectedQualities(this.sourceHeight || 720, this.sourceWidth || 0);
             const pick = (list) => {
-                const arr = Array.isArray(list) ? list.map(Number).filter((q) => VIDEO_QUALITY_LADDER.includes(q)) : [];
+                const arr = Array.isArray(list)
+                    ? list.map(Number).filter((q) => avail.includes(q))
+                    : [];
                 return arr.length ? arr.sort((a, b) => b - a) : (defaults.length ? [...defaults] : [720, 480]);
             };
 
@@ -915,7 +1018,11 @@ export default {
             this.emitChange();
         },
         emitChange() {
+            this._isEmitting = true;
             this.$emit('update:modelValue', this.payload);
+            this.$nextTick(() => {
+                this._isEmitting = false;
+            });
         },
     },
 };

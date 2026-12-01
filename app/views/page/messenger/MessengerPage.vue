@@ -445,7 +445,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(useMessengerStore, ['conversations', 'activeConversationId', 'contacts', 'sending', 'loading', 'messagesLoading', 'messagesMeta', 'connected', 'connectionState', 'connectionDisplayStatus', 'networkOnline', 'conversationsHasMore', 'conversationsLoadingMore', 'font', 'fontSlots', 'draftConversation', 'forwardPick', 'pendingForward', 'accessBlocked', 'accessBlockedMessage', 'e2eRecovery', 'wallpaper']),
+    ...mapState(useMessengerStore, ['conversations', 'activeConversationId', 'contacts', 'sending', 'loading', 'messagesLoading', 'messagesMeta', 'connected', 'connectionState', 'connectionDisplayStatus', 'networkOnline', 'conversationsHasMore', 'conversationsLoadingMore', 'font', 'fontSlots', 'draftConversation', 'forwardPick', 'pendingForward', 'accessBlocked', 'accessBlockedMessage', 'e2eRecovery', 'wallpaper', 'liveUserProfiles']),
     ...mapState(useAuthStore, { userInfo: (s) => s.status.userInfo }),
     ...mapState(useMessengerStore, ['activeConversation', 'activeMessages', 'typingInActive', 'sidebarConversations', 'effectiveWallpaper']),
     hasMore() {
@@ -704,6 +704,16 @@ export default {
     activeProfileSyncKey(key) {
       if (!this.profileOpen || !key) return;
       this.syncProfilePanelToConversation(this.activeConversation);
+    },
+    liveUserProfiles: {
+      deep: true,
+      handler(map) {
+        const pid = Number(this.profileData?.id);
+        if (!Number.isFinite(pid)) return;
+        const patch = map?.[pid];
+        if (!patch) return;
+        this.profileData = { ...this.profileData, ...patch };
+      },
     },
     fontSlots: {
       deep: true,

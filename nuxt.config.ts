@@ -65,6 +65,17 @@ export default defineNuxtConfig({
       bodyAttrs: {
         class: 'rtl:font-YekanBakh bg-slate-100 dark:bg-gray-800',
       },
+      link: [
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192x192.png' },
+        { rel: 'apple-touch-icon', href: '/icon-192x192.png' },
+      ],
+      meta: [
+        { name: 'theme-color', content: '#3390ec' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+        { name: 'apple-mobile-web-app-title', content: 'زنبورک' },
+      ],
       // Apply theme/direction before Vue boots.
       script: [
         {
@@ -92,6 +103,7 @@ export default defineNuxtConfig({
         || (process.env.NODE_ENV === 'production'
           ? '6LekVqQrAAAAAKtusONUqgC840FJxDon_RilcxGN'
           : '6LccV6QrAAAAAPJg8qA5ZjGfXGZrBn5xjEZ8Irox'),
+      neshanMapKey: process.env.NUXT_PUBLIC_NESHAN_MAP_KEY || 'web.765fee12b16140f1b703ecc2111620b4',
       pusher: {
         key: process.env.NUXT_PUBLIC_PUSHER_KEY
           || (process.env.NODE_ENV === 'production' ? 'zb_live_3kf9d2m7p1q8' : 'zanburak-key'),
@@ -159,6 +171,8 @@ export default defineNuxtConfig({
         { find: /^moment-jalaali$/, replacement: fileURLToPath(new URL('./app/lib/cjs/moment-jalaali.mjs', import.meta.url)) },
         // Leaflet main is CJS; ESM build has named exports only — provide default.
         { find: /^leaflet$/, replacement: fileURLToPath(new URL('./app/lib/cjs/leaflet.mjs', import.meta.url)) },
+        // Neshan Leaflet SDK is UMD without an ESM default export under noDiscovery.
+        { find: /^@neshan-maps-platform\/leaflet$/, replacement: fileURLToPath(new URL('./app/lib/cjs/neshan-leaflet.mjs', import.meta.url)) },
         // Webpack CJS lib — named `Countdown` missing under noDiscovery.
         { find: /^vue3-flip-countdown$/, replacement: fileURLToPath(new URL('./app/lib/cjs/vue3-flip-countdown.mjs', import.meta.url)) },
         // vue-cropperjs dist is Babel CJS (`exports is not defined`) under noDiscovery.

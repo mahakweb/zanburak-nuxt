@@ -548,11 +548,39 @@
           {{ m.label }}
         </button>
       </div>
-      <span class="messenger-emoji-picker__bottom-spacer" aria-hidden="true" />
+      <button
+        v-if="mode === 'emoji'"
+        type="button"
+        class="messenger-emoji-picker__bottom-backspace"
+        :title="backspaceLabel"
+        :aria-label="backspaceLabel"
+        @pointerdown.stop.prevent="onBackspaceDown"
+        @pointerup.stop.prevent="onBackspaceUp"
+        @pointerleave="onBackspaceLeave"
+        @pointercancel="onBackspaceCancel"
+        @contextmenu.prevent
+      >
+        <SolarIcon name="backspace" />
+      </button>
+      <span v-else class="messenger-emoji-picker__bottom-spacer" aria-hidden="true" />
     </div>
 
     <!-- Bottom glass dock: floats over content (Telegram) — width hug, centered -->
     <div v-else class="messenger-emoji-picker__dock">
+      <button
+        v-if="mode === 'emoji'"
+        type="button"
+        class="messenger-emoji-picker__backspace-pill"
+        :title="backspaceLabel"
+        :aria-label="backspaceLabel"
+        @pointerdown.stop.prevent="onBackspaceDown"
+        @pointerup.stop.prevent="onBackspaceUp"
+        @pointerleave="onBackspaceLeave"
+        @pointercancel="onBackspaceCancel"
+        @contextmenu.prevent
+      >
+        <SolarIcon name="backspace" />
+      </button>
       <button
         v-if="mode === 'stickers'"
         type="button"
@@ -603,6 +631,7 @@
 
 <script>
 import { emojiImgUrl, onEmojiImgError } from './emojiRender';
+import SolarIcon from './SolarIcon.vue';
 import emojiData from '@/views/components/emoji/emojis-data.json';
 import {
   hydrateGifPreviews,
@@ -700,7 +729,7 @@ const EMOJI_REVEAL_STEP = 2;
 export default {
   name: 'MessengerEmojiPicker',
   setup() { return { authStore: useAuthStore() }; },
-  components: { StickerSettingsSheet, ConfirmDialog },
+  components: { StickerSettingsSheet, ConfirmDialog, SolarIcon },
   props: {
     mobile: { type: Boolean, default: false },
     /** popover | sidebar | mobile */
@@ -2075,19 +2104,21 @@ export default {
   color: #6ab2f2;
 }
 .messenger-emoji-picker__backspace-pill {
-  width: 40px;
-  height: 36px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
   display: grid;
   place-items: center;
   color: #707579;
   flex-shrink: 0;
+  cursor: pointer;
 }
 .dark .messenger-emoji-picker__backspace-pill {
   color: #8b98a5;
 }
+.messenger-emoji-picker__backspace-pill:hover,
 .messenger-emoji-picker__backspace-pill:active {
-  background: rgba(51, 144, 236, 0.2);
+  background: rgba(51, 144, 236, 0.18);
   color: #3390ec;
 }
 .messenger-emoji-picker__backspace-pill svg {

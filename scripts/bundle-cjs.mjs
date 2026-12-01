@@ -34,6 +34,7 @@ const packages = [
     external: ['highlight.js'],
   },
   { name: 'markdown-it-task-lists', entry: 'node_modules/markdown-it-task-lists/index.js' },
+  { name: 'neshan-leaflet', entry: 'node_modules/@neshan-maps-platform/leaflet/dist/leaflet.js' },
 ]
 
 for (const pkg of packages) {

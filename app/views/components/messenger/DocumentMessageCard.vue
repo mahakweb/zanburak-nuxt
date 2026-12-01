@@ -25,6 +25,14 @@
           :cancel-label="$t('messenger.cancelUpload')"
           @cancel="onCancelUpload"
         />
+        <UploadProgressRing
+          v-else-if="downloading"
+          size="sm"
+          :percent="downloadPercent"
+          cancelable
+          :cancel-label="$t('messenger.cancel')"
+          @cancel="onCancelDownload"
+        />
         <SolarIcon v-else name="doc" class="doc-glyph" />
       </span>
 
@@ -94,7 +102,7 @@ export default {
   },
   emits: ['open-link', 'cancel-upload', 'open-menu'],
   data() {
-    return { opening: false, loadFailed: false };
+    return { opening: false, downloading: false, downloadPercent: 0, downloadController: null, loadFailed: false };
   },
   computed: {
     meta() {
@@ -164,9 +172,24 @@ export default {
       return u;
     },
   },
+  beforeUnmount() {
+    if (this.downloadController) {
+      try { this.downloadController.abort(); } catch (e) { /* noop */ }
+      this.downloadController = null;
+    }
+  },
   methods: {
     onCancelUpload() {
       this.$emit('cancel-upload', this.message);
+    },
+    onCancelDownload() {
+      if (this.downloadController) {
+        try { this.downloadController.abort(); } catch (e) { /* noop */ }
+        this.downloadController = null;
+      }
+      this.downloading = false;
+      this.downloadPercent = 0;
+      this.opening = false;
     },
     onOpenMenu(event) {
       if (!this.showMenuBtn || this.isUploading) return;
@@ -174,11 +197,15 @@ export default {
     },
     async onOpen() {
       if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
-      if (this.isUploading || this.opening) return;
+      if (this.isUploading || this.opening || this.downloading) return;
       const url = this.downloadUrl || this.meta.local_url;
       if (!url) return;
       this.opening = true;
+      this.downloading = true;
+      this.downloadPercent = 0;
       this.loadFailed = false;
+      const ctrl = new AbortController();
+      this.downloadController = ctrl;
       try {
         if (String(url).startsWith('blob:')) {
           const a = document.createElement('a');
@@ -190,11 +217,24 @@ export default {
           a.remove();
           return;
         }
-        const ok = await saveMediaToDevice(url, this.fileName, this.message);
-        if (!ok) this.loadFailed = true;
+        const ok = await saveMediaToDevice(url, this.fileName, this.message, {
+          signal: ctrl.signal,
+          onProgress: (ratio) => {
+            if (this.downloadController !== ctrl) return;
+            this.downloadPercent = Math.max(1, Math.min(99, Math.round((Number(ratio) || 0) * 100)));
+          },
+        });
+        if (!ok && !ctrl.signal.aborted) this.loadFailed = true;
       } catch (e) {
-        this.loadFailed = true;
+        if (e?.name !== 'AbortError') {
+          this.loadFailed = true;
+        }
       } finally {
+        if (this.downloadController === ctrl) {
+          this.downloadController = null;
+        }
+        this.downloading = false;
+        this.downloadPercent = 0;
         this.opening = false;
       }
     },

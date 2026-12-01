@@ -44,9 +44,9 @@
       </div>
 
       <!-- Mode cards (uniform size and fonts) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div class="grid grid-cols-1 gap-2.5" :class="visibleModes.length > 1 ? 'sm:grid-cols-2' : ''">
         <button
-          v-for="mode in modes"
+          v-for="mode in visibleModes"
           :key="mode.id"
           type="button"
           class="group relative rounded-2xl border p-3.5 text-start transition-all duration-200 flex flex-col justify-between"
@@ -271,6 +271,8 @@ const props = defineProps({
   appDownloadUrl: { type: String, default: "" },
   /** Router location to the full quality/watermark settings. */
   optionsHref: { type: [String, Object], default: null },
+  /** Whether the user can switch to server mode (false for instructors). */
+  canManageAdvanced: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(["update:modelValue", "start", "launch"]);
@@ -295,6 +297,10 @@ const modes = [
     points: ["سریع‌تر و بدون انتظار در صف", "صرفه‌جویی در ترافیک آپلود خام"],
   },
 ];
+
+const visibleModes = computed(() =>
+  props.canManageAdvanced ? modes : modes.filter((m) => m.id === "local")
+);
 
 const selected = ref("local");
 const isDesktopSupported = ref(true);

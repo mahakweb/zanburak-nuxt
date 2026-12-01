@@ -255,29 +255,42 @@ export default {
 </script>
 
 <style scoped>
-.mp-root { display: flex; flex-direction: column; gap: 8px; }
+.mp-root { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .mp-search {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 12px;
-  border: 1px solid #c5ced6;
-  background: #f7f9fb;
+  border-radius: 10px;
+  border: 0;
+  background: #f1f5f9;
   color: #111827;
-  padding: 10px 12px;
-  font-size: 14px;
+  padding: 9px 12px;
+  font-size: 13.5px;
   outline: none;
+  flex-shrink: 0;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 .mp-search:focus {
-  border-color: #3390ec;
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(51, 144, 236, 0.16);
+  background: #e8eef5;
+  box-shadow: inset 0 -2px 0 #3390ec;
 }
 .dark .mp-search {
   background: #0e1621;
-  border-color: rgba(255, 255, 255, 0.16);
   color: #f3f4f6;
 }
-.mp-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dark .mp-search:focus {
+  background: #101b27;
+  box-shadow: inset 0 -2px 0 #6ab2f2;
+}
+.mp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  max-height: 76px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 2px 0;
+}
 .mp-chips-label { font-size: 11px; color: #707579; width: 100%; }
 .mp-chip {
   display: inline-flex;
@@ -289,17 +302,23 @@ export default {
   color: #3390ec;
   font-size: 12px;
   padding: 4px 8px;
+  flex-shrink: 0;
+}
+.dark .mp-chip {
+  background: rgba(106, 178, 242, 0.16);
+  color: #6ab2f2;
 }
 .mp-list {
-  max-height: 16.5rem;
+  height: 15.5rem;
+  min-height: 12rem;
   overflow-y: auto;
   border-radius: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  background: #f7f9fb;
+  border: 0;
+  background: #f8fafc;
+  flex-shrink: 0;
 }
 .dark .mp-list {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.06);
+  background: #0e1621;
 }
 .mp-section {
   position: sticky;

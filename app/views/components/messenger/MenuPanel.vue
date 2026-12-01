@@ -127,6 +127,24 @@
                 </button>
               </div>
 
+              <div class="tg-card mx-3 mb-3 overflow-hidden">
+                <button type="button" class="menu-row border-b border-black/[0.06] dark:border-white/[0.06]" @click="openSiteFaq()">
+                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  <span class="menu-row-label">{{ $t('messenger.faq') }}</span>
+                  <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <button type="button" class="menu-row border-b border-black/[0.06] dark:border-white/[0.06]" @click="openSiteContact()">
+                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                  <span class="menu-row-label">{{ $t('messenger.contactSupport') }}</span>
+                  <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <button type="button" class="menu-row" @click="go('about')">
+                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  <span class="menu-row-label">{{ $t('messenger.about') }}</span>
+                  <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+              </div>
+
               <div class="tg-card mx-3 mb-3">
                 <button @click="$emit('exit')" class="menu-row">
                   <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
@@ -138,52 +156,25 @@
 
           <!-- SETTINGS (Telegram-style) -->
           <template v-else-if="view === 'settings'">
-            <div class="tg-settings-hero">
-              <MessengerAvatar :user="userInfo" size="xl" class="mx-auto" />
-              <h3 class="tg-settings-name">{{ myName }}</h3>
-              <p class="tg-settings-status">{{ $t('messenger.online') }}</p>
-            </div>
-
-            <div class="tg-card mx-3 mb-3">
-              <div v-if="userInfo?.mobile" class="tg-info-row">
-                <div class="tg-info-content">
-                  <div class="tg-info-value-row">
-                    <svg class="tg-info-icon-sm" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-                    <span class="tg-info-value msg-plain-nums" dir="ltr">{{ displayMobile }}</span>
+            <!-- Compact Telegram-style Account Card -->
+            <div class="tg-card mx-3 mt-3 mb-3 overflow-hidden">
+              <button
+                type="button"
+                class="menu-profile w-full flex items-center gap-3 px-4 py-3 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition text-start"
+                @click="openProfileFromSettings"
+              >
+                <MessengerAvatar :user="userInfo" size="md" :online="true" />
+                <div class="flex-1 min-w-0">
+                  <div class="text-[15px] font-semibold text-gray-900 dark:text-gray-100 truncate">{{ myName }}</div>
+                  <div class="text-[12.5px] text-[#707579] dark:text-[#8b95a0] truncate mt-0.5 flex items-center gap-1.5">
+                    <span v-if="userInfo?.username" dir="ltr">@{{ userInfo.username }}</span>
+                    <span v-else-if="userInfo?.mobile" dir="ltr" class="msg-plain-nums">{{ displayMobile }}</span>
+                    <span v-else>{{ $t('messenger.online') }}</span>
                   </div>
-                  <div class="tg-info-label">{{ $t('messenger.phone') }}</div>
                 </div>
-              </div>
-              <div v-if="userInfo?.username" class="tg-info-row">
-                <div class="tg-info-content">
-                  <div class="tg-info-value-row">
-                    <svg class="tg-info-icon-sm" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.206"/></svg>
-                    <button
-                      ref="settingsUsernameEl"
-                      type="button"
-                      :class="['tg-info-value tg-copyable', { 'is-copy-flash': usernameCopied }]"
-                      :title="$t('messenger.tapToCopy')"
-                    >
-                      <span dir="ltr">@{{ userInfo.username }}</span>
-                    </button>
-                  </div>
-                  <div class="tg-info-label">{{ $t('messenger.username') }}</div>
-                </div>
-              </div>
-              <div v-if="userInfo?.bio || form.bio" class="tg-info-row">
-                <div class="tg-info-content">
-                  <div class="tg-info-value-row">
-                    <svg class="tg-info-icon-sm" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <button
-                      ref="settingsBioEl"
-                      type="button"
-                      :class="['tg-info-value tg-copyable break-words', { 'is-copy-flash': bioCopied }]"
-                      :title="$t('messenger.tapToCopy')"
-                    >{{ userInfo?.bio || form.bio }}</button>
-                  </div>
-                  <div class="tg-info-label">{{ $t('messenger.bio') }}</div>
-                </div>
-              </div>
+                <span class="text-[12px] font-medium text-[#3390ec] dark:text-[#6ab2f2] flex-shrink-0">{{ $t('messenger.editProfile') }}</span>
+                <svg class="w-4 h-4 text-gray-300 dark:text-gray-500 rtl:rotate-180 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </button>
             </div>
 
             <div
@@ -200,7 +191,7 @@
               >
                 <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" :d="row.icon" /></svg>
                 <span class="menu-row-label">{{ $t(row.label) }}</span>
-                <span v-if="row.trailing" class="text-[14px] text-[#707579]">{{ row.trailing }}</span>
+                <span v-if="row.trailing" class="text-[13px] text-[#707579]">{{ row.trailing }}</span>
                 <svg v-else class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
               </button>
             </div>
@@ -503,9 +494,9 @@
           </section>
 
           <!-- EDIT PROFILE (Telegram-style) -->
-          <section v-else-if="view === 'profile'" class="pb-0">
-            <div class="flex flex-col items-center pt-6 pb-4">
-              <div class="relative">
+          <section v-else-if="view === 'profile'" class="pb-5">
+            <div class="mx-3 mt-3 mb-3 rounded-2xl bg-white dark:bg-[#17212b] px-4 py-5 flex flex-col items-center text-center shadow-sm">
+              <div class="relative mb-3">
                 <button
                   type="button"
                   class="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3390ec]/50"
@@ -515,7 +506,7 @@
                 </button>
                 <button
                   type="button"
-                  class="absolute bottom-2 end-2 z-[5] w-7 h-7 rounded-full bg-[#3390ec] text-white shadow-md flex items-center justify-center border-2 border-[#f4f4f5] dark:border-[#0e1621] hover:bg-[#4ea4f5] transition translate-x-0.5 translate-y-0.5"
+                  class="absolute bottom-2 end-2 z-[5] w-7 h-7 rounded-full bg-[#3390ec] text-white shadow-md flex items-center justify-center border-2 border-white dark:border-[#17212b] hover:bg-[#4ea4f5] transition translate-x-0.5 translate-y-0.5"
                   :title="$t('messenger.changePhoto')"
                   @click="$refs.avatarInput.click()"
                 >
@@ -526,6 +517,25 @@
                 </button>
                 <input ref="avatarInput" type="file" accept="image/*" class="hidden" @change="onAvatarChange" />
               </div>
+              <div class="text-[16px] font-bold text-gray-900 dark:text-gray-100 truncate max-w-full">
+                {{ `${form.first_name || ''} ${form.last_name || ''}`.trim() || myFullName }}
+              </div>
+              <div v-if="form.username || userInfo?.mobile" class="mt-0.5 flex flex-wrap items-center justify-center gap-1.5 text-[13px] text-[#3390ec] dark:text-[#6ab2f2]">
+                <span v-if="form.username" dir="ltr">@{{ form.username }}</span>
+                <span v-if="form.username && userInfo?.mobile" class="opacity-50" aria-hidden="true">|</span>
+                <bdi v-if="userInfo?.mobile" dir="ltr" class="msg-plain-nums" style="unicode-bidi: isolate; direction: ltr;">{{ displayMobile }}</bdi>
+              </div>
+              <button
+                v-if="userInfo?.username"
+                type="button"
+                class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium bg-[#3390ec]/10 text-[#3390ec] dark:bg-[#6ab2f2]/15 dark:text-[#6ab2f2] hover:bg-[#3390ec]/15 transition"
+                @click="onHeaderMenuAction('copy-profile-link')"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+                <span>{{ copiedMenuKey === 'profile-link' ? $t('messenger.linkCopied') : $t('messenger.copyProfileLink') }}</span>
+              </button>
             </div>
 
             <!-- Name + bio card -->
@@ -1565,16 +1575,9 @@ export default {
       return this.otherSessions.length > 0;
     },
     settingsGroups() {
-      const account = [
-        {
-          key: 'account',
-          label: 'messenger.account',
-          icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
-          action: () => this.openProfileFromSettings(),
-        },
-      ];
       const general = [
         { key: 'privacy', label: 'messenger.privacySecurity', icon: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z', action: () => this.go('privacy') },
+        { key: 'passcode', label: 'messenger.passcodeLock', icon: 'M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z', action: () => this.go('passcode') },
         { key: 'notifications', label: 'messenger.notifications', icon: 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9', action: () => this.go('notifications') },
         { key: 'chat', label: 'messenger.chatSettings', icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z', action: () => this.go('chat') },
         { key: 'data', label: 'messenger.dataAndStorage', icon: 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4', action: () => this.go('data') },
@@ -1582,14 +1585,10 @@ export default {
       ];
       const look = [
         { key: 'appearance', label: 'messenger.appearance', icon: 'M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01', action: () => this.go('appearance') },
+        { key: 'fonts', label: 'messenger.fonts', icon: 'M4 6h16M12 6v13m-4 0h8', trailing: this.fontsSummary, action: () => this.go('fonts') },
         { key: 'language', label: 'messenger.language', icon: 'M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129', trailing: this.currentLocale === 'fa' ? 'فارسی' : 'English', action: () => this.go('language') },
       ];
-      const help = [
-        { key: 'faq', label: 'messenger.faq', icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', action: () => this.openSiteFaq() },
-        { key: 'support', label: 'messenger.contactSupport', icon: 'M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z', action: () => this.openSiteContact() },
-        { key: 'about', label: 'messenger.about', icon: 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z', action: () => this.go('about') },
-      ];
-      return [account, general, look, help];
+      return [general, look];
     },
     rootRowsPrimary() {
       const rows = [];

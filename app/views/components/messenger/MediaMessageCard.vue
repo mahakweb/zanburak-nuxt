@@ -55,7 +55,6 @@
           size="sm"
           :percent="downloadPercent"
           cancelable
-          stop-icon
           :cancel-label="$t('messenger.cancel')"
           @cancel="onCancelDownload"
         />
@@ -142,7 +141,7 @@
         <span
           v-if="!isUploading && sizeLabel && (isAnimation || downloaded || downloading || loadFailed)"
           class="media-size-badge"
-          :class="{ 'has-menu': showMenuBtn }"
+          :class="{ 'has-menu': showMenuBtn, 'has-corner-dl': !isAnimation && !downloaded }"
         >{{ sizeLabel }}</span>
         <div v-if="isUploading" class="media-upload-overlay is-cancelable" data-media-interactive>
           <UploadProgressRing
@@ -165,7 +164,6 @@
               size="xs"
               :percent="downloadPercent"
               cancelable
-              stop-icon
               :cancel-label="$t('messenger.cancel')"
               @cancel="onCancelDownload"
             />
@@ -266,7 +264,6 @@
             :percent="downloadPercent"
             size="sm"
             cancelable
-            stop-icon
             :cancel-label="$t('messenger.cancel')"
             @cancel="onCancelDownload"
           />
@@ -370,13 +367,12 @@
             :cancel-label="$t('messenger.cancelUpload')"
             @cancel="onCancelUpload"
           />
-          <template v-else-if="!downloaded || loadFailed">
+          <template v-else-if="downloading || !downloaded || loadFailed">
             <UploadProgressRing
               v-if="downloading"
               :percent="downloadPercent"
               size="sm"
               cancelable
-              stop-icon
               :cancel-label="$t('messenger.cancel')"
               @cancel="onCancelDownload"
             />
@@ -1052,31 +1048,7 @@ export default {
             }
             return;
           }
-          try {
-            this.downloading = true;
-            const res = await downloadMedia(url, { message: this.message });
-            this.forceLocalPreview = false;
-            this.playSrc = res.blobUrl || local || this.playSrc;
-            this.downloaded = !!this.playSrc && String(this.playSrc).startsWith('blob:');
-            if (!this.downloaded && local) {
-              this.playSrc = local;
-              this.downloaded = true;
-              this.forceLocalPreview = true;
-            }
-            this.loadPeaks(this.playSrc);
-            this.ensureCover(this.playSrc);
-          } catch (e) {
-            if (local) {
-              this.playSrc = local;
-              this.forceLocalPreview = true;
-              this.downloaded = true;
-            } else {
-              this.downloaded = false;
-              this.playSrc = null;
-            }
-          } finally {
-            this.downloading = false;
-          }
+          await this.onDownload();
           return;
         }
 
@@ -1510,12 +1482,12 @@ export default {
 
 <style scoped>
 .media-card {
-  max-width: 320px;
+  max-width: 100%;
   width: max-content;
 }
 .media-card--photo,
 .media-card--video {
-  max-width: none;
+  max-width: 100%;
 }
 .media-card--audio {
   min-width: 240px;
@@ -1524,6 +1496,8 @@ export default {
 }
 .media-visual {
   position: relative;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   border-radius: 12px;
   background: #0b1220;
@@ -1538,7 +1512,7 @@ export default {
   border-radius: 12px;
 }
 .media-card.is-flush {
-  max-width: none;
+  max-width: 100%;
   width: max-content;
 }
 .media-card.is-flush.is-round-media,
@@ -1613,6 +1587,10 @@ export default {
 }
 .media-size-badge.has-menu {
   max-width: calc(100% - 44px);
+}
+.media-size-badge.has-corner-dl {
+  left: 44px;
+  max-width: calc(100% - 88px);
 }
 .media-menu-btn {
   position: absolute;

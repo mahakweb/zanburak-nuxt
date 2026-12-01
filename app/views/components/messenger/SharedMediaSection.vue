@@ -612,26 +612,22 @@ export default {
       const meta = m.meta || {};
       const encrypted = isEncryptedMediaMessage(m);
 
-      // Always try to hydrate the playable video URL for video tiles (first-frame seek).
+      // Only use an already-cached video blob for tile preview — never auto-download
+      // full video files when opening the user profile / shared media panel.
       if (m.type === 'video' && !this.videoUrls[m.id] && !this.failedVideos[m.id]) {
         const videoRemote = meta.url || meta.cdn_url || meta.local_url || null;
         if (videoRemote) {
           try {
             if (String(videoRemote).startsWith('blob:') || String(videoRemote).startsWith('data:')) {
               this.videoUrls = { ...this.videoUrls, [m.id]: videoRemote };
-            } else if (!requiresBlobPlayback(videoRemote, m) && !encrypted) {
-              this.videoUrls = { ...this.videoUrls, [m.id]: videoRemote };
             } else if (!encrypted || (m._mediaKey && m._mediaIv)) {
               const cached = await getCachedBlobUrl(videoRemote);
               if (cached) {
                 this.videoUrls = { ...this.videoUrls, [m.id]: cached };
-              } else {
-                const { blobUrl } = await downloadMedia(videoRemote, { message: m });
-                if (blobUrl) this.videoUrls = { ...this.videoUrls, [m.id]: blobUrl };
               }
             }
           } catch (e) {
-            console.warn('[shared-media] video hydrate failed', m.id, e);
+            console.warn('[shared-media] video cache check failed', m.id, e);
           }
         }
       }
@@ -642,15 +638,17 @@ export default {
         this.previewUrls = { ...this.previewUrls, [m.id]: local };
         return;
       }
+      // Only fetch lightweight thumbnails/covers for grid tiles — never auto-download
+      // full photo/audio/document files when opening a profile.
       let remote = null;
       if (m.type === 'photo') {
-        remote = encrypted ? (meta.url || meta.thumb_url) : (meta.thumb_url || meta.url);
+        remote = meta.thumb_url || null;
       } else if (m.type === 'video') {
         remote = encrypted
           ? (meta.thumb_url || null)
           : (meta.thumb_url || meta.cover_url || null);
-      } else {
-        remote = meta.url || null;
+      } else if (m.type === 'audio') {
+        remote = meta.thumb_url || meta.cover_url || null;
       }
       if (!remote) return;
 

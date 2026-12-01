@@ -473,11 +473,13 @@ definePageMeta({
                                         <span class="text-[11px] text-gray-400">({{ processOptions?.storage_disk || storageDisk }})</span>
                                     </div>
                                     <button
+                                        v-if="canManageAllVideoOptions"
                                         type="button"
                                         @click.prevent="showProcessingModeSheet = true"
                                         class="text-xs font-bold text-yellow-600 dark:text-yellow-400 hover:underline">
                                         تغییر شیوه یا دیسک
                                     </button>
+                                    <span v-else class="text-[11px] font-semibold text-gray-400">قفل‌شده روی پردازش محلی و DL</span>
                                 </div>
 
                                 <div v-if="video_id || video || oldVideo" class="mt-4 space-y-3">
@@ -559,7 +561,9 @@ definePageMeta({
                                         v-model="processOptions"
                                         v-model:watermark-file="watermarkFile"
                                         :source-height="sourceHeight"
+                                        :source-width="sourceWidth"
                                         :preview-file="video"
+                                        :can-manage-advanced="canManageAllVideoOptions"
                                     />
 
                                     <!-- Server mode controls -->
@@ -959,6 +963,7 @@ definePageMeta({
         <EpisodeProcessingModeSheet
             v-model="showProcessingModeSheet"
             :options="processOptions"
+            :can-manage-advanced="canManageAllVideoOptions"
             @start="onProcessingModeSelected"
         />
 
@@ -1093,6 +1098,7 @@ export default {
             publish: 0,
             lock: 0,
             video: null,
+            videoDurationSeconds: 0,
             attached_file: null,
             videoPreview: {
                 name: '',
@@ -1133,7 +1139,7 @@ export default {
                 video: 'idle',
             },
             processingMode: 'local',
-            storageDisk: 'static',
+            storageDisk: 'dl',
             localProcessingLoading: false,
             isLaunchingApp: false,
             localProcessTaskUuid: null,
@@ -1235,6 +1241,9 @@ export default {
     computed: {
         canDirectPublish() {
             return this.$can ? this.$can(COURSE_PUBLISH_APPROVE_PERMS) : true;
+        },
+        canManageAllVideoOptions() {
+            return this.$can ? this.$can(['courses.view.any', 'courses.update.any', 'courses.view', 'courses.update']) : false;
         },
         confirmSummary() {
             return [
@@ -1365,6 +1374,42 @@ export default {
         },
     },
     methods: {
+        async loadVideoSettings() {
+            try {
+                const res = await axiosInstance.get('admin/video-settings');
+                const s = res.data?.settings;
+                if (!s) return;
+                if (s.max_video_size_mb && this.fileValidationRules?.video) {
+                    this.fileValidationRules.video.maxSize = Number(s.max_video_size_mb) * 1024 * 1024;
+                }
+                if (s.max_attachment_size_mb && this.fileValidationRules?.attached_file) {
+                    this.fileValidationRules.attached_file.maxSize = Number(s.max_attachment_size_mb) * 1024 * 1024;
+                }
+                if (Array.isArray(s.allowed_video_extensions) && s.allowed_video_extensions.length && this.fileValidationRules?.video) {
+                    this.fileValidationRules.video.extensions = s.allowed_video_extensions;
+                }
+                if (Array.isArray(s.allowed_attachment_extensions) && s.allowed_attachment_extensions.length && this.fileValidationRules?.attached_file) {
+                    this.fileValidationRules.attached_file.extensions = s.allowed_attachment_extensions;
+                }
+                const isAdmin = this.canManageAllVideoOptions;
+                this.storageDisk = isAdmin ? (s.default_storage_disk || 'dl') : (s.default_storage_disk || 'dl');
+                this.processingMode = isAdmin ? (s.default_processing_mode || 'local') : 'local';
+                this.processOptions = {
+                    ...this.processOptions,
+                    outputs: Array.isArray(s.default_outputs) && s.default_outputs.length ? s.default_outputs : ['stream'],
+                    stream_qualities: Array.isArray(s.default_stream_qualities) && s.default_stream_qualities.length ? s.default_stream_qualities : this.processOptions.stream_qualities,
+                    download_qualities: Array.isArray(s.default_download_qualities) ? s.default_download_qualities : [],
+                    storage_disk: this.storageDisk,
+                    thumbnails_enabled: !!s.default_thumbnails_enabled,
+                    watermark: {
+                        ...(this.processOptions.watermark || {}),
+                        ...(s.default_watermark || {}),
+                    },
+                };
+            } catch (e) {
+                // Keep built-in defaults
+            }
+        },
         showToast(message, isError = false) {
             const opts = {
                 theme: "colored",
@@ -1660,8 +1705,8 @@ export default {
             }
 
             this.video = file;
-            this.processingMode = this.processingMode || 'local';
-            this.storageDisk = this.storageDisk || 'static';
+            this.processingMode = this.canManageAllVideoOptions ? (this.processingMode || 'local') : 'local';
+            this.storageDisk = this.canManageAllVideoOptions ? (this.storageDisk || 'dl') : 'dl';
             this.uploadStatus.video = this.processingMode === 'local' ? 'local-pending' : 'pending';
             this.processingStatus.video = 'idle';
             this.showProcessingModeSheet = true;
@@ -1677,6 +1722,9 @@ export default {
                     this.sourceHeight = video.videoHeight;
                     this.sourceWidth = video.videoWidth;
                 }
+                if (Number.isFinite(video.duration) && video.duration > 0) {
+                    this.videoDurationSeconds = Math.floor(video.duration);
+                }
             });
 
             video.addEventListener("loadeddata", () => {
@@ -1690,6 +1738,9 @@ export default {
                 if (video.videoHeight > 0) {
                     this.sourceHeight = video.videoHeight;
                     this.sourceWidth = video.videoWidth;
+                }
+                if (Number.isFinite(video.duration) && video.duration > 0) {
+                    this.videoDurationSeconds = Math.floor(video.duration);
                 }
 
                 this.videoPreview = {
@@ -2408,6 +2459,7 @@ export default {
                 const filename = this.video?.name || this.oldVideo?.name || this.episode?.video?.title || '';
                 const mime = this.video?.type || 'video/mp4';
                 const size = String(this.video?.size || this.oldVideo?.size || 0);
+                const duration = String(this.videoDurationSeconds || 0);
                 const storageDisk = this.processOptions?.storage_disk || this.storageDisk || 'static';
 
                 if (rawBody instanceof FormData) {
@@ -2417,6 +2469,7 @@ export default {
                     payload.append('filename', filename);
                     payload.append('mime', mime);
                     payload.append('size', size);
+                    payload.append('duration', duration);
                     payload.append('storage_disk', storageDisk);
                     reqConfig = {
                         headers: { 'Content-Type': 'multipart/form-data' },
@@ -2429,6 +2482,7 @@ export default {
                         filename,
                         mime,
                         size,
+                        duration,
                         storage_disk: storageDisk,
                     };
                 }
@@ -2621,6 +2675,7 @@ export default {
     mounted() {
         document.title = "ویرایش جلسه";
         window.addEventListener('beforeunload', this.handleBeforeUnload);
+        this.loadVideoSettings();
         this.initFromSlug();
     },
     beforeUnmount() {

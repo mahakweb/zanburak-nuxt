@@ -258,9 +258,9 @@ export async function seedLocalMedia(url, blobOrFile) {
   }
 }
 
-export async function saveMediaToDevice(url, fileName = 'media', message = null) {
+export async function saveMediaToDevice(url, fileName = 'media', message = null, { onProgress = null, signal = null } = {}) {
   if (!url) return false;
-  const { blobUrl, remoteUrl } = await downloadMedia(url, { message });
+  const { blobUrl, remoteUrl } = await downloadMedia(url, { message, onProgress, signal });
   const href = blobUrl || (requiresBlobPlayback(url, message) ? null : remoteUrl);
   if (!href) return false;
   const a = document.createElement('a');

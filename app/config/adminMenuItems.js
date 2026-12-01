@@ -472,6 +472,12 @@ export const ADMIN_MENU_ITEMS = [
                             icon: ``,
                         },
                         {
+                            key: "video-settings",
+                            title: "تنظیمات ویدیو و پردازش",
+                            link: "admin-video-settings",
+                            icon: ``,
+                        },
+                        {
                             key: "messenger-settings",
                             title: "تنظیمات پیام‌رسان",
                             link: "admin-messenger-settings",

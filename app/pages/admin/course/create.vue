@@ -1732,9 +1732,37 @@ export default {
                 this.attachmentUploading = false;
             }
         },
+        async loadVideoSettings() {
+            try {
+                const res = await axiosInstance.get('admin/video-settings');
+                const s = res.data?.settings;
+                if (!s) return;
+                if (s.max_poster_size_mb) this.fileValidationRules.poster.maxSize = Number(s.max_poster_size_mb) * 1024 * 1024;
+                if (s.max_trailer_size_mb) this.fileValidationRules.trailer.maxSize = Number(s.max_trailer_size_mb) * 1024 * 1024;
+                if (s.max_attachment_size_mb) this.fileValidationRules.attached_file.maxSize = Number(s.max_attachment_size_mb) * 1024 * 1024;
+                if (Array.isArray(s.allowed_video_extensions) && s.allowed_video_extensions.length) {
+                    this.fileValidationRules.trailer.extensions = s.allowed_video_extensions;
+                }
+                if (Array.isArray(s.allowed_attachment_extensions) && s.allowed_attachment_extensions.length) {
+                    this.fileValidationRules.attached_file.extensions = s.allowed_attachment_extensions;
+                }
+                this.processEnabled = !!s.default_trailer_process_enabled;
+                this.processOptions = {
+                    ...this.processOptions,
+                    outputs: ['trailer'],
+                    storage_disk: s.default_trailer_storage_disk || 'dl',
+                    thumbnails_enabled: !!s.default_thumbnails_enabled,
+                    watermark: {
+                        ...(this.processOptions.watermark || {}),
+                        ...(s.default_watermark || {}),
+                    },
+                };
+            } catch (e) {}
+        },
     },
     async mounted() {
         document.title = "فرم ایجاد دوره آموزشی";
+        this.loadVideoSettings();
         this.getInitData();
         try {
             const tplRes = await listCertificateTemplates({ perPage: 100 });

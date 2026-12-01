@@ -104,86 +104,12 @@
             <div
               v-else
               key="brand"
-              class="messenger-brand-logo"
+              class="messenger-brand-wordmark"
+              :class="isPersianLocale ? 'is-fa' : 'is-en'"
               :title="$t('messenger.title')"
               :aria-label="$t('messenger.title')"
             >
-              <svg
-                class="messenger-brand-logo__svg"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 428 428"
-                aria-hidden="true"
-              >
-                <path
-                  class="fill-[#ffd124]"
-                  d="m121.4 349.8c0.2-5.7 1-11.2 2.3-16.6q0-0.3 0.1-0.6c-43.1-21.2-76.2-58.2-88.7-103.2-0.9-3.3-4.5-5.3-8.1-4.6-3.9 0.8-6.3 4.3-5.3 7.8 12.3 44.4 43.3 81.6 84.1 105.1 2.3 7.2 7.4 20.3 16.2 26-0.6-4.7-0.8-9.4-0.6-13.9z"
-                />
-                <path
-                  class="fill-[#ffd124]"
-                  d="m386.3 256.2c9.3-20.5 14.5-43.1 14.5-66.7 0-96.6-86.4-175.2-192.5-175.2-11.7 0-23.4 0.9-34.8 2.8-3.9 0.7-6.4 4.1-5.6 7.6 0.8 3.3 4.3 5.5 8 4.9 10.6-1.8 21.5-2.7 32.4-2.7 19.5 0 38.2 2.9 55.8 8.1 0.1 9.1 3 22.3 20.5 7.5q5.5 2.4 10.8 5.1c-2.8 5.2-4.9 14.2 7.1 20.9 0 0 9.7 3.8 11.1-4.4l7.3-0.8q2 1.5 4 3.1c-4.6 8.4-10.1 23.5 16.8 15.3l0.7 0.5q3.5 3.6 6.7 7.4c-4.6 2.5-15.7 10.2-6.6 23.4 0 0 6.8 7.3 12 0.5l11.8 3.9-1.4-6.1c14 23.2 22 49.9 22 78.2 0 88.4-77.7 160.5-174.2 162.6q-2.2 4.4-4.9 8.9c-3.3 5.6-7.3 11.1-11.6 16.3-3.6 4.3-7.3 8.2-11 11.6q-0.4 2.7-1.4 5.3c-0.5 1.3-0.9 2.6-1.1 4-1.3 11.4 17.2 14.2 20.5 3.2 1-3.3 0.8-7.6-1.8-13.3-8.3-18.3 18-22.1 18-22.1 0 0 15.2-4.4 25.6 7.6 3.5 4 7.9 5.6 12.2 6 6.3 0.5 12.3-1.8 16.6-5.8 7.6-2.7 11.5-11.3 13.3-18.3 2.7-3.2 5.8-6.7 9.5-10.3q2.4-1.1 4.8-2.3c2.6-0.3 5.4-0.5 8.4-0.5 12.4-0.1 23.5 6.9 28.3 17.4 0.6 1.3 1.3 2.5 2.2 3.7 7.3 9.3 23.2 0.1 17.6-10.1-1.7-3-5-6.1-11.1-8.8-19.6-8.6-2.7-27.4-2.7-27.4 0 0 8.1-12.5 24.6-9.9 5.5 0.9 9.9-0.6 13.4-2.9 6.9-4.6 9.6-12.8 7.5-20.4-1.7-5.9-3.5-15.4-3.3-27.8z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m203.5 302.9c-12.7-13.1-27.6-11.4-39.4-6.3q-4 1.7-7.5 3.9c-6.3 3.9-11.5 8.9-15.6 14.7-2.9 4-5.1 8.3-6.7 12.9q-1.2 3.4-2.1 6.8c-1.2 5.1-1.8 10.2-2 15.1-0.2 5.3 0.1 10.4 0.9 15.4 0.8 6.2 2.3 12 4 17.4 6 18.2 15 30.7 15 30.7 0 0-3-9.1 10.6-17.9q2.4-1.6 5.7-3.1c3.4-1.7 7.5-4.6 11.8-8.5 3.6-3.3 7.4-7.2 11-11.5 3.9-4.7 7.6-9.9 10.9-15.3 3.5-5.8 6.4-11.9 8.4-17.9 2.6-7.7 3.7-15.4 2.3-22.4-1-5.1-3.3-9.9-7.3-14z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m249.6 264.9c0 0-96.2-86-139.7-17.5 0 0-23.6 44 139.7 17.5z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m256.8 270.5c0 0 19.9-135.4-87-138.8-3.4-0.1-6.9 0.6-10 2.2-12.9 6.6-27.5 33 97 136.6z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m209 296.7c-9-4.7-11.9-15.2-6.4-23.2 4.9-7.2 14.3-14.4 32.2-15.5 37.5-2.4 31.2 13.5 30.3 21.3-0.7 7.1-19.4 36.2-56.1 17.4z"
-                />
-                <path
-                  fill-rule="evenodd"
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m283.1 292.9c-7.6-4.2-12.9-9.5-16.5-14.6q0-0.6 0.1-1.2c0.7-4.2 1.6-10.1-2.5-14.5q-2.2-2.2-5.8-3.6c-0.1-0.8-0.1-1.3-0.1-1.3 0 0 2.3-15.9 21.7-12.5 19.4 3.4 21.1 39.3 21.1 39.3 0 0 5.2 21.1-18 8.4zm12-16l-2.1-19.2c-4.7 0.8-7.1 5.6-4.6 9.3z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m274.3 252c-0.4-0.3-0.4-1 0-1.3 2.7-2.4 12.1-10.5 22-18.1 7-5.3 12.9-9.3 17.6-11.9 6.3-3.6 10.4-4.5 12.8-3.1 2.6 1.5 2.6 5.3 0 12-0.2 0.5-0.8 0.8-1.4 0.6-0.5-0.2-0.8-0.8-0.6-1.3 2.9-7.5 1.6-9.3 0.8-9.7-1.4-0.8-6.9-1-27.8 14.9-9.9 7.5-19.2 15.6-21.9 18-0.4 0.3-1.1 0.3-1.5-0.1z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m276.8 253.8c-0.5-0.1-0.9-0.7-0.7-1.2 1-3.3 4.5-14.6 8.8-25.8 3-7.7 5.9-13.9 8.5-18.3 3.5-6 6.4-8.8 9.2-8.7 3.1 0.1 5.2 3.4 6.8 10.4 0.1 0.5-0.3 1-0.9 1.1-0.6 0.1-1.1-0.2-1.2-0.7-1.8-7.8-3.9-8.8-4.7-8.8-1.7-0.1-6.6 2.3-15.7 25.7-4.3 11.1-7.8 22.4-8.8 25.6-0.1 0.5-0.7 0.8-1.3 0.7z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m203.5 301.1c-12.7-13.2-27.6-11.4-39.4-6.4q-4 1.7-7.5 3.9c14.5 1.2 36 4.9 54.2 16.4-1-5.1-3.3-9.9-7.3-13.9z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m150.1 411.7c0 0-3-9.1 10.6-17.9-7.5-5-16.1-9.7-25.6-12.9 6 18.2 15 30.8 15 30.8z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m131.1 363.5c14.1 2.4 32.1 7.6 47.1 18.6 3.6-3.3 7.4-7.2 11-11.5-13.8-9.7-35.2-21.4-59-22.4-0.2 5.2 0.1 10.3 0.9 15.3z"
-                />
-                <path
-                  class="fill-gray-800 dark:fill-slate-50"
-                  d="m141 313.3c-2.9 4-5.1 8.4-6.7 13q-1.2 3.4-2.1 6.8c18.1 0.4 47.1 4.1 67.9 22.2 3.5-5.8 6.4-11.9 8.4-17.9-15.6-11.9-40-25.9-67.5-24.1z"
-                />
-                <path
-                  class="fill-[#ffd124]"
-                  d="m210.8 315c-18.2-11.5-39.7-15.2-54.2-16.4-6.3 3.9-11.5 8.9-15.6 14.7 27.5-1.8 51.9 12.2 67.5 24.1 2.6-7.7 3.7-15.4 2.3-22.4z"
-                />
-                <path
-                  class="fill-[#ffd124]"
-                  d="m130.2 348.2c23.8 1 45.2 12.7 59 22.4 3.9-4.7 7.6-9.9 10.9-15.3-20.8-18.1-49.8-21.8-67.9-22.2-1.2 5-1.8 10.1-2 15.1z"
-                />
-                <path
-                  class="fill-[#ffd124]"
-                  d="m135.1 380.9c9.5 3.2 18.1 7.9 25.6 12.9q2.4-1.7 5.7-3.2c3.4-1.7 7.5-4.6 11.8-8.5-15-11-33-16.2-47.1-18.6 0.8 6.2 2.3 12 4 17.4z"
-                />
-                <path
-                  class="fill-white dark:fill-gray-200"
-                  d="m134.7 349l9.4 8.7c0 0 3.9-45.8 37.4-55.1l-19.5-6.5c0 0-25.2 18.8-27.3 52.9z"
-                />
-              </svg>
+              <span class="messenger-brand-wordmark__text">{{ isPersianLocale ? 'زنبورک' : 'Zanburak' }}</span>
             </div>
           </transition>
         </div>
@@ -290,6 +216,67 @@
           />
         </svg>
       </button>
+
+      <div v-if="!searchExpanded" ref="headerMenuWrap" class="relative flex-shrink-0">
+        <button
+          type="button"
+          class="p-2 -me-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90"
+          :title="$t('messenger.more')"
+          :aria-label="$t('messenger.more')"
+          :aria-expanded="headerMenuOpen ? 'true' : 'false'"
+          @click.stop="toggleHeaderMenu"
+        >
+          <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
+        </button>
+
+        <transition name="tg-pop">
+          <div
+            v-if="headerMenuOpen"
+            class="messenger-header-menu"
+            role="menu"
+            @click.stop
+          >
+            <button
+              v-if="canCreateChannels"
+              type="button"
+              class="messenger-header-menu__item"
+              role="menuitem"
+              @click="openCreateFromHeader('channel')"
+            >
+              <SolarIcon name="channel" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300 flex-shrink-0" />
+              <span>{{ $t('messenger.newChannel') }}</span>
+            </button>
+            <button
+              v-if="canCreateGroups"
+              type="button"
+              class="messenger-header-menu__item"
+              role="menuitem"
+              @click="openCreateFromHeader('group')"
+            >
+              <SolarIcon name="usersGroup" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300 flex-shrink-0" />
+              <span>{{ $t('messenger.newGroup') }}</span>
+            </button>
+            <button
+              type="button"
+              class="messenger-header-menu__item"
+              role="menuitem"
+              @click="openSavedFromHeader"
+            >
+              <SolarIcon name="bookmark" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300 flex-shrink-0" />
+              <span>{{ $t('messenger.savedMessages') }}</span>
+            </button>
+            <button
+              type="button"
+              class="messenger-header-menu__item"
+              role="menuitem"
+              @click="toggleThemeFromHeader"
+            >
+              <SolarIcon :name="themeDark ? 'sun' : 'moon'" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300 flex-shrink-0" />
+              <span>{{ themeDark ? ($te?.('messenger.themeLight') ? $t('messenger.themeLight') : 'حالت روز') : ($te?.('messenger.themeDark') ? $t('messenger.themeDark') : 'حالت شب') }}</span>
+            </button>
+          </div>
+        </transition>
+      </div>
     </div>
 
     <!-- Voice/music mini player docks here so conversation tiles sit below it. -->
@@ -946,6 +933,7 @@ import ContactOnboardingPanel from "./ContactOnboardingPanel.vue";
 import SuggestedContactsCarousel, {
   buildSuggestedContacts,
 } from "./SuggestedContactsCarousel.vue";
+import SolarIcon from "./SolarIcon.vue";
 import { formatTypingStatus } from "./typingHelpers";
 import { stripFormatMarkers } from "./messageFormat";
 import { splitHighlight } from "./textHelpers";
@@ -997,6 +985,7 @@ export default {
     PendingClockIcon,
     ContactOnboardingPanel,
     SuggestedContactsCarousel,
+    SolarIcon,
   },
   props: {
     conversations: { type: Array, default: () => [] },
@@ -1053,6 +1042,7 @@ export default {
       convMenu: { visible: false, x: 0, y: 0, conv: null },
       accountMenuOpen: false,
       accountMenuAnchor: null,
+      headerMenuOpen: false,
       themeDark:
         typeof document !== "undefined" &&
         document.documentElement.classList.contains("dark"),
@@ -1166,6 +1156,17 @@ export default {
     isDark() {
       return this.themeDark;
     },
+    isPersianLocale() {
+      const loc = String(this.$i18n?.locale || '').toLowerCase();
+      if (loc) return loc.startsWith('fa');
+      return typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+    },
+    canCreateGroups() {
+      return this.messengerStore.systemConfig?.features?.groups !== false;
+    },
+    canCreateChannels() {
+      return this.messengerStore.systemConfig?.features?.channels !== false;
+    },
     convMatches() {
       const q = this.query.trim().toLowerCase();
       if (!q) return [];
@@ -1261,6 +1262,7 @@ export default {
   },
   beforeUnmount() {
     this.lpClear();
+    document.removeEventListener("pointerdown", this.onDocPointerDown, true);
     document.documentElement.removeEventListener(
       "onChangeTheme",
       this.syncThemeDark,
@@ -1268,6 +1270,7 @@ export default {
     if (typeof this.unsubAppLock === "function") this.unsubAppLock();
   },
   mounted() {
+    document.addEventListener("pointerdown", this.onDocPointerDown, true);
     document.documentElement.addEventListener(
       "onChangeTheme",
       this.syncThemeDark,
@@ -1279,6 +1282,13 @@ export default {
     this.ensureSyncedContacts();
   },
   methods: {
+    onDocPointerDown(e) {
+      if (!this.headerMenuOpen) return;
+      const wrap = this.$refs.headerMenuWrap;
+      if (wrap && !wrap.contains(e.target)) {
+        this.headerMenuOpen = false;
+      }
+    },
     syncThemeDark() {
       this.themeDark = document.documentElement.classList.contains("dark");
     },
@@ -1351,6 +1361,10 @@ export default {
       );
     },
     handleBack() {
+      if (this.headerMenuOpen) {
+        this.headerMenuOpen = false;
+        return true;
+      }
       if (this.accountMenuOpen) {
         this.accountMenuOpen = false;
         return true;
@@ -1444,6 +1458,13 @@ export default {
       if (cancel) this.$emit("forward-cancel");
     },
     toggleAccountMenu() {
+      this.headerMenuOpen = false;
+      // Mobile: open the full-screen Telegram-style MenuPanel directly instead of a cramped dropdown.
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        this.accountMenuOpen = false;
+        this.openMenu("root");
+        return;
+      }
       if (this.accountMenuOpen) {
         this.accountMenuOpen = false;
         return;
@@ -1451,6 +1472,25 @@ export default {
       const btn = this.$refs.menuBtn;
       this.accountMenuAnchor = btn ? btn.getBoundingClientRect() : null;
       this.accountMenuOpen = true;
+    },
+    toggleHeaderMenu() {
+      this.accountMenuOpen = false;
+      this.headerMenuOpen = !this.headerMenuOpen;
+    },
+    openCreateFromHeader(kind) {
+      this.headerMenuOpen = false;
+      this.panel = "menu";
+      this.$nextTick(() => {
+        const mp = this.$refs.menuPanel;
+        if (mp && typeof mp.goCreate === "function") mp.goCreate(kind);
+      });
+    },
+    openSavedFromHeader() {
+      this.headerMenuOpen = false;
+      this.$emit("open-saved");
+    },
+    toggleThemeFromHeader() {
+      this.applyTheme(this.themeDark ? "light" : "dark");
     },
     onAccountNavigate(value) {
       if (value === "exit") {
@@ -2582,26 +2622,101 @@ export default {
   color: #e8e8e8;
 }
 
-.messenger-brand-logo {
+.messenger-brand-wordmark {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
+  min-width: 0;
+  max-width: 100%;
+  user-select: none;
+}
+
+.messenger-brand-wordmark__text {
+  display: inline-block;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  background: linear-gradient(120deg, #1d75d8 0%, #3390ec 45%, #2aabee 75%, #1d75d8 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: zb-wordmark-shimmer 6s ease-in-out infinite;
+}
+
+.dark .messenger-brand-wordmark__text {
+  background: linear-gradient(120deg, #6ab2f2 0%, #93c5fd 45%, #38bdf8 75%, #6ab2f2 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.messenger-brand-wordmark.is-fa .messenger-brand-wordmark__text {
+  font-family: 'Peyda', 'PeydaWeb', sans-serif;
+  font-size: 17.5px;
+  font-weight: 700;
+}
+
+.messenger-brand-wordmark.is-en .messenger-brand-wordmark__text {
+  font-family: 'SF Pro Display', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+@keyframes zb-wordmark-shimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.messenger-header-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  min-width: 205px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  z-index: 60;
+}
+
+.dark .messenger-header-menu {
+  background: rgba(23, 33, 43, 0.96);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.messenger-header-menu__item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
   border-radius: 10px;
-  filter: drop-shadow(0 2px 5px rgba(245, 166, 0, 0.28));
-  transition: transform 180ms ease, filter 180ms ease;
+  background: transparent;
+  color: #1f2937;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 140ms ease;
 }
 
-.messenger-brand-logo:hover {
-  transform: scale(1.06);
-  filter: drop-shadow(0 3px 8px rgba(245, 166, 0, 0.38));
+.messenger-header-menu__item:hover {
+  background: rgba(0, 0, 0, 0.05);
 }
 
-.messenger-brand-logo__svg {
-  width: 28px;
-  height: 28px;
-  display: block;
+.dark .messenger-header-menu__item {
+  color: #f1f5f9;
+}
+
+.dark .messenger-header-menu__item:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .messenger-status-row {

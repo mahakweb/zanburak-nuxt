@@ -1,0 +1,42 @@
+{
+  "id": "/messenger",
+  "name": "پیام‌رسان زنبورک",
+  "short_name": "زنبورک",
+  "description": "پیام‌رسان سریع، سبک و امن زنبورک",
+  "start_url": "/messenger",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0e1621",
+  "theme_color": "#3390ec",
+  "dir": "rtl",
+  "lang": "fa",
+  "categories": ["social", "communication"],
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

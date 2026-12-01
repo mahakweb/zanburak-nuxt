@@ -741,6 +741,7 @@ function withSendTimeout(promise, ms, label) {
 }
 
 const ENCRYPT_TIMEOUT_MS = 8000;
+const MEDIA_ENCRYPT_TIMEOUT_MS = 30000;
 
 async function resolveSendConversationId(piniaStore, cid, partnerUserId = null) {
   const st = piniaStore.$state;
@@ -1523,6 +1524,7 @@ async function sendMediaWithRetry(conversationId, payload, attempts = INLINE_SEN
       err.name = 'CanceledError';
       throw err;
     }
+    const startedAt = Date.now();
     try {
       // eslint-disable-next-line no-await-in-loop
       return await sendMediaMessage(conversationId, payload);
@@ -1530,7 +1532,13 @@ async function sendMediaWithRetry(conversationId, payload, attempts = INLINE_SEN
       lastErr = e;
       if (isRequestCanceled(e)) throw e;
       const retriable = isRetriableSendError(e);
-      if (!retriable || i === attempts - 1) throw e;
+      const elapsed = Date.now() - startedAt;
+      // Slow failures (>= 15s, e.g. server timeout / 500) yield back to the
+      // durable outbox queue instead of trapping the media lane for minutes.
+      if (!retriable || i === attempts - 1 || elapsed >= 15_000) throw e;
+      if (typeof payload?.onUploadProgress?.reset === 'function') {
+        payload.onUploadProgress.reset();
+      }
       // eslint-disable-next-line no-await-in-loop
       await new Promise((resolve) => setTimeout(resolve, outboxBackoffMs(i)));
     }
@@ -1543,20 +1551,13 @@ function makeUploadProgressHandler(piniaStore, conversationId, clientId, expecte
   let lastPct = -1;
   let lastAt = 0;
   let settled = false;
+  let creepTimer = null;
   // Some browsers/proxies omit evt.total — fall back to File.size.
   const fallbackTotal = Number(expectedTotal) > 0 ? Number(expectedTotal) : 0;
-  const handler = (evt) => {
-    if (settled) return;
-    const loaded = Number(evt?.loaded) || 0;
-    const total = (Number(evt?.total) > 0 ? Number(evt.total) : 0) || fallbackTotal;
-    let pct = 0;
-    if (total > 0) pct = Math.min(99, Math.round(loaded / total * 100));else
-    if (loaded > 0) pct = Math.max(lastPct, 1);
-    const now = Date.now();
-    if (pct === lastPct) return;
-    if (pct < 99 && now - lastAt < 80 && pct - lastPct < 2) return;
+  const emitPct = (pct) => {
+    if (settled || pct === lastPct) return;
     lastPct = pct;
-    lastAt = now;
+    lastAt = Date.now();
     // Only patch progress — never rewrite id/pending (late events after settle
     // were flipping settled media back to a client-id pending bubble).
     piniaStore._apply_UPDATE_MESSAGE({
@@ -1564,7 +1565,55 @@ function makeUploadProgressHandler(piniaStore, conversationId, clientId, expecte
       message: { client_id: clientId, upload_progress: pct }
     });
   };
-  handler.markSettled = () => {settled = true;};
+  const stopCreep = () => {
+    if (creepTimer) {
+      clearInterval(creepTimer);
+      creepTimer = null;
+    }
+  };
+  const startCreep = () => {
+    if (creepTimer || settled) return;
+    creepTimer = setInterval(() => {
+      if (settled) {
+        stopCreep();
+        return;
+      }
+      if (lastPct < 99) {
+        emitPct(Math.min(99, Math.max(92, lastPct + 1)));
+      } else {
+        stopCreep();
+      }
+    }, 550);
+  };
+  const handler = (evt) => {
+    if (settled) return;
+    const loaded = Number(evt?.loaded) || 0;
+    const total = (Number(evt?.total) > 0 ? Number(evt.total) : 0) || fallbackTotal;
+    let pct = 0;
+    if (total > 0) {
+      const ratio = loaded / total;
+      // Reserve 92..99% for server-side storage/FTP confirmation so small/fast
+      // uploads don't snap to 99% and appear frozen while the server finishes.
+      pct = ratio >= 1 ? 92 : Math.max(1, Math.min(91, Math.round(ratio * 92)));
+    } else if (loaded > 0) {
+      pct = Math.max(lastPct, 1);
+    }
+    const now = Date.now();
+    if (pct < 92 && now - lastAt < 80 && pct - lastPct < 2) return;
+    emitPct(pct);
+    if (total > 0 && loaded >= total) {
+      startCreep();
+    }
+  };
+  handler.markSettled = () => {
+    settled = true;
+    stopCreep();
+  };
+  handler.reset = () => {
+    stopCreep();
+    lastPct = -1;
+    lastAt = 0;
+  };
   return handler;
 }
 
@@ -1604,6 +1653,7 @@ const state = {
   })(),
   blockedContacts: [],
   presence: {}, // { [userId]: { is_online, last_seen } }
+  liveUserProfiles: {}, // { [userId]: latest realtime privacy/profile fields }
   unreadCount: 0,
   typingUsers: {}, // { [conversationId]: { [userId]: { id, name } } }
   streamChannel: null, // subscribed Echo channel name
@@ -4691,8 +4741,11 @@ const actions = {
 
     const task = async () => {
       let settled = false;
+      let timedOutByWatchdog = false;
       let rowAttempts = 0;
       let watchdog = null;
+      let rejectWatchdog = null;
+      const SEND_SKIPPED = Symbol('send_skipped');
       let cid = conversationId;
       try {
         if (cancelledClientIds.has(clientId)) {
@@ -4734,6 +4787,16 @@ const actions = {
           return null;
         }
 
+        // If boot config hasn't arrived yet (or failed once), refresh briefly before
+        // deciding whether E2E encryption is enabled (prevents false E2E on cloud mode).
+        if (!st.systemConfig) {
+          await withSendTimeout(
+            piniaStore.fetchSystemConfig(),
+            3000,
+            'system-config-timeout'
+          ).catch(() => null);
+        }
+
         outboxUpdate(clientId, {
           status: 'sending',
           next_attempt_at: new Date().toISOString()
@@ -4742,18 +4805,22 @@ const actions = {
         applyOutboundStatus(piniaStore, cid, clientId, 'sending');
         // Media uploads need a longer watchdog (large files / slow networks).
         const watchdogMs = lane === 'media' ? 5 * 60 * 1000 : 90 * 1000;
+        const watchdogPromise = new Promise((_, reject) => {
+          rejectWatchdog = reject;
+        });
         watchdog = setTimeout(() => {
           if (settled) return;
-          // Watchdog → requeue for auto-retry (not permanent fail) on flaky nets.
-          applyOutboundStatus(piniaStore, cid, clientId, 'queued');
-          outboxUpdate(clientId, {
-            status: 'queued',
-            last_error: 'timeout',
-            next_attempt_at: new Date(Date.now() + outboxBackoffMs(1)).toISOString()
-          }).catch(() => {});
-          scheduleOutboxRetry(piniaStore, outboxBackoffMs(1));
+          timedOutByWatchdog = true;
+          const ctrl = pendingMediaAborts.get(clientId);
+          if (ctrl && !ctrl.signal?.aborted) {
+            try { ctrl.abort(new Error('send_watchdog_timeout')); } catch (e) { /* noop */ }
+          }
+          const err = new Error('send_watchdog_timeout');
+          err.code = 'ERR_WATCHDOG_TIMEOUT';
+          rejectWatchdog?.(err);
         }, watchdogMs);
 
+        const runAttempt = async () => {
         // Prefer memory / optimistic bubble — never await IDB on the text lane
         // (media blob writes lock IndexedDB and would serialize text behind uploads).
         let row = pendingTextRows.get(clientId) || null;
@@ -4767,7 +4834,7 @@ const actions = {
             type: mem.type,
             reply_to_id: mem.replyToId ?? null,
             reply_show_title: mem.replyShowTitle !== false,
-            attempts: 0,
+            attempts: Number(mem.attempts) || 0,
             status: 'sending',
             duration: mem.duration,
             width: mem.width,
@@ -4808,17 +4875,13 @@ const actions = {
           row = rows.find((r) => r.client_id === clientId) || null;
         }
         if (!row) {
-          settled = true;
-          clearTimeout(watchdog);
-          return null;
+          return SEND_SKIPPED;
         }
         // Lane is authoritative — never run a media upload on the text lane.
         const runAsMedia = lane === 'media';
         rowAttempts = Number(row.attempts) || 0;
         if (!outboxIsDue(row) && row.status !== 'sending' && row.status !== 'queued') {
-          settled = true;
-          clearTimeout(watchdog);
-          return null;
+          return SEND_SKIPPED;
         }
 
         let message;
@@ -4865,7 +4928,8 @@ const actions = {
               albumIndex: row.album_index != null ? row.album_index : null,
               albumCount: row.album_count != null ? row.album_count : null,
               replyToId: row.reply_to_id,
-              replyShowTitle: row.reply_show_title
+              replyShowTitle: row.reply_show_title,
+              attempts: rowAttempts
             });
           }
           const abortController = new AbortController();
@@ -4912,15 +4976,16 @@ const actions = {
             // blob. Encrypting them hid CDN urls and left recipients stuck loading.
             const isStickerSend = !!(row.sticker || pendingMediaFiles.get(clientId)?.sticker || stickerMeta?.sticker);
             Promise.resolve(ensureConversationChannel(cid)).catch(() => {});
-            // Public stickers / plaintext media can whisper before HTTP.
-            // Encrypted file blobs wait for the durable path (no raw preview leak).
-            if (isStickerSend || !conversationRequiresE2e(st, cid)) {
+            // Only public pack stickers (already hosted) whisper before HTTP.
+            // Uploaded media must NEVER appear to the receiver until upload
+            // finishes and the server persists & confirms the message (Telegram-like).
+            if (isStickerSend) {
               const meUserMedia = rootState.auth?.user || {};
               const stickerWhispered = whisperOutgoingMessage(cid, {
                 id: clientId,
                 client_id: clientId,
                 conversation_id: cid,
-                user_id: meId,
+                user_id: meUserMedia?.id ?? bubble?.user_id ?? row.user_id ?? null,
                 body: row.body || row.sticker_emoji || '',
                 type: row.type || 'photo',
                 meta: stickerMeta || bubble?.meta || {
@@ -4964,14 +5029,18 @@ const actions = {
             }
 
             if (!reuseMediaId && !isStickerSend && conversationRequiresE2e(st, cid)) {
-              encMeta = await encryptMediaMessage(cid, {
-                file,
-                type: row.type,
-                caption: row.body || '',
-                width: row.width,
-                height: row.height,
-                duration: row.duration
-              }, { allowMint: !conversationHasE2eHistory(st, cid) });
+              encMeta = await withSendTimeout(
+                encryptMediaMessage(cid, {
+                  file,
+                  type: row.type,
+                  caption: row.body || '',
+                  width: row.width,
+                  height: row.height,
+                  duration: row.duration
+                }, { allowMint: !conversationHasE2eHistory(st, cid) }),
+                MEDIA_ENCRYPT_TIMEOUT_MS,
+                'e2e-media-encrypt-timeout'
+              );
               mediaPayload = {
                 ...mediaPayload,
                 file: encMeta.file,
@@ -4983,7 +5052,7 @@ const actions = {
                 coverFile: null
               };
             }
-            message = await sendMediaWithRetry(cid, mediaPayload);
+            message = normalizeMessagePayload(await sendMediaWithRetry(cid, mediaPayload));
             if (message && encMeta) {
               rememberE2ePlaintext(clientId, row.body || '', {
                 _mediaKey: encMeta._mediaKey,
@@ -5164,13 +5233,30 @@ const actions = {
           }
         }
 
+          return message;
+        };
+
+        const attemptPromise = runAttempt();
+        // Prevent late unhandled rejection if watchdog resolves the race first.
+        attemptPromise.catch(() => {});
+        let message = await Promise.race([attemptPromise, watchdogPromise]);
+
         settled = true;
         clearTimeout(watchdog);
+        if (message === SEND_SKIPPED) {
+          return null;
+        }
         pendingTextRows.delete(clientId);
         // UI first — never hold checkmarks behind IndexedDB (media blob lock).
         // Only paint "sent" after server acknowledgment (numeric id).
         if (!message || !isServerId(message.id)) {
           applyOutboundStatus(piniaStore, cid, clientId, 'queued');
+          if (lane === 'media') {
+            piniaStore._apply_UPDATE_MESSAGE({
+              conversationId: cid,
+              message: { client_id: clientId, upload_progress: 0 }
+            });
+          }
           outboxUpdate(clientId, { status: 'queued' }).catch(() => {});
           scheduleOutboxRetry(piniaStore, outboxBackoffMs(1));
           return null;
@@ -5183,7 +5269,7 @@ const actions = {
       } catch (e) {
         settled = true;
         clearTimeout(watchdog);
-        if (isRequestCanceled(e)) {
+        if (isRequestCanceled(e) && !timedOutByWatchdog) {
           // User cancel/delete already cleared outbox + bubble — do not resurrect.
           const stillQueued = pendingTextRows.has(clientId) || pendingMediaFiles.has(clientId);
           if (!stillQueued) {
@@ -5195,6 +5281,12 @@ const actions = {
             pendingTextRows.get(clientId).conversation_id = cid;
           }
           applyOutboundStatus(piniaStore, cid, clientId, 'queued');
+          if (lane === 'media') {
+            piniaStore._apply_UPDATE_MESSAGE({
+              conversationId: cid,
+              message: { client_id: clientId, upload_progress: 0 }
+            });
+          }
           outboxUpdate(clientId, {
             status: 'queued',
             conversation_id: cid,
@@ -5226,7 +5318,16 @@ const actions = {
             pendingTextRows.get(clientId).attempts = attempts;
             pendingTextRows.get(clientId).status = 'queued';
           }
+          if (pendingMediaFiles.has(clientId)) {
+            pendingMediaFiles.get(clientId).attempts = attempts;
+          }
           applyOutboundStatus(piniaStore, cid, clientId, 'queued');
+          if (lane === 'media') {
+            piniaStore._apply_UPDATE_MESSAGE({
+              conversationId: cid,
+              message: { client_id: clientId, upload_progress: 0 }
+            });
+          }
           outboxUpdate(clientId, {
             status: 'queued',
             attempts,
@@ -5384,9 +5485,9 @@ const actions = {
       piniaStore._apply_SET_REPLY(null);
     }
 
-    // Start upload immediately — do not wait for IndexedDB blob persistence.
+    // Register durable outbox row first (synchronously queued in pendingOutboxPuts)
+    // and start upload immediately without blocking on IndexedDB disk commit.
     // Text lane stays free because media never shares its promise chain.
-    const sendPromise = piniaStore.enqueueOutboxSend({ conversationId: paintId, clientId, lane: 'media' });
     outboxPut({
       client_id: clientId,
       conversation_id: paintId,
@@ -5421,6 +5522,7 @@ const actions = {
       cover_type: coverFile?.type || null
     }, { blob: file || null, coverBlob: coverFile || null }).catch(() => {});
 
+    const sendPromise = piniaStore.enqueueOutboxSend({ conversationId: paintId, clientId, lane: 'media' });
     return sendPromise;
   },
 
@@ -6840,6 +6942,9 @@ const actions = {
     messengerSurfaceActive = true;
     if (bootstrapSessionPromise) return bootstrapSessionPromise;
     if (bootstrapCompleted) {
+      if (!state.systemConfig) {
+        piniaStore.fetchSystemConfig().catch(() => {});
+      }
       piniaStore.startStream({ force: true });
       const emptyList = !(state.conversations || []).length;
       if (emptyList || Date.now() - lastConversationsFetchAt > 20_000) {
@@ -7590,7 +7695,11 @@ const actions = {
               profilePic: data.profile_pic,
               firstName: data.first_name,
               lastName: data.last_name,
-              username: data.username
+              username: data.username,
+              bio: data.bio,
+              mobile: data.mobile,
+              email: data.email,
+              showProfileChat: data.show_profile_chat
             });
             // Own profile change on another device → keep auth userInfo in sync.
             if (meId != null && Number(data.user_id || data.id) === Number(meId)) {
@@ -8082,8 +8191,8 @@ const actions = {
       last = preferPreviewMessage(current, tip);last = applyCachedSidebarPreview(conversationId, last);} else {// Tip changed (delete / new message / clear) — trust messages list.
       // Drop cache for the previous tip so it cannot resurrect old text.
       clearSidebarPreview(conversationId);last = pickSidebarTip(current, tip);last = applyCachedSidebarPreview(conversationId, last) || last;}if (idx === -1) {if (state.overlayConversation && Number(state.overlayConversation.id) === Number(conversationId)) {state.overlayConversation = { ...state.overlayConversation, last_message: last, last_message_at: last?.created_at || state.overlayConversation.last_message_at };}return;}const conv = { ...state.conversations[idx] };conv.last_message = last;if (last) {conv.last_message_at = last.created_at || conv.last_message_at;} else if (!all.length || all.length === 1 && all[0]?.type === 'system' && all[0]?.system_kind === 'cleared') {// Cleared / empty: bump activity time so sort stays sensible, or keep.
-      conv.last_message_at = last?.created_at || conv.last_message_at;}const list = [...state.conversations];list.splice(idx, 1);list.unshift(conv);state.conversations = list;if (last && last.type !== 'system') {cacheSidebarPreview(conversationId, last);} else if (!last) {clearSidebarPreview(conversationId);}}, _apply_SET_SELECTION_MODE(val) {const state = this.$state;state.selectionMode = val;if (!val) state.selectedIds = [];}, _apply_TOGGLE_SELECT(messageId) {const state = this.$state;state.selectedIds = state.selectedIds.includes(messageId) ? state.selectedIds.filter((id) => id !== messageId) : [...state.selectedIds, messageId];}, _apply_SELECT_ALL(ids) {const state = this.$state;const list = Array.isArray(ids) ? ids.filter((id) => id != null) : [];state.selectionMode = true;state.selectedIds = [...new Set(list)];}, _apply_CLEAR_SELECTION() {const state = this.$state;state.selectedIds = [];state.selectionMode = false;}, _apply_SET_REPLY(message) {const state = this.$state;state.replyTo = message;}, _apply_SET_FORWARD_PICK(payload) {const state = this.$state;state.forwardPick = payload || null;}, _apply_CLEAR_FORWARD_PICK() {const state = this.$state;state.forwardPick = null;}, _apply_SET_PENDING_FORWARD(payload) {const state = this.$state;state.pendingForward = payload || null;}, _apply_CLEAR_PENDING_FORWARD() {const state = this.$state;state.pendingForward = null;}, _apply_SET_PENDING_FORWARD_DROP_AUTHOR(dropAuthor) {const state = this.$state;if (!state.pendingForward) return;state.pendingForward = { ...state.pendingForward, dropAuthor: !!dropAuthor };}, _apply_SET_SETTINGS(settings) {const state = this.$state;const merged = { ...state.settings, ...(settings || {}) };merged.auto_download = normalizeAutoDownload(settings?.auto_download ?? merged.auto_download, merged);merged.auto_play = normalizeAutoPlay(settings?.auto_play ?? merged.auto_play);const priv = merged.auto_download.private || {};merged.auto_download_photos = !!priv.photos;merged.auto_download_videos = !!priv.videos;merged.auto_download_files = !!priv.files;merged.auto_download_voice = !!priv.voice;merged.auto_download_audio = !!priv.audio;state.settings = merged;}, _apply_SET_SYSTEM_CONFIG(cfg) {const state = this.$state;state.systemConfig = cfg || null;const allowed = cfg?.access_allowed !== false && cfg?.enabled !== false;state.accessBlocked = !allowed;state.accessBlockedMessage = !cfg?.enabled ? cfg?.disabled_message || null : cfg?.access_denied_message || cfg?.access_reason || null;}, _apply_SET_BLOCKED(list) {const state = this.$state;state.blockedContacts = list;}, _apply_SET_SYNCED_CONTACTS(payload) {const state = this.$state;state.syncedContacts = { registered: Array.isArray(payload?.registered) ? payload.registered : [], inviteable: Array.isArray(payload?.inviteable) ? payload.inviteable : [], last_synced_at: payload?.last_synced_at || null };}, _apply_SET_SYNCED_CONTACTS_LOADING(v) {const state = this.$state;state.syncedContactsLoading = !!v;}, _apply_SET_PRESENCE_TIMER(id) {const state = this.$state;state.presenceTimer = id;}, _apply_APPLY_PRESENCE({ userId, isOnline, lastSeen, profilePic, firstName, lastName, username }) {const state = this.$state;const uid = Number(userId);if (!Number.isFinite(uid)) return;state.presence = { ...state.presence, [uid]: { ...(state.presence[uid] || {}), ...(isOnline !== undefined ? { is_online: isOnline } : {}), ...(lastSeen !== undefined ? { last_seen: lastSeen } : {}) } }; // Replace user objects (not mutate-in-place) so avatar/name bindings refresh.
-    const patchUser = (u) => {if (!u || Number(u.id) !== uid) return u;const next = { ...u };if (isOnline !== undefined) next.is_online = isOnline;if (lastSeen !== undefined) next.last_seen = lastSeen;if (profilePic !== undefined) next.profile_pic = profilePic;if (firstName !== undefined) next.first_name = firstName;if (lastName !== undefined) next.last_name = lastName;if (username !== undefined) next.username = username;return next;};state.conversations = (state.conversations || []).map((c) => {const partner = patchUser(c.partner);const owner = patchUser(c.owner);const users = Array.isArray(c.users) ? c.users.map(patchUser) : c.users;if (partner === c.partner && owner === c.owner && users === c.users) return c;return { ...c, partner, owner, users };});if (state.overlayConversation) {const oc = state.overlayConversation;state.overlayConversation = { ...oc, partner: patchUser(oc.partner), owner: patchUser(oc.owner), users: Array.isArray(oc.users) ? oc.users.map(patchUser) : oc.users };}state.contacts = (state.contacts || []).map((ct) => {if (!ct?.contact_user || Number(ct.contact_user.id) !== uid) return ct;return { ...ct, contact_user: patchUser(ct.contact_user) };});if (state.syncedContacts?.registered?.length) {let syncedChanged = false;const registered = state.syncedContacts.registered.map((row) => {if (!row?.user || Number(row.user.id) !== uid) return row;syncedChanged = true;return { ...row, user: patchUser(row.user) };});if (syncedChanged) {state.syncedContacts = { ...state.syncedContacts, registered };}}const msgs = { ...(state.messages || {}) };Object.keys(msgs).forEach((cid) => {msgs[cid] = (msgs[cid] || []).map((m) => {const user = patchUser(m.user);const forwarded_from = patchUser(m.forwarded_from);if (user === m.user && forwarded_from === m.forwarded_from) return m;return { ...m, user, forwarded_from };});});state.messages = msgs;} };const getters = { /** Effective wallpaper for the active chat (per-chat override → global). */effectiveWallpaper: function (state) {const cid = state.activeConversationId;if (cid != null && cid !== 'draft') {const key = String(cid);if (Object.prototype.hasOwnProperty.call(state.conversationWallpapers, key)) {const override = state.conversationWallpapers[key];if (override) return override;}}return state.wallpaper;}, activeConversation: function (state) {if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.draftConversation;}if (state.overlayConversation && Number(state.activeConversationId) === Number(state.overlayConversation.id)) {return state.overlayConversation;}return state.conversations.find((c) => Number(c.id) === Number(state.activeConversationId)) || null;}, activeMessages: function (state) {// Draft chats keep a local message list so first sends paint instantly.
+      conv.last_message_at = last?.created_at || conv.last_message_at;}const list = [...state.conversations];list.splice(idx, 1);list.unshift(conv);state.conversations = list;if (last && last.type !== 'system') {cacheSidebarPreview(conversationId, last);} else if (!last) {clearSidebarPreview(conversationId);}}, _apply_SET_SELECTION_MODE(val) {const state = this.$state;state.selectionMode = val;if (!val) state.selectedIds = [];}, _apply_TOGGLE_SELECT(messageId) {const state = this.$state;state.selectedIds = state.selectedIds.includes(messageId) ? state.selectedIds.filter((id) => id !== messageId) : [...state.selectedIds, messageId];}, _apply_SELECT_ALL(ids) {const state = this.$state;const list = Array.isArray(ids) ? ids.filter((id) => id != null) : [];state.selectionMode = true;state.selectedIds = [...new Set(list)];}, _apply_CLEAR_SELECTION() {const state = this.$state;state.selectedIds = [];state.selectionMode = false;}, _apply_SET_REPLY(message) {const state = this.$state;state.replyTo = message;}, _apply_SET_FORWARD_PICK(payload) {const state = this.$state;state.forwardPick = payload || null;}, _apply_CLEAR_FORWARD_PICK() {const state = this.$state;state.forwardPick = null;}, _apply_SET_PENDING_FORWARD(payload) {const state = this.$state;state.pendingForward = payload || null;}, _apply_CLEAR_PENDING_FORWARD() {const state = this.$state;state.pendingForward = null;}, _apply_SET_PENDING_FORWARD_DROP_AUTHOR(dropAuthor) {const state = this.$state;if (!state.pendingForward) return;state.pendingForward = { ...state.pendingForward, dropAuthor: !!dropAuthor };}, _apply_SET_SETTINGS(settings) {const state = this.$state;const merged = { ...state.settings, ...(settings || {}) };merged.auto_download = normalizeAutoDownload(settings?.auto_download ?? merged.auto_download, merged);merged.auto_play = normalizeAutoPlay(settings?.auto_play ?? merged.auto_play);const priv = merged.auto_download.private || {};merged.auto_download_photos = !!priv.photos;merged.auto_download_videos = !!priv.videos;merged.auto_download_files = !!priv.files;merged.auto_download_voice = !!priv.voice;merged.auto_download_audio = !!priv.audio;state.settings = merged;}, _apply_SET_SYSTEM_CONFIG(cfg) {const state = this.$state;state.systemConfig = cfg || null;const allowed = cfg?.access_allowed !== false && cfg?.enabled !== false;state.accessBlocked = !allowed;state.accessBlockedMessage = !cfg?.enabled ? cfg?.disabled_message || null : cfg?.access_denied_message || cfg?.access_reason || null;}, _apply_SET_BLOCKED(list) {const state = this.$state;state.blockedContacts = list;}, _apply_SET_SYNCED_CONTACTS(payload) {const state = this.$state;state.syncedContacts = { registered: Array.isArray(payload?.registered) ? payload.registered : [], inviteable: Array.isArray(payload?.inviteable) ? payload.inviteable : [], last_synced_at: payload?.last_synced_at || null };}, _apply_SET_SYNCED_CONTACTS_LOADING(v) {const state = this.$state;state.syncedContactsLoading = !!v;}, _apply_SET_PRESENCE_TIMER(id) {const state = this.$state;state.presenceTimer = id;}, _apply_APPLY_PRESENCE({ userId, isOnline, lastSeen, profilePic, firstName, lastName, username, bio, mobile, email, showProfileChat }) {const state = this.$state;const uid = Number(userId);if (!Number.isFinite(uid)) return;state.presence = { ...state.presence, [uid]: { ...(state.presence[uid] || {}), ...(isOnline !== undefined ? { is_online: isOnline } : {}), ...(lastSeen !== undefined ? { last_seen: lastSeen } : {}) } };const profilePatch = {};if (isOnline !== undefined) profilePatch.is_online = isOnline;if (lastSeen !== undefined) profilePatch.last_seen = lastSeen;if (profilePic !== undefined) profilePatch.profile_pic = profilePic;if (firstName !== undefined) profilePatch.first_name = firstName;if (lastName !== undefined) profilePatch.last_name = lastName;if (username !== undefined) profilePatch.username = username;if (bio !== undefined) profilePatch.bio = bio;if (mobile !== undefined) profilePatch.mobile = mobile;if (email !== undefined) profilePatch.email = email;if (showProfileChat !== undefined) profilePatch.show_profile_chat = showProfileChat;if (Object.keys(profilePatch).length) {state.liveUserProfiles = { ...state.liveUserProfiles, [uid]: { ...(state.liveUserProfiles[uid] || {}), ...profilePatch } };} // Replace user objects (not mutate-in-place) so avatar/name/privacy bindings refresh.
+    const patchUser = (u) => {if (!u || Number(u.id) !== uid) return u;const next = { ...u };if (isOnline !== undefined) next.is_online = isOnline;if (lastSeen !== undefined) next.last_seen = lastSeen;if (profilePic !== undefined) next.profile_pic = profilePic;if (firstName !== undefined) next.first_name = firstName;if (lastName !== undefined) next.last_name = lastName;if (username !== undefined) next.username = username;if (bio !== undefined) next.bio = bio;if (mobile !== undefined) next.mobile = mobile;if (email !== undefined) next.email = email;if (showProfileChat !== undefined) next.show_profile_chat = showProfileChat;return next;};state.conversations = (state.conversations || []).map((c) => {const partner = patchUser(c.partner);const owner = patchUser(c.owner);const users = Array.isArray(c.users) ? c.users.map(patchUser) : c.users;if (partner === c.partner && owner === c.owner && users === c.users) return c;return { ...c, partner, owner, users };});if (state.overlayConversation) {const oc = state.overlayConversation;state.overlayConversation = { ...oc, partner: patchUser(oc.partner), owner: patchUser(oc.owner), users: Array.isArray(oc.users) ? oc.users.map(patchUser) : oc.users };}state.contacts = (state.contacts || []).map((ct) => {if (!ct?.contact_user || Number(ct.contact_user.id) !== uid) return ct;return { ...ct, contact_user: patchUser(ct.contact_user) };});if (state.syncedContacts?.registered?.length) {let syncedChanged = false;const registered = state.syncedContacts.registered.map((row) => {if (!row?.user || Number(row.user.id) !== uid) return row;syncedChanged = true;return { ...row, user: patchUser(row.user) };});if (syncedChanged) {state.syncedContacts = { ...state.syncedContacts, registered };}}const msgs = { ...(state.messages || {}) };Object.keys(msgs).forEach((cid) => {msgs[cid] = (msgs[cid] || []).map((m) => {const user = patchUser(m.user);const forwarded_from = patchUser(m.forwarded_from);if (user === m.user && forwarded_from === m.forwarded_from) return m;return { ...m, user, forwarded_from };});});state.messages = msgs;} };const getters = { /** Effective wallpaper for the active chat (per-chat override → global). */effectiveWallpaper: function (state) {const cid = state.activeConversationId;if (cid != null && cid !== 'draft') {const key = String(cid);if (Object.prototype.hasOwnProperty.call(state.conversationWallpapers, key)) {const override = state.conversationWallpapers[key];if (override) return override;}}return state.wallpaper;}, activeConversation: function (state) {if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.draftConversation;}if (state.overlayConversation && Number(state.activeConversationId) === Number(state.overlayConversation.id)) {return state.overlayConversation;}return state.conversations.find((c) => Number(c.id) === Number(state.activeConversationId)) || null;}, activeMessages: function (state) {// Draft chats keep a local message list so first sends paint instantly.
     if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.messages.draft || state.messages[state.activeConversationId] || [];}const aid = state.activeConversationId;if (aid == null) return [];if (state.messages[aid]) return state.messages[aid];const key = Object.keys(state.messages || {}).find((k) => Number(k) === Number(aid));return key != null ? state.messages[key] : [];}, /** Conversations visible in the sidebar (no drafts/previews/empty privates). */sidebarConversations: function (state) {const list = (state.conversations || []).filter((c) => {if (!c || c.id === 'draft') return false;if (c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}); // Always newest-activity first so last message / sort stay live.
     return list.slice().sort((a, b) => {const ta = Date.parse(a.last_message_at || a.last_message?.created_at || '') || 0;const tb = Date.parse(b.last_message_at || b.last_message?.created_at || '') || 0;if (tb !== ta) return tb - ta;return Number(b.id || 0) - Number(a.id || 0);
       });

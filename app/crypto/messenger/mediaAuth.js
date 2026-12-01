@@ -91,8 +91,8 @@ export function resolveRenderableAssetUrl(url, onReady = null) {
   return '';
 }
 
-async function readResponseBlob(res, onProgress, signal = null) {
-  const total = Number(res.headers.get('content-length')) || 0;
+async function readResponseBlob(res, onProgress, signal = null, fallbackTotal = 0) {
+  const total = Number(res.headers.get('content-length')) || Number(fallbackTotal) || 0;
   if (!res.body || !onProgress) {
     if (signal?.aborted) throw new DOMException('Download cancelled', 'AbortError');
     return res.blob();
@@ -137,7 +137,7 @@ export async function fetchAuthenticatedBlob(url, onProgress = null, options = {
     signal,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return readResponseBlob(res, progressCb, signal);
+  return readResponseBlob(res, progressCb, signal, options?.fallbackTotal || 0);
 }
 
 /**
@@ -152,7 +152,7 @@ export async function fetchAuthenticatedMedia(url, message = null, onProgress = 
   if (onProgress) onProgress(0.02);
   let blob = await fetchAuthenticatedBlob(url, onProgress
     ? (r) => onProgress(Math.min(0.9, r))
-    : null, { signal });
+    : null, { signal, fallbackTotal: Number(message?.meta?.size) || 0 });
 
   if (signal?.aborted) throw new DOMException('Download cancelled', 'AbortError');
 

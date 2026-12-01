@@ -399,6 +399,17 @@ export default {
         },
     },
     methods: {
+        async loadVideoSettings() {
+            try {
+                const res = await axiosInstance.get('admin/video-settings');
+                const s = res.data?.settings;
+                if (!s) return;
+                if (s.max_video_size_mb) this.fileValidationRules.video.maxSize = Number(s.max_video_size_mb) * 1024 * 1024;
+                if (Array.isArray(s.allowed_video_extensions) && s.allowed_video_extensions.length) {
+                    this.fileValidationRules.video.extensions = s.allowed_video_extensions;
+                }
+            } catch (e) {}
+        },
         fieldErrorClass(field) {
             return this.errors?.[field]
                 ? "text-rose-500 dark:text-rose-500 ring-2 ring-rose-500 ring-offset-1 ring-offset-white dark:ring-offset-gray-900"
@@ -625,6 +636,7 @@ export default {
     },
     mounted() {
         document.title = "ایجاد جلسه جدید";
+        this.loadVideoSettings();
         this.getInitData();
     },
 };

@@ -316,17 +316,16 @@ export default {
 .cc-card {
   margin: 0 12px 10px;
   background: #fff;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 16px;
+  border: 0;
+  border-radius: 14px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   overflow: hidden;
 }
 .dark .cc-card {
   background: #17212b;
-  border-color: rgba(255, 255, 255, 0.08);
   box-shadow: none;
 }
-.cc-pad { padding: 14px; }
+.cc-pad { padding: 12px 14px; }
 .cc-intro {
   display: flex;
   align-items: center;
@@ -353,37 +352,40 @@ export default {
   margin-bottom: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #707579;
+  color: #3390ec;
   text-align: start;
 }
+.dark .cc-label { color: #6ab2f2; }
 .cc-label-gap { margin-top: 12px; }
 
 .cc-field {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  border-radius: 12px;
-  border: 1px solid #c5ced6 !important;
-  background: #f7f9fb !important;
+  border-radius: 10px;
+  border: 0 !important;
+  background: #f1f5f9 !important;
   color: #111827 !important;
-  padding: 11px 12px;
+  padding: 10px 12px;
   font-size: 14px;
   line-height: 1.4;
   outline: none;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 .cc-field::placeholder { color: #8b98a5; }
 .cc-field:focus {
-  border-color: #3390ec !important;
-  background: #fff !important;
-  box-shadow: 0 0 0 3px rgba(51, 144, 236, 0.16);
+  background: #e8eef5 !important;
+  box-shadow: inset 0 -2px 0 #3390ec;
 }
-.cc-area { resize: none; min-height: 64px; }
+.cc-area { resize: none; min-height: 60px; }
 .dark .cc-field {
   background: #0e1621 !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
   color: #f3f4f6 !important;
 }
-.dark .cc-field:focus { background: #101b27 !important; }
+.dark .cc-field:focus {
+  background: #101b27 !important;
+  box-shadow: inset 0 -2px 0 #6ab2f2;
+}
 
 .cc-row {
   display: flex;
@@ -432,18 +434,22 @@ export default {
 .cc-user {
   display: flex;
   align-items: center;
-  border: 1px solid #c5ced6;
-  border-radius: 12px;
-  background: #f7f9fb;
+  border: 0;
+  border-radius: 10px;
+  background: #f1f5f9;
   overflow: hidden;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
 }
 .dark .cc-user {
   background: #0e1621;
-  border-color: rgba(255, 255, 255, 0.16);
 }
 .cc-user:focus-within {
-  border-color: #3390ec;
-  box-shadow: 0 0 0 3px rgba(51, 144, 236, 0.16);
+  background: #e8eef5;
+  box-shadow: inset 0 -2px 0 #3390ec;
+}
+.dark .cc-user:focus-within {
+  background: #101b27;
+  box-shadow: inset 0 -2px 0 #6ab2f2;
 }
 .cc-at {
   padding-inline-start: 12px;

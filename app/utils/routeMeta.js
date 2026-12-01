@@ -297,6 +297,13 @@ export const ROUTE_META = {
     "requiresAuth": true,
     "superuserOnly": true
   },
+  "admin-video-settings": {
+    "requiresAuth": true,
+    "can": [
+      "video.settings.view",
+      "video.settings.update"
+    ]
+  },
   "admin-bank-accounts": {
     "requiresAuth": true,
     "can": [

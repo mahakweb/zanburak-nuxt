@@ -1390,7 +1390,7 @@
         v-show="emojiHoverOpen && !isMobileEmojiMode && !emojiSidebarOpen"
         v-if="emojiHoverMounted"
         ref="emojiPopover"
-        class="fixed z-[2000000020] w-[min(360px,calc(100vw-1rem))] h-[320px] rounded-2xl overflow-hidden shadow-2xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#17212b]"
+        class="fixed z-[2000000020] w-[min(360px,calc(100vw-1rem))] h-[380px] rounded-2xl overflow-hidden shadow-2xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#17212b]"
         :style="emojiPopoverStyle"
         @mouseenter="onEmojiPopoverEnter"
         @mouseleave="onEmojiPopoverLeave"
@@ -5800,7 +5800,7 @@ export default {
       if (!btn || typeof window === 'undefined') return;
       const rect = btn.getBoundingClientRect();
       const panelW = Math.min(360, window.innerWidth - 16);
-      const panelH = 320;
+      const panelH = 380;
       const margin = 8;
       // Open toward the chat (inward): RTL emoji is left → grow right; LTR emoji is right → grow left.
       const rtl = document.documentElement.dir === 'rtl';

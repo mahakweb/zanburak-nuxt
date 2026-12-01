@@ -114,16 +114,16 @@ export const WATERMARK_STYLE_PRESETS = [
 
 export function defaultWatermarkOptions() {
     return {
-        enabled: false,
+        enabled: true,
         type: 'text',
-        text: '',
+        text: 'zanburak.ir',
         position: 'bottom-right',
-        opacity: 0.85,
+        opacity: 0.9,
         font_size: 36,
         image_scale: 0.16,
         image_radius: 0,
-        font: 'tahoma',
-        font_color: '#FFFFFF',
+        font: 'tahoma-bold',
+        font_color: '#FACC15',
         bg_enabled: false,
         bg_color: '#000000',
         bg_opacity: 0.45,
@@ -156,14 +156,16 @@ export function getEffectiveHeight(sourceHeight, sourceWidth = 0) {
     const h = Number(sourceHeight) || 0;
     const w = Number(sourceWidth) || 0;
     if (h <= 0 && w <= 0) return null;
-    if (w >= 1900 || h >= 1000) return 1080;
-    if (w >= 1200 || h >= 700) return Math.max(h, 720);
-    if (w >= 800 || h >= 460) return Math.max(h, 480);
-    if (w > 0 && h > 0) {
-        const aspectH = Math.round((w * 9) / 16);
-        return Math.max(h, aspectH);
+    if (h > 0) {
+        if (h >= 1000) return 1080;
+        if (h >= 700) return 720;
+        if (h >= 460) return 480;
+        return h;
     }
-    return h > 0 ? h : null;
+    if (w >= 1900) return 1080;
+    if (w >= 1200) return 720;
+    if (w >= 800) return 480;
+    return Math.round((w * 9) / 16);
 }
 
 /**
@@ -179,11 +181,11 @@ export function availableQualitiesForHeight(sourceHeight, sourceWidth = 0) {
 }
 
 /**
- * Default selection: source rung + up to two lower rungs.
+ * Default selection: source rung + one lower rung.
  */
 export function defaultSelectedQualities(sourceHeight, sourceWidth = 0) {
     const available = availableQualitiesForHeight(sourceHeight, sourceWidth);
-    return available.slice(0, Math.min(3, available.length));
+    return available.slice(0, Math.min(2, available.length));
 }
 
 /**

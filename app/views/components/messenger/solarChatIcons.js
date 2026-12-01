@@ -2040,6 +2040,118 @@ export const SOLAR_CHAT_ICONS = {
         "stroke-linejoin": "round"
       }
     }
+  ],
+  "usersGroup": [
+    {
+      "tag": "circle",
+      "attrs": {
+        "cx": "9",
+        "cy": "7.5",
+        "r": "3.2",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "d": "M3.5 18.5c0-2.7 2.5-4.8 5.5-4.8s5.5 2.1 5.5 4.8",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linecap": "round"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "d": "M15.2 5.4a2.7 2.7 0 0 1 0 5.2M16.5 14.1c2.2.4 4 2 4 4.4",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linecap": "round"
+      }
+    }
+  ],
+  "channel": [
+    {
+      "tag": "path",
+      "attrs": {
+        "d": "M19 4.5v15l-8.5-3.8H5.8A2.3 2.3 0 0 1 3.5 13.4v-2.8a2.3 2.3 0 0 1 2.3-2.3h4.7L19 4.5Z",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linejoin": "round"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "d": "M7 15.7l1.3 4.3M19 9.5a2.6 2.6 0 0 1 0 5",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linecap": "round"
+      }
+    }
+  ],
+  "moon": [
+    {
+      "tag": "path",
+      "attrs": {
+        "d": "M20.3 14.5A8.5 8.5 0 0 1 9.5 3.7a8.5 8.5 0 1 0 10.8 10.8Z",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linejoin": "round"
+      }
+    }
+  ],
+  "sun": [
+    {
+      "tag": "circle",
+      "attrs": {
+        "cx": "12",
+        "cy": "12",
+        "r": "4",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "d": "M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linecap": "round"
+      }
+    }
+  ],
+  "backspace": [
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M3.48981 15.18L4.17061 16.24C5.35117 18.0781 5.94144 18.9971 6.87114 19.4986C7.80085 20 8.91458 20 11.142 20H13.779C17.6544 20 19.5921 20 20.7961 18.8284C22 17.6569 22 15.7712 22 12C22 8.22876 22 6.34315 20.7961 5.17157C19.5921 4 17.6544 4 13.779 4L11.142 4C8.91458 4 7.80085 4 6.87114 4.50143C5.94144 5.00286 5.35117 5.92191 4.17061 7.76001L3.48981 8.82001C2.4966 10.3664 2 11.1396 2 12C2 12.8604 2.4966 13.6336 3.48981 15.18Z"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M15.5 9.50004L13 12M13 12L10.5 14.5M13 12L10.5 9.50002M13 12L15.5 14.5"
+      }
+    }
   ]
 };
 

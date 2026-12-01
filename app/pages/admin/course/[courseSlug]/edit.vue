@@ -840,7 +840,9 @@ definePageMeta({
                                     :process-options="processOptions"
                                     :watermark-file="watermarkFile"
                                     :source-height="sourceHeight"
+                                    :source-width="sourceWidth"
                                     :preview-file="trailer"
+                                    :can-manage-advanced="canManageAllVideoOptions"
                                     @update:process-enabled="processEnabled = $event"
                                     @update:process-options="processOptions = $event"
                                     @update:watermark-file="watermarkFile = $event"
@@ -1086,6 +1088,7 @@ export default {
             processOptions: { ...defaultProcessOptions(720), outputs: ['trailer'] },
             watermarkFile: null,
             sourceHeight: 720,
+            sourceWidth: 0,
         };
     },
     watch: {
@@ -1097,6 +1100,9 @@ export default {
     computed: {
         canDirectPublish() {
             return this.$can(COURSE_PUBLISH_APPROVE_PERMS);
+        },
+        canManageAllVideoOptions() {
+            return this.$can(['courses.view.any', 'courses.update.any', 'courses.view', 'courses.update']);
         },
         confirmSummary() {
             const typeLabels = { free: "رایگان", cash: "نقدی", "cash-vip": "نقدی/VIP" };
@@ -1875,15 +1881,40 @@ export default {
 
             this.errors[type] = null;
             return true;
-        }
-
-
-
-
-
+        },
+        async loadVideoSettings() {
+            try {
+                const res = await axiosInstance.get('admin/video-settings');
+                const s = res.data?.settings;
+                if (!s) return;
+                if (s.max_poster_size_mb) this.fileValidationRules.poster.maxSize = Number(s.max_poster_size_mb) * 1024 * 1024;
+                if (s.max_trailer_size_mb) this.fileValidationRules.trailer.maxSize = Number(s.max_trailer_size_mb) * 1024 * 1024;
+                if (s.max_attachment_size_mb) this.fileValidationRules.attached_file.maxSize = Number(s.max_attachment_size_mb) * 1024 * 1024;
+                if (Array.isArray(s.allowed_video_extensions) && s.allowed_video_extensions.length) {
+                    this.fileValidationRules.trailer.extensions = s.allowed_video_extensions;
+                }
+                if (Array.isArray(s.allowed_attachment_extensions) && s.allowed_attachment_extensions.length) {
+                    this.fileValidationRules.attached_file.extensions = s.allowed_attachment_extensions;
+                }
+                const disk = this.canManageAllVideoOptions ? (s.default_trailer_storage_disk || 'dl') : 'dl';
+                this.processOptions = {
+                    ...this.processOptions,
+                    outputs: ['trailer'],
+                    storage_disk: disk,
+                    thumbnails_enabled: !!s.default_thumbnails_enabled,
+                    watermark: {
+                        ...(this.processOptions.watermark || {}),
+                        ...(s.default_watermark || {}),
+                    },
+                };
+            } catch (e) {
+                // Keep built-in defaults
+            }
+        },
     },
     mounted() {
         document.title = "فرم ویرایش دوره آموزشی";
+        this.loadVideoSettings();
         this.getInitData();
         this.getCourse();
     }

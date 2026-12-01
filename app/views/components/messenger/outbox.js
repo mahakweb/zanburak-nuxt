@@ -109,8 +109,8 @@ export function normalizeOutboxConversationId(id) {
  * Persist a queued outgoing message. `blob` / `coverBlob` optional (media).
  */
 export async function outboxPut(item, { blob = null, coverBlob = null } = {}) {
-  const db = await openDb();
-  if (!db || !item?.client_id) return false;
+  if (!item?.client_id) return false;
+  const prevOp = pendingOutboxPuts.get(item.client_id);
   const row = {
     client_id: item.client_id,
     conversation_id: normalizeOutboxConversationId(item.conversation_id),
@@ -147,8 +147,15 @@ export async function outboxPut(item, { blob = null, coverBlob = null } = {}) {
     cover_name: item.cover_name || null,
     cover_type: item.cover_type || null,
   };
+  // Register before awaiting openDb() so immediate outboxUpdate/outboxRemove/outboxGetBlob
+  // calls from enqueueOutboxSend serialize behind this write instead of racing it.
   const op = (async () => {
     try {
+      if (prevOp) {
+        await prevOp.catch(() => {});
+      }
+      const db = await openDb();
+      if (!db) return false;
       const tx = db.transaction([STORE_ITEMS, STORE_BLOBS], 'readwrite');
       tx.objectStore(STORE_ITEMS).put(row);
       if (blob instanceof Blob) {
@@ -207,6 +214,9 @@ export async function outboxRemove(clientId) {
 
 /** Drop every durable outbox row (logout / account switch). */
 export async function outboxClearAll() {
+  if (pendingOutboxPuts.size) {
+    await Promise.allSettled([...pendingOutboxPuts.values()]);
+  }
   const db = await openDb();
   if (!db) return;
   try {
@@ -267,6 +277,9 @@ export async function outboxListForConversation(conversationId) {
 }
 
 export async function outboxGetBlob(clientId) {
+  if (clientId && pendingOutboxPuts.has(clientId)) {
+    await pendingOutboxPuts.get(clientId).catch(() => {});
+  }
   const db = await openDb();
   if (!db || !clientId) return null;
   try {

@@ -3,24 +3,7 @@
     class="loc-map relative overflow-hidden rounded-none bg-[#cfdce8] dark:bg-[#15202b]"
     :style="{ height: height + 'px', minHeight: height + 'px' }"
   >
-    <!-- Tile mosaic (imgs don't need CORS; static-map APIs often fail) -->
-    <div
-      class="absolute"
-      :style="tileLayerStyle"
-      aria-hidden="true"
-    >
-      <img
-        v-for="t in tiles"
-        :key="t.key"
-        :src="t.src"
-        alt=""
-        class="absolute block"
-        :style="{ left: t.left + 'px', top: t.top + 'px', width: '256px', height: '256px' }"
-        draggable="false"
-        @load="onTileLoad"
-        @error="onTileError"
-      />
-    </div>
+    <div ref="mapEl" class="absolute inset-0 z-0 pointer-events-none" aria-hidden="true" />
 
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-[2]">
       <div class="loc-pin">
@@ -29,16 +12,12 @@
         </svg>
       </div>
     </div>
-
-    <div
-      v-if="!anyTileReady"
-      class="absolute inset-0 z-[1] bg-gradient-to-br from-[#d7e4ef] to-[#b8c9d8] dark:from-[#1a2734] dark:to-[#0f1822]"
-    />
   </div>
 </template>
 
 <script>
-import { osmTileGrid } from './geolocation';
+import L from '@neshan-maps-platform/leaflet';
+import '@neshan-maps-platform/leaflet/dist/leaflet.css';
 
 export default {
   name: 'LocationMapPreview',
@@ -50,54 +29,73 @@ export default {
   },
   data() {
     return {
-      loaded: 0,
-      failed: 0,
+      map: null,
     };
   },
-  computed: {
-    grid() {
-      if (!Number.isFinite(this.lat) || !Number.isFinite(this.lng)) return null;
-      return osmTileGrid(this.lat, this.lng, { zoom: this.zoom });
-    },
-    tiles() {
-      return this.grid?.tiles || [];
-    },
-    tileLayerStyle() {
-      const g = this.grid;
-      if (!g) return {};
-      return {
-        width: `${g.width}px`,
-        height: `${g.height}px`,
-        left: '50%',
-        top: '50%',
-        transform: `translate(calc(-50% + ${g.offsetX}px), calc(-50% + ${g.offsetY}px))`,
-      };
-    },
-    anyTileReady() {
-      return this.loaded > 0;
-    },
-  },
   watch: {
-    lat() { this.reset(); },
-    lng() { this.reset(); },
-    zoom() { this.reset(); },
+    lat() { this.updateView(); },
+    lng() { this.updateView(); },
+    zoom() { this.updateView(); },
+  },
+  mounted() {
+    this.$nextTick(() => this.mountMap());
+  },
+  beforeUnmount() {
+    this.destroyMap();
   },
   methods: {
-    reset() {
-      this.loaded = 0;
-      this.failed = 0;
+    mountMap() {
+      if (this.map || !this.$refs.mapEl) return;
+      if (!Number.isFinite(this.lat) || !Number.isFinite(this.lng)) return;
+
+      const neshanKey = this.$config?.public?.neshanMapKey || 'web.765fee12b16140f1b703ecc2111620b4';
+      const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
+      this.map = new L.Map(this.$refs.mapEl, {
+        key: neshanKey,
+        maptype: isDark ? 'standard-night' : 'dreamy',
+        poi: true,
+        traffic: false,
+        center: [this.lat, this.lng],
+        zoom: this.zoom,
+        zoomControl: false,
+        attributionControl: false,
+        dragging: false,
+        touchZoom: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false,
+        keyboard: false,
+      });
+
+      this.$nextTick(() => this.map?.invalidateSize());
     },
-    onTileLoad() {
-      this.loaded += 1;
+    updateView() {
+      if (!Number.isFinite(this.lat) || !Number.isFinite(this.lng)) return;
+      if (!this.map) {
+        this.mountMap();
+        return;
+      }
+      this.map.setView([this.lat, this.lng], this.zoom, { animate: false });
     },
-    onTileError() {
-      this.failed += 1;
+    destroyMap() {
+      if (this.map) {
+        this.map.off();
+        this.map.remove();
+        this.map = null;
+      }
     },
   },
 };
 </script>
 
 <style scoped>
+:deep(.leaflet-container) {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  pointer-events: none;
+}
 .loc-pin {
   transform: translateY(-12px);
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
