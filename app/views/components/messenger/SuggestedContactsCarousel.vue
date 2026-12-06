@@ -231,7 +231,10 @@ export default {
   margin: 0 1rem 0.75rem;
   font-size: 13px;
   font-weight: 600;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
+}
+.dark .suggested-title {
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 
 .suggested-track {

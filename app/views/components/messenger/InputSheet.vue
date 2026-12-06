@@ -39,13 +39,13 @@
         name="messenger-sheet-input"
         @keydown.enter.prevent="confirm"
         :placeholder="placeholder"
-        class="flex-1 min-w-0 px-3.5 py-2.5 text-[14px] rounded-xl bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[#3390ec] focus:outline-none text-gray-800 dark:text-gray-100"
+        class="flex-1 min-w-0 px-3.5 py-2.5 text-[14px] rounded-xl bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100"
         dir="auto"
       />
       <button
         type="button"
         @click="confirm"
-        class="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white active:scale-95 transition shadow-sm"
+        class="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] active:scale-95 transition shadow-sm"
         :aria-label="$t('messenger.save')"
         :title="$t('messenger.save')"
       >

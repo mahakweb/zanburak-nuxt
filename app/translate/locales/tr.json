@@ -1511,7 +1511,7 @@
   "messenger.copied": "Copied",
   "messenger.copy": "Copy text",
   "messenger.copyLink": "Copy link",
-  "messenger.copyProfileLink": "Copy profile link",
+  "messenger.copyProfileLink": "Profil bağlantısını kopyala",
   "messenger.coverCropHint": "Adjust the cover area; a 3×1 ratio is recommended.",
   "messenger.coverEditTitle": "Edit cover",
   "messenger.create": "Create",
@@ -3377,5 +3377,11 @@
   "panel.financial.installmentMobileWarningTitle": "Digipay Hesap Telefon Numarası Eşleşmesi",
   "panel.financial.installmentMobileWarningRegistered": "Zanburak kayıtlı telefon numaranız:",
   "panel.financial.installmentMobileWarningDesc": "Digipay taksit veya kredisini kullanabilmek için Zanburak numaranızın Digipay üzerindeki aktif kredi hesabınızla aynı olması gerekir.",
-  "panel.financial.installmentIneligibleNotice": "Bu sipariş taksitsiz ürünler içerdiği için Digipay ile taksitli ödenemez. Lütfen doğrudan banka yöntemini seçin."
+  "panel.financial.installmentIneligibleNotice": "Bu sipariş taksitsiz ürünler içerdiği için Digipay ile taksitli ödenemez. Lütfen doğrudan banka yöntemini seçin.",
+  "messenger.qrCode": "QR Kodu",
+  "messenger.qrScanHint": "Profilimi açmak için bu kodu tarayın",
+  "messenger.qrSetUsernameHint": "Kişisel QR kodunuz için önce bir kullanıcı adı belirleyin.",
+  "messenger.qrSaved": "QR kodu kaydedildi",
+  "messenger.shareQrCode": "QR Kodunu Paylaş",
+  "messenger.linkCopied": "Bağlantı kopyalandı"
 }

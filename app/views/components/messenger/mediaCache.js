@@ -289,6 +289,75 @@ export async function seedLocalMedia(url, blobOrFile, message = null) {
   }
 }
 
+function collectMessageMediaRefs(messages, urlSet, canonSet) {
+  (messages || []).forEach((m) => {
+    if (!m || typeof m !== 'object') return;
+    const canon = canonicalMediaKey(m);
+    if (canon) canonSet.add(canon);
+    const meta = m.meta || {};
+    [meta.url, meta.local_url, meta.thumb_url, meta.cover_url, meta.hls_url].forEach((u) => {
+      if (u && typeof u === 'string' && !u.startsWith('blob:')) urlSet.add(u);
+    });
+  });
+}
+
+/**
+ * Purge cached media blobs, Cache API entries, and download flags for a list
+ * of cleared/deleted messages unless still referenced by remaining messages.
+ */
+export async function purgeMediaCacheForMessages(messagesToPurge = [], remainingMessages = []) {
+  if (!Array.isArray(messagesToPurge) || !messagesToPurge.length) return;
+  const keepUrls = new Set();
+  const keepCanons = new Set();
+  collectMessageMediaRefs(remainingMessages, keepUrls, keepCanons);
+
+  const dropUrls = new Set();
+  const dropCanons = new Set();
+  collectMessageMediaRefs(messagesToPurge, dropUrls, dropCanons);
+
+  const keysToDelete = [];
+  dropUrls.forEach((u) => {
+    if (keepUrls.has(u)) return;
+    try { localStorage.removeItem(flagKey(u)); } catch (e) { /* noop */ }
+    try { localStorage.removeItem(flagKey(posterKey(u))); } catch (e) { /* noop */ }
+    keysToDelete.push(u, posterKey(u));
+  });
+  dropCanons.forEach((c) => {
+    if (keepCanons.has(c)) return;
+    try { localStorage.removeItem(flagKey(c)); } catch (e) { /* noop */ }
+    keysToDelete.push(c);
+  });
+
+  if (keysToDelete.length) {
+    const db = await openDb();
+    if (db) {
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction([STORE, PARTIAL_STORE], 'readwrite');
+          const storeObj = tx.objectStore(STORE);
+          const partialObj = tx.objectStore(PARTIAL_STORE);
+          keysToDelete.forEach((k) => {
+            try { storeObj.delete(k); } catch (e) { /* noop */ }
+            try { partialObj.delete(k); } catch (e) { /* noop */ }
+          });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+    try {
+      const { deleteMediaCache } = await import('./mediaSegmentCache');
+      await Promise.all(
+        Array.from(dropUrls)
+          .filter((u) => !keepUrls.has(u))
+          .map((u) => deleteMediaCache(u)),
+      );
+    } catch (e) { /* noop */ }
+  }
+}
+
 export async function saveMediaToDevice(url, fileName = 'media', message = null, { onProgress = null, signal = null } = {}) {
   if (!url) return false;
   const { blobUrl, remoteUrl } = await downloadMedia(url, { message, onProgress, signal });

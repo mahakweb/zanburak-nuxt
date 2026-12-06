@@ -643,7 +643,8 @@ export default {
     },
     profileBlocked() {
       if (!this.profileData?.id) return false;
-      return this.contacts.some((ct) => ct.contact_user?.id === this.profileData.id && ct.is_blocked);
+      return this.contacts.some((ct) => Number(ct.contact_user?.id) === Number(this.profileData.id) && ct.is_blocked)
+        || !!this.profileData?.is_blocked;
     },
     profileContact() {
       if (!this.profileData?.id || this.profileSavedOpen) return null;
@@ -1148,6 +1149,11 @@ export default {
       this.presenceVisibility(document.hidden);
       onAppLockVisibilityChange(document.hidden);
       this.appLocked = isAppLocked();
+      if (!document.hidden && this.activeConversationId && this.activeConversationId !== 'draft') {
+        if (this.messengerStore.activeAtBottom && !this.$refs.chatArea?.showNewBadge) {
+          this.messengerStore.markConversationReadIfViewing?.(this.activeConversationId);
+        }
+      }
     },
 
     onAppUnlocked() {
@@ -2640,6 +2646,8 @@ export default {
       if (active?.id && active.id !== 'draft') {
         if (active.is_preview || (active.type === 'private' && !active.last_message && !active.last_message_at)) {
           this.messengerStore.removeConversation(active.id);
+        } else if (!this.$refs.chatArea?.showNewBadge) {
+          this.messengerStore.flushMarkReadOnLeave?.(active.id);
         }
       }
       this.messengerStore.setActiveConversation(null);
@@ -2752,11 +2760,13 @@ export default {
 .messenger-shell:focus {
   outline: none;
 }
-/* Block pull-to-refresh / overscroll bounce while the messenger is open. */
+/* Block pull-to-refresh / overscroll bounce and release root scrollbar-gutter while the messenger is open. */
 html.messenger-no-refresh,
-body.messenger-no-refresh {
+body.messenger-no-refresh,
+html:has(.messenger-shell) {
   overscroll-behavior: none;
   overflow: hidden;
+  scrollbar-gutter: auto !important;
 }
 .messenger-shell {
   overscroll-behavior: none;
@@ -2958,13 +2968,13 @@ body.messenger-no-refresh {
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  background: rgba(51, 144, 236, 0.15);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.15);
+  color: var(--tg-blue, #3390ec);
 }
 
 .dark .fwd-glass-toast__timer {
-  background: rgba(106, 178, 242, 0.18);
-  color: #6ab2f2;
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.18);
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 
 .fwd-glass-toast-enter-active,

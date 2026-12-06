@@ -21,7 +21,7 @@
         </template>
         <template v-else>
           <h2 class="text-[15px] font-semibold text-gray-900 dark:text-gray-100 truncate leading-tight">{{ fullName || $t('messenger.userInfo') }}</h2>
-          <p class="text-[12px] truncate leading-tight mt-0.5" :class="profile?.is_online ? 'text-[#3390ec]' : 'text-[#a2acb4]'">
+          <p class="text-[12px] truncate leading-tight mt-0.5" :class="profile?.is_online ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]' : 'text-[#a2acb4]'">
             {{ presenceText }}
           </p>
         </template>
@@ -64,7 +64,7 @@
               v-no-autofill="'strong'"
               type="text"
               name="messenger-contact-first-name"
-              class="w-full px-3 py-2.5 rounded-xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30"
+              class="w-full px-3 py-2.5 rounded-xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)]"
               :placeholder="profile?.first_name || fullName || profile?.username || ''"
               @keydown.enter.prevent="saveContactForm"
             />
@@ -78,7 +78,7 @@
               v-no-autofill="'strong'"
               type="text"
               name="messenger-contact-last-name"
-              class="w-full px-3 py-2.5 rounded-xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30"
+              class="w-full px-3 py-2.5 rounded-xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)]"
               :placeholder="profile?.last_name || ''"
               @keydown.enter.prevent="saveContactForm"
             />
@@ -121,14 +121,14 @@
       <div v-else class="flex flex-col items-center pt-8 pb-2 bg-[#f4f4f5] dark:bg-[#0e1621]">
         <button
           type="button"
-          class="relative overflow-visible rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3390ec]/50"
+          class="relative overflow-visible rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--tg-blue-rgb),0.5)]"
           :disabled="!hasRealAvatar()"
           @click="openAvatarViewer"
         >
           <MessengerAvatar :user="profile" size="xl" :online="!!profile?.is_online" />
         </button>
         <h3 class="mt-4 text-[17px] font-semibold text-gray-900 dark:text-gray-100">{{ fullName }}</h3>
-        <p class="mt-0.5 text-[14px]" :class="profile?.is_online ? 'text-[#3390ec]' : 'text-[#707579]'">
+        <p class="mt-0.5 text-[14px]" :class="profile?.is_online ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]' : 'text-[#707579]'">
           {{ presenceText }}
         </p>
 
@@ -767,13 +767,13 @@ export default {
   padding: 0;
   transition: color 0.15s ease;
 }
-.tg-copyable:hover { color: #3390ec; }
+.tg-copyable:hover { color: var(--tg-blue, #3390ec); }
 .tg-copyable.is-copy-flash {
   animation: copyFlash 0.65s ease;
 }
 @keyframes copyFlash {
   0% { color: inherit; }
-  30% { color: #3390ec; transform: scale(1.02); }
+  30% { color: var(--tg-blue, #3390ec); transform: scale(1.02); }
   100% { color: inherit; transform: scale(1); }
 }
 .custom-scrollbar {
@@ -830,8 +830,8 @@ export default {
   height: 100%;
   padding: 10px 4px 8px;
   border-radius: 1rem;
-  background: rgba(51, 144, 236, 0.12);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
+  color: var(--tg-blue, #3390ec);
   transition: background var(--tg-dur-fast, 140ms) ease,
     color var(--tg-dur-fast, 140ms) ease,
     transform var(--tg-dur-instant, 100ms) var(--tg-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
@@ -843,15 +843,18 @@ export default {
   background: rgba(112, 117, 121, 0.12);
   color: #707579;
 }
+.dark .tg-profile-action {
+  color: var(--tg-blue-dark, #6ab2f2);
+}
 .tg-profile-action:active {
   transform: scale(0.96);
-  background: rgba(51, 144, 236, 0.18);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
 }
 .tg-profile-action.is-muted:active {
   background: rgba(112, 117, 121, 0.18);
 }
 .dark .tg-profile-action:active {
-  background: rgba(51, 144, 236, 0.22);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
 }
 .tg-profile-action-svg {
   width: 22px;

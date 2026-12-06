@@ -25,7 +25,7 @@
       aria-hidden="true"
     >
       <div class="chat-drop-card">
-        <svg class="w-10 h-10 text-[#3390ec]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg class="w-10 h-10 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16.5V19a2 2 0 002 2h12a2 2 0 002-2v-2.5" />
         </svg>
         <p class="chat-drop-title">{{ $t('messenger.dropFilesHere') }}</p>
@@ -156,7 +156,7 @@
                 autocorrect="off"
                 spellcheck="false"
                 :placeholder="$t('messenger.searchInChat')"
-                class="messenger-search-input w-full pe-9 ps-3.5 py-2.5 text-[15px] rounded-full bg-white dark:bg-[#17212b] shadow-sm ring-1 ring-black/[0.04] dark:ring-white/[0.06] border-0 focus:ring-2 focus:ring-[#3390ec]/30 focus:outline-none text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
+                class="messenger-search-input w-full pe-9 ps-3.5 py-2.5 text-[15px] rounded-full bg-white dark:bg-[#17212b] shadow-sm ring-1 ring-black/[0.04] dark:ring-white/[0.06] border-0 focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] focus:outline-none text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
                 data-msg-font="search"
                 @input="onChatSearchInput"
                 @keydown.enter.prevent="submitChatSearch"
@@ -195,7 +195,7 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-sm font-bold text-gray-800 dark:text-gray-100 truncate">{{ partnerName }}</h4>
-                  <SolarIcon v-if="conversation?.is_verified" name="verified" class="w-3.5 h-3.5 text-[#3390ec] flex-shrink-0" />
+                  <SolarIcon v-if="conversation?.is_verified" name="verified" class="w-3.5 h-3.5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" />
                   <SolarIcon v-if="isMuted" name="bellOff" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" :title="$t('messenger.muted')" />
                 </div>
                 <p class="text-xs truncate">
@@ -217,7 +217,7 @@
                     </span>
                     <button
                       type="button"
-                      class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[#3390ec] dark:text-[#60b4ff] bg-[#3390ec]/10 hover:bg-[#3390ec]/20 transition flex-shrink-0 active:scale-90"
+                      class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] bg-[rgba(var(--tg-blue-rgb),0.1)] hover:bg-[rgba(var(--tg-blue-rgb),0.2)] transition flex-shrink-0 active:scale-90"
                       :class="{ 'animate-spin': retryingConnection }"
                       :disabled="retryingConnection"
                       :title="$te?.('messenger.retryConnection') ? $t('messenger.retryConnection') : 'تلاش مجدد برای اتصال'"
@@ -343,7 +343,7 @@
               />
             </div>
             <button type="button" class="flex-1 min-w-0 text-start overflow-hidden" @click="onPinnedBarClick">
-              <div class="text-[11px] font-bold text-[#3390ec] dark:text-[#6ab2f2]">
+              <div class="text-[11px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">
                 {{ $t('messenger.pinnedMessage') }}
                 <span v-if="pinnedCount > 1" class="opacity-70 font-semibold">({{ pinnedCount }})</span>
               </div>
@@ -450,7 +450,7 @@
           <span
             class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/90 dark:bg-[#1e2c3a]/90 shadow ring-1 ring-black/5 dark:ring-white/10"
             role="status" aria-label="loading">
-            <svg class="w-4 h-4 animate-spin text-[#3390ec]" fill="none" viewBox="0 0 24 24">
+            <svg class="w-4 h-4 animate-spin text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
             </svg>
@@ -461,7 +461,7 @@
           <span v-if="loadingMore"
             class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white/80 dark:bg-white/10"
             role="status" aria-label="loading">
-            <svg class="w-3.5 h-3.5 animate-spin text-[#3390ec]" fill="none" viewBox="0 0 24 24">
+            <svg class="w-3.5 h-3.5 animate-spin text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
             </svg>
@@ -486,13 +486,13 @@
                   <button
                     v-if="seg.type === 'user'"
                     type="button"
-                    class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                    class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-bold hover:underline"
                     @click="$emit('open-profile', seg.user)"
                   >{{ seg.text }}</button>
                   <button
                     v-else-if="seg.type === 'message'"
                     type="button"
-                    class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                    class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-bold hover:underline"
                     @click="onScrollToReply(seg.messageId)"
                   >{{ seg.text }}</button>
                   <span v-else>{{ seg.text }}</span>
@@ -501,7 +501,7 @@
               <template v-else-if="systemParts(item.message).clickable">
                 <span>{{ systemParts(item.message).before }}</span>
                 <button type="button"
-                  class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                  class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-bold hover:underline"
                   @click="$emit('open-profile', systemParts(item.message).user)">{{ systemParts(item.message).name }}</button>
                 <span>{{ systemParts(item.message).after }}</span>
               </template>
@@ -509,10 +509,10 @@
             </span>
           </div>
           <div v-else-if="item.type === 'newdivider'" class="flex items-center gap-2 my-2 px-1">
-            <span class="flex-1 h-px bg-[#3390ec]/40"></span>
-            <span class="text-[11px] font-bold text-[#3390ec] dark:text-[#6ab2f2]">{{ $t('messenger.newMessages')
+            <span class="flex-1 h-px bg-[rgba(var(--tg-blue-rgb),0.4)]"></span>
+            <span class="text-[11px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.newMessages')
             }}</span>
-            <span class="flex-1 h-px bg-[#3390ec]/40"></span>
+            <span class="flex-1 h-px bg-[rgba(var(--tg-blue-rgb),0.4)]"></span>
           </div>
           <MediaAlbumBubble
             v-else-if="item.type === 'album'"
@@ -570,7 +570,7 @@
         >
           <span
             v-if="showNewBadge && newCount > 0"
-            class="absolute -top-2.5 left-1/2 -translate-x-1/2 min-w-[20px] h-5 px-1.5 rounded-full bg-[#3390ec] text-white text-[11px] font-bold leading-none flex items-center justify-center tabular-nums shadow-md ring-2 ring-white dark:ring-[#0e1621]"
+            class="absolute -top-2.5 left-1/2 -translate-x-1/2 min-w-[20px] h-5 px-1.5 rounded-full bg-[var(--tg-blue)] text-[var(--tg-on-accent,#fff)] text-[11px] font-bold leading-none flex items-center justify-center tabular-nums shadow-md ring-2 ring-white dark:ring-[#0e1621]"
           >
             {{ newCount > 99 ? '99+' : newCount }}
           </span>
@@ -624,7 +624,7 @@
           <button
             type="button"
             class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
-            :class="searchShowDates ? 'text-[#3390ec] bg-[#3390ec]/10' : ''"
+            :class="searchShowDates ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] bg-[rgba(var(--tg-blue-rgb),0.1)]' : ''"
             :title="$t('messenger.searchByDate')"
             @click="searchShowDates = !searchShowDates"
           >
@@ -636,7 +636,7 @@
                 <input
                   v-model="searchFrom"
                   type="date"
-                  class="min-w-0 flex-1 max-w-[9.5rem] text-[12px] rounded-lg bg-[#f4f4f5] dark:bg-white/5 border-0 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-[#3390ec]/30 focus:outline-none"
+                  class="min-w-0 flex-1 max-w-[9.5rem] text-[12px] rounded-lg bg-[#f4f4f5] dark:bg-white/5 border-0 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] focus:outline-none"
                   :aria-label="$t('messenger.searchFromDate')"
                   @change="onSearchDatesChange"
                 />
@@ -644,7 +644,7 @@
                 <input
                   v-model="searchTo"
                   type="date"
-                  class="min-w-0 flex-1 max-w-[9.5rem] text-[12px] rounded-lg bg-[#f4f4f5] dark:bg-white/5 border-0 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-[#3390ec]/30 focus:outline-none"
+                  class="min-w-0 flex-1 max-w-[9.5rem] text-[12px] rounded-lg bg-[#f4f4f5] dark:bg-white/5 border-0 px-2 py-1.5 text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] focus:outline-none"
                   :aria-label="$t('messenger.searchToDate')"
                   @change="onSearchDatesChange"
                 />
@@ -696,7 +696,7 @@
                 <button
                   ref="forwardMenuBtn"
                   type="button"
-                  class="p-1.5 rounded-full hover:bg-[#3390ec]/10 text-[#3390ec] transition"
+                  class="p-1.5 rounded-full hover:bg-[rgba(var(--tg-blue-rgb),0.1)] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] transition"
                   :title="$t('messenger.more')"
                   @click.stop="toggleForwardMenu"
                 >
@@ -708,9 +708,9 @@
                 v-if="isMultiForward"
                 class="reply-quote reply-quote--bar flex items-stretch gap-2 min-w-0 flex-1"
               >
-                <div class="flex-shrink-0 self-stretch w-0.5 rounded-sm bg-[#3390ec]" aria-hidden="true" />
+                <div class="flex-shrink-0 self-stretch w-0.5 rounded-sm bg-[var(--tg-blue)]" aria-hidden="true" />
                 <div class="min-w-0 flex-1">
-                  <div class="font-bold text-[11px] text-[#3390ec] dark:text-[#6ab2f2] truncate">
+                  <div class="font-bold text-[11px] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] truncate">
                     {{ forwardMultiTitle }}
                   </div>
                   <div
@@ -741,11 +741,11 @@
           <!-- Edit bar -->
           <div v-else-if="editingMessage" class="flex items-center justify-between px-3 pt-2 pb-1.5">
             <div class="flex items-center gap-2 min-w-0">
-              <SolarIcon name="edit" class="w-4 h-4 text-[#3390ec] flex-shrink-0" />
-              <span class="text-xs text-[#3390ec] dark:text-[#6ab2f2] truncate">{{ formatPreview(editingMessage) }}</span>
+              <SolarIcon name="edit" class="w-4 h-4 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" />
+              <span class="text-xs text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] truncate">{{ formatPreview(editingMessage) }}</span>
             </div>
             <button @click="cancelEdit"
-              class="p-1 rounded-full hover:bg-[#3390ec]/10 dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
+              class="p-1 rounded-full hover:bg-[rgba(var(--tg-blue-rgb),0.1)] dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
               <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
@@ -812,7 +812,7 @@
               :aria-label="$t('messenger.attach')"
               :tabindex="composerHasContent ? -1 : 0"
               :aria-hidden="composerHasContent ? 'true' : 'false'"
-              class="composer-attach flex-shrink-0 self-end flex items-center justify-center rounded-full text-[#707579] dark:text-[#8b98a5] hover:text-[#3390ec] dark:hover:text-[#6ab2f2] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+              class="composer-attach flex-shrink-0 self-end flex items-center justify-center rounded-full text-[#707579] dark:text-[#8b98a5] hover:text-[var(--tg-blue)] dark:hover:text-[var(--tg-blue-dark)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               :class="{ 'composer-attach--hidden': composerHasContent }"
               @click="attachSheet.open = true"
             >
@@ -953,7 +953,7 @@
               v-show="!voiceRecording"
               ref="emojiBtn"
               type="button"
-              class="composer-emoji flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#707579] dark:text-[#8b98a5] hover:text-[#3390ec] dark:hover:text-[#6ab2f2] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors"
+              class="composer-emoji flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-[#707579] dark:text-[#8b98a5] hover:text-[var(--tg-blue)] dark:hover:text-[var(--tg-blue-dark)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors"
               :title="composerPanelBtnTitle"
               :aria-label="composerPanelBtnTitle"
               @pointerdown.prevent="onEmojiBtnPointerDown"
@@ -977,7 +977,7 @@
             <button
               v-show="!voiceRecording"
               type="button"
-              class="composer-send composer-mic flex-shrink-0 self-end w-9 h-9 flex items-center justify-center rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition"
+              class="composer-send composer-mic flex-shrink-0 self-end w-9 h-9 flex items-center justify-center rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition"
               :disabled="composerHasContent
                 ? ((!text.trim() && !(editingMessage && isMediaType(editingMessage.type)) && !pendingForward))
                 : (!!editingMessage || !canSend)"
@@ -1158,7 +1158,7 @@
                 />
                 <span
                   v-if="previewContactsCount > 4"
-                  class="w-6 h-6 rounded-full bg-[#3390ec]/15 text-[#3390ec] text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#17212b]"
+                  class="w-6 h-6 rounded-full bg-[rgba(var(--tg-blue-rgb),0.15)] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] text-[10px] font-bold flex items-center justify-center ring-2 ring-white dark:ring-[#17212b]"
                 >
                   +{{ previewContactsCount - 4 }}
                 </span>
@@ -1203,7 +1203,7 @@
           <button
             v-else
             type="button"
-            class="w-full py-3 rounded-2xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[15px] font-bold shadow-sm active:scale-[0.99] transition"
+            class="w-full py-3 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[15px] font-bold shadow-sm active:scale-[0.99] transition"
             @click="$emit('join-community', conversation)"
           >
             {{ conversation?.join_approval_required
@@ -1279,13 +1279,13 @@
                       <button
                         v-if="seg.type === 'user'"
                         type="button"
-                        class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                        class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-bold hover:underline"
                         @click="$emit('open-profile', seg.user)"
                       >{{ seg.text }}</button>
                       <button
                         v-else-if="seg.type === 'message'"
                         type="button"
-                        class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                        class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-bold hover:underline"
                         @click="onScrollToReply(seg.messageId)"
                       >{{ seg.text }}</button>
                       <span v-else>{{ seg.text }}</span>
@@ -1294,7 +1294,7 @@
                   <template v-else-if="systemParts(item.message).clickable">
                     <span>{{ systemParts(item.message).before }}</span>
                     <button type="button"
-                      class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                      class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-bold hover:underline"
                       @click="$emit('open-profile', systemParts(item.message).user)">{{ systemParts(item.message).name }}</button>
                     <span>{{ systemParts(item.message).after }}</span>
                   </template>
@@ -1728,6 +1728,8 @@ export default {
       showNewBadge: false,
       newCount: 0,
       firstUnreadId: null,
+      hasPendingIncomingUnread: false,
+      pinningToBottom: false,
       loadingMore: false,
       revealLoading: false,
       trackedConvId: null,
@@ -7049,6 +7051,7 @@ export default {
       this.showNewBadge = false;
       this.newCount = 0;
       this.firstUnreadId = null;
+      this.hasPendingIncomingUnread = false;
     },
     jumpToLatest() {
       // Do not touch composer focus — avoids soft-keyboard open/close jump.
@@ -7078,6 +7081,12 @@ export default {
     onScroll() {
       const el = this.$refs.scrollBox;
       if (!el) return;
+      if (this.pinningToBottom) {
+        this.atBottom = true;
+        this.scrolledUp = false;
+        this.messengerStore?.setActiveAtBottom?.(true);
+        return;
+      }
       const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
       const wasAtBottom = this.atBottom;
       this.atBottom = distanceFromBottom < 80;
@@ -7086,9 +7095,10 @@ export default {
         this.messengerStore?.setActiveAtBottom?.(this.atBottom);
       }
       if (this.atBottom) {
-        const hadUnread = this.showNewBadge || this.newCount > 0 || (this.conversation?.unread_count || 0) > 0;
+        const hadUnread = this.showNewBadge || this.newCount > 0 || this.hasPendingIncomingUnread || (this.conversation?.unread_count || 0) > 0;
         this.clearNewBadge();
-        if (!wasAtBottom && hadUnread && this.conversation?.id) {
+        this.hasPendingIncomingUnread = false;
+        if ((!wasAtBottom || hadUnread) && hadUnread && this.conversation?.id) {
           this.messengerStore?.markConversationReadAction?.(this.conversation.id).catch(() => {});
         }
       }
@@ -7115,6 +7125,8 @@ export default {
         }
         this.trackedConvId = convId;
         this.clearNewBadge();
+        this.hasPendingIncomingUnread = false;
+        this.pinningToBottom = false;
         this.loadingMore = false;
         this.pendingPrependHeight = null;
         this.atBottom = true;
@@ -7166,21 +7178,32 @@ export default {
         const lastMsg = newMsgs[newMsgs.length - 1];
         const isMine = lastMsg && lastMsg.user_id === this.meId;
         const firstLoad = this.lastLastId == null;
+        const incomingAdded = added.filter((m) => m && m.type !== 'system' && Number(m.user_id) !== Number(this.meId));
 
         if (firstLoad || this.atBottom || isMine) {
+          const hadPending = this.hasPendingIncomingUnread;
           this.clearNewBadge();
+          this.hasPendingIncomingUnread = false;
           this.scrolledUp = false;
           this.atBottom = true;
+          this.pinningToBottom = true;
           this.messengerStore?.setActiveAtBottom?.(true);
+          if (convId && convId !== 'draft' && (incomingAdded.length || hadPending)) {
+            this.messengerStore?.markConversationReadIfViewing?.(convId);
+          }
           this.$nextTick(() => {
             this.scrollToBottom();
             this.scrolledUp = false;
+            requestAnimationFrame(() => {
+              this.scrollToBottom();
+              this.pinningToBottom = false;
+            });
           });
         } else {
-          const incoming = added.filter((m) => m.type !== 'system' && m.user_id !== this.meId);
-          if (incoming.length) {
-            if (!this.firstUnreadId) this.firstUnreadId = incoming[0].id;
-            this.newCount += incoming.length;
+          if (incomingAdded.length) {
+            this.hasPendingIncomingUnread = true;
+            if (!this.firstUnreadId) this.firstUnreadId = incomingAdded[0].id;
+            this.newCount += incomingAdded.length;
             this.showNewBadge = true;
           } else {
             // Only my own / system messages added while scrolled up — follow them.
@@ -7719,8 +7742,8 @@ export default {
   -webkit-tap-highlight-color: transparent;
 }
 .sel-action:hover {
-  background: rgba(51, 144, 236, 0.1);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
+  color: var(--tg-blue, #3390ec);
 }
 .sel-action:active:not(:disabled) {
   transform: scale(0.9);
@@ -7729,8 +7752,8 @@ export default {
   color: #8b98a5;
 }
 .dark .sel-action:hover {
-  background: rgba(106, 178, 242, 0.12);
-  color: #6ab2f2;
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.14);
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .sel-action:disabled {
   opacity: 0.35;
@@ -7786,28 +7809,28 @@ export default {
 
 /* Pinned bar: active tick + preview swap (Telegram-like) */
 .pin-bar-tick {
-  background: rgba(51, 144, 236, 0.28);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28);
   transition: background-color 0.22s var(--tg-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
     transform 0.22s var(--tg-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .pin-bar-tick.is-active {
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   transform: scaleX(1.35);
 }
 .pin-bar-preview-ico {
   width: 14px;
   height: 14px;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .dark .pin-bar-preview-ico {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .pin-bar-preview-label {
   font-weight: 600;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .dark .pin-bar-preview-label {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .pin-preview-enter-active,
 .pin-preview-leave-active {
@@ -7830,10 +7853,10 @@ export default {
 
 @keyframes msg-flash-kf {
   0% {
-    background-color: rgba(51, 144, 236, 0.22);
+    background-color: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
   }
   18% {
-    background-color: rgba(51, 144, 236, 0.16);
+    background-color: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
   }
   100% {
     background-color: transparent;
@@ -7887,6 +7910,7 @@ export default {
   /* Grow via autoResize JS — avoid field-sizing which can inflate empty height. */
   min-height: 36px;
   box-sizing: border-box;
+  caret-color: var(--tg-blue, #3390ec);
   /* Allow native OS/browser text callout (copy/paste/select). */
   -webkit-touch-callout: default;
   -webkit-user-select: text;
@@ -7972,14 +7996,14 @@ export default {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(1200px 600px at 18% 12%, rgba(51, 144, 236, 0.14), transparent 55%),
-    radial-gradient(900px 500px at 88% 78%, rgba(51, 144, 236, 0.1), transparent 50%),
+    radial-gradient(1200px 600px at 18% 12%, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14), transparent 55%),
+    radial-gradient(900px 500px at 88% 78%, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1), transparent 50%),
     linear-gradient(165deg, #eef3f8 0%, #e2eaf3 48%, #d8e3ef 100%);
 }
 .dark .chat-empty-canvas {
   background:
-    radial-gradient(1100px 560px at 16% 10%, rgba(51, 144, 236, 0.16), transparent 55%),
-    radial-gradient(800px 480px at 90% 82%, rgba(45, 120, 200, 0.1), transparent 52%),
+    radial-gradient(1100px 560px at 16% 10%, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16), transparent 55%),
+    radial-gradient(800px 480px at 90% 82%, rgba(var(--tg-blue-rgb, 45, 120, 200), 0.1), transparent 52%),
     linear-gradient(165deg, #0e1621 0%, #0b1219 45%, #0a1018 100%);
 }
 .chat-empty-glow {
@@ -7993,7 +8017,7 @@ export default {
   height: 18rem;
   top: 12%;
   inset-inline-start: 8%;
-  background: rgba(51, 144, 236, 0.22);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
   animation: chat-empty-drift 14s ease-in-out infinite alternate;
 }
 .chat-empty-glow--b {
@@ -8001,7 +8025,7 @@ export default {
   height: 14rem;
   bottom: 14%;
   inset-inline-end: 10%;
-  background: rgba(51, 144, 236, 0.14);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
   animation: chat-empty-drift 18s ease-in-out infinite alternate-reverse;
 }
 .chat-empty-grid {
@@ -8062,7 +8086,7 @@ export default {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  border: 1.5px solid rgba(51, 144, 236, 0.28);
+  border: 1.5px solid rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28);
   animation: chat-empty-pulse 2.8s ease-out infinite;
 }
 .chat-empty-orb-ring--delayed {
@@ -8077,9 +8101,9 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #3390ec;
-  background: linear-gradient(160deg, rgba(51, 144, 236, 0.18), rgba(51, 144, 236, 0.06));
-  box-shadow: 0 8px 24px rgba(51, 144, 236, 0.18);
+  color: var(--tg-blue, #3390ec);
+  background: linear-gradient(160deg, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18), rgba(var(--tg-blue-rgb, 51, 144, 236), 0.06));
+  box-shadow: 0 8px 24px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
 }
 .chat-empty-icon svg {
   width: 2.15rem;
@@ -8283,7 +8307,7 @@ export default {
   -webkit-tap-highlight-color: transparent;
 }
 .composer-sticker-suggest__cell:active {
-  background: rgba(51, 144, 236, 0.12);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
   transform: scale(0.96);
 }
 .composer-sticker-suggest__img {
@@ -8325,7 +8349,7 @@ export default {
   overflow: visible;
   --voice-level: 0.35;
   --lock-lift: 0;
-  --hold-color: #3390ec;
+  --hold-color: var(--tg-blue, #3390ec);
   /* Smooth spring lift toward lock capsule */
   transform:
     translateY(calc(var(--lock-lift) * -58px))
@@ -8345,7 +8369,7 @@ export default {
   width: 36px;
   height: 36px;
   transform: scale(calc(1 + (var(--voice-level) * 0.14)));
-  box-shadow: 0 1px 4px rgba(51, 144, 236, 0.35);
+  box-shadow: 0 1px 4px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35);
 }
 .voice-hold-mic--locked.is-silent .voice-hold-core--send {
   transform: scale(1);
@@ -8381,7 +8405,7 @@ export default {
   --hold-color: #e53935;
 }
 .voice-hold-mic.is-lock {
-  --hold-color: #3390ec;
+  --hold-color: var(--tg-blue, #3390ec);
 }
 .voice-hold-core {
   position: relative;
@@ -8392,14 +8416,14 @@ export default {
   padding: 0;
   border-radius: 999px;
   background: var(--hold-color);
-  color: #fff;
+  color: var(--tg-on-accent, #fff);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   box-shadow:
-    0 4px 18px rgba(51, 144, 236, 0.42),
-    0 0 0 calc(var(--lock-lift) * 4px) rgba(51, 144, 236, 0.18);
+    0 4px 18px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.42),
+    0 0 0 calc(var(--lock-lift) * 4px) rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
   /* Soft breathe with mic level */
   transform: scale(calc(1 + (var(--voice-level) * 0.1)));
   transition:
@@ -8432,7 +8456,7 @@ export default {
   height: 56px;
   margin: -28px 0 0 -28px;
   border-radius: 42% 58% 48% 52% / 48% 42% 58% 52%;
-  background: var(--hold-color, #3390ec);
+  background: var(--hold-color, var(--tg-blue, #3390ec));
   pointer-events: none;
   z-index: 1;
   opacity: 0.16;
@@ -8440,28 +8464,28 @@ export default {
 }
 /* Asynchronous, lively, compact non-circular waves with distinct angles, shapes, and shades */
 .voice-hold-ring--a {
-  background: var(--hold-color, #3390ec);
-  background: color-mix(in srgb, var(--hold-color, #3390ec) 88%, #ffffff);
+  background: var(--hold-color, var(--tg-blue, #3390ec));
+  background: color-mix(in srgb, var(--hold-color, var(--tg-blue, #3390ec)) 88%, #ffffff);
   animation: voice-hold-pulse-a 1.25s ease-in-out -0.2s infinite alternate;
 }
 .voice-hold-ring--b {
-  background: var(--hold-color, #3390ec);
-  background: color-mix(in srgb, var(--hold-color, #3390ec) 72%, #64d2ff);
+  background: var(--hold-color, var(--tg-blue, #3390ec));
+  background: color-mix(in srgb, var(--hold-color, var(--tg-blue, #3390ec)) 74%, var(--tg-blue-hover, #64d2ff));
   animation: voice-hold-pulse-b 1.45s ease-in-out -0.6s infinite alternate;
 }
 .voice-hold-ring--c {
-  background: var(--hold-color, #3390ec);
-  background: color-mix(in srgb, var(--hold-color, #3390ec) 85%, #1d4ed8);
+  background: var(--hold-color, var(--tg-blue, #3390ec));
+  background: color-mix(in srgb, var(--hold-color, var(--tg-blue, #3390ec)) 85%, var(--tg-blue-active, #1d4ed8));
   animation: voice-hold-pulse-c 1.15s ease-in-out -0.9s infinite alternate;
 }
 .voice-hold-ring--d {
-  background: var(--hold-color, #3390ec);
-  background: color-mix(in srgb, var(--hold-color, #3390ec) 68%, #93c5fd);
+  background: var(--hold-color, var(--tg-blue, #3390ec));
+  background: color-mix(in srgb, var(--hold-color, var(--tg-blue, #3390ec)) 68%, var(--tg-blue-out-fg-dark, #93c5fd));
   animation: voice-hold-pulse-d 1.6s ease-in-out -0.35s infinite alternate;
 }
 .voice-hold-ring--e {
-  background: var(--hold-color, #3390ec);
-  background: color-mix(in srgb, var(--hold-color, #3390ec) 78%, #38bdf8);
+  background: var(--hold-color, var(--tg-blue, #3390ec));
+  background: color-mix(in srgb, var(--hold-color, var(--tg-blue, #3390ec)) 78%, var(--tg-blue-dark, #38bdf8));
   animation: voice-hold-pulse-e 1.35s ease-in-out -0.75s infinite alternate;
 }
 
@@ -8591,7 +8615,7 @@ export default {
   inset: -30% -40% auto;
   height: 70%;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 0%, rgba(51, 144, 236, 0.28), transparent 70%);
+  background: radial-gradient(ellipse at 50% 0%, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28), transparent 70%);
   opacity: calc(var(--lock-close, 0) * 0.95);
   transition: opacity 0.15s ease;
 }
@@ -8676,13 +8700,13 @@ export default {
 
 .voice-lock-rail.is-near .voice-lock-icon,
 .voice-lock-rail.is-closing .voice-lock-icon {
-  color: #3390ec;
-  background: rgba(51, 144, 236, 0.16);
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
   transform: scale(calc(1 + (var(--lock-close, 0) * 0.14)));
 }
 .voice-lock-rail.is-near .voice-lock-chevron,
 .voice-lock-rail.is-closing .voice-lock-chevron {
-  stroke: #3390ec;
+  stroke: var(--tg-blue, #3390ec);
   animation-duration: 0.58s;
 }
 .voice-lock-rail.is-closing .voice-lock-chevron {
@@ -8693,16 +8717,16 @@ export default {
 }
 .voice-lock-rail.is-armed .voice-lock-capsule {
   transform: scale(1.05);
-  background: rgba(51, 144, 236, 0.18);
-  border-color: rgba(51, 144, 236, 0.28);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
+  border-color: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28);
   box-shadow:
-    0 0 0 3px rgba(51, 144, 236, 0.12),
-    0 10px 26px rgba(51, 144, 236, 0.22);
+    0 0 0 3px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12),
+    0 10px 26px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
 }
 .voice-lock-rail.is-armed .voice-lock-icon {
-  color: #fff;
-  background: #3390ec;
-  box-shadow: 0 4px 14px rgba(51, 144, 236, 0.45);
+  color: var(--tg-on-accent, #fff);
+  background: var(--tg-blue, #3390ec);
+  box-shadow: 0 4px 14px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.45);
   transform: scale(1.16);
 }
 .voice-lock-rail.is-armed .voice-lock-keyhole {
@@ -8755,7 +8779,7 @@ export default {
   border-radius: 999px;
   transform: translateX(-50%);
   background: rgba(255, 255, 255, 0.42);
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8773,6 +8797,7 @@ export default {
 }
 :global(.dark) .voice-ctrl-pause-badge,
 .dark .voice-ctrl-pause-badge {
+  color: var(--tg-blue-dark, #6ab2f2);
   background: rgba(22, 34, 48, 0.48);
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow:
@@ -8949,7 +8974,7 @@ export default {
   max-width: 2.5px;
   align-self: center;
   border-radius: 99px;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   opacity: 0.92;
   min-height: 12%;
   margin-inline: 0.75px;
@@ -8968,7 +8993,7 @@ export default {
   border-radius: 99px;
   background: #fff;
   box-shadow:
-    0 0 0 1px rgba(51, 144, 236, 0.35),
+    0 0 0 1px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35),
     0 1px 3px rgba(0, 0, 0, 0.18);
   cursor: ew-resize;
   z-index: 3;
@@ -9004,7 +9029,7 @@ export default {
 }
 .dark .voice-trim-handle {
   background: #f3f6fa;
-  box-shadow: 0 0 0 1px rgba(106, 178, 242, 0.4), 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 1px rgba(var(--tg-blue-rgb, 106, 178, 242), 0.4), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Compact play + duration badge over the waveform */
@@ -9021,8 +9046,8 @@ export default {
   padding: 0 8px 0 4px;
   border: 0;
   border-radius: 999px;
-  background: rgba(51, 144, 236, 0.94);
-  color: #fff;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.94);
+  color: var(--tg-on-accent, #fff);
   box-shadow: 0 2px 8px rgba(15, 35, 60, 0.22);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -9082,14 +9107,14 @@ export default {
   align-items: center;
   gap: 5px;
   max-width: 100%;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1;
   vertical-align: middle;
 }
 .dark .typing-status {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .typing-status.is-recording_voice {
   color: #ef4444;
@@ -9172,7 +9197,7 @@ export default {
   min-width: min(280px, 86vw);
   padding: 28px 24px;
   border-radius: 22px;
-  border: 2px dashed rgba(51, 144, 236, 0.65);
+  border: 2px dashed rgba(var(--tg-blue-rgb, 51, 144, 236), 0.65);
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
 }

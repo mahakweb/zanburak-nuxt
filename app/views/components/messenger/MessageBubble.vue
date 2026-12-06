@@ -145,7 +145,7 @@
         <button
           v-else-if="channelHeader"
           type="button"
-          class="block text-start text-[13px] font-bold text-[#3390ec] dark:text-[#6ab2f2] mb-px truncate max-w-full hover:underline"
+          class="block text-start text-[13px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] mb-px truncate max-w-full hover:underline"
           @click.stop="onChannelHeaderTap"
         >
           {{ channelHeader }}
@@ -1372,7 +1372,7 @@ export default {
   transform: translateY(2px);
 }
 .msg-avatar-btn:focus-visible {
-  outline: 2px solid rgba(51, 144, 236, 0.7);
+  outline: 2px solid rgba(var(--tg-blue-rgb, 51, 144, 236), 0.7);
   outline-offset: 2px;
 }
 .msg-avatar-btn--static {
@@ -1484,18 +1484,18 @@ export default {
 
 
 .msg-body-link {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   text-decoration: underline;
   text-underline-offset: 2px;
   word-break: break-all;
 }
 
 .dark .msg-body-link {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 
 .msg-search-hit {
-  background: rgba(51, 144, 236, 0.32);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.32);
   color: inherit;
   border-radius: 2px;
   padding: 0 1px;
@@ -1504,7 +1504,7 @@ export default {
 }
 
 .dark .msg-search-hit {
-  background: rgba(106, 178, 242, 0.38);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.38);
 }
 
 .msg-search-current .msg-search-hit {
@@ -1619,7 +1619,7 @@ export default {
 
 /* Selection: overlay only — transform, never layout metrics */
 .msg-select-tint {
-  background: rgba(51, 144, 236, 0.12);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
   z-index: 0;
   opacity: 1;
   transition: opacity var(--tg-dur-fast, 140ms) var(--tg-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
@@ -1629,7 +1629,7 @@ export default {
   transition: opacity var(--tg-dur-fast, 140ms) ease;
 }
 .dark .msg-select-tint {
-  background: rgba(106, 178, 242, 0.14);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.16);
 }
 .msg-select-circle {
   position: absolute;
@@ -1730,22 +1730,22 @@ export default {
 }
 .msg-reply-ring-track {
   fill: none;
-  stroke: rgba(51, 144, 236, 0.18);
+  stroke: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
   stroke-width: 2.5;
 }
 .msg-reply-ring-prog {
   fill: none;
-  stroke: #3390ec;
+  stroke: var(--tg-blue, #3390ec);
   stroke-width: 2.75;
   stroke-linecap: round;
   stroke-dasharray: 100.53; /* 2π·16 */
   transition: stroke-dashoffset 0.04s linear;
 }
 .dark .msg-reply-ring-track {
-  stroke: rgba(106, 178, 242, 0.2);
+  stroke: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.22);
 }
 .dark .msg-reply-ring-prog {
-  stroke: #6ab2f2;
+  stroke: var(--tg-blue-dark, #6ab2f2);
 }
 .msg-reply-orb {
   position: relative;
@@ -1756,13 +1756,13 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #3390ec;
-  color: #fff;
-  box-shadow: 0 2px 10px rgba(51, 144, 236, 0.4);
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
+  box-shadow: 0 2px 10px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.4);
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.12s ease;
 }
 .dark .msg-reply-orb {
-  background: #3d9aef;
+  background: var(--tg-blue-hover, #3d9aef);
 }
 .msg-reply-ico {
   width: 15px;
@@ -1771,7 +1771,7 @@ export default {
 }
 .msg-reply-fab.is-armed .msg-reply-orb {
   transform: scale(1.08);
-  box-shadow: 0 4px 16px rgba(51, 144, 236, 0.55);
+  box-shadow: 0 4px 16px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.55);
 }
 .msg-reply-fab.is-pulse {
   animation: msg-reply-pulse 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;

@@ -3,7 +3,7 @@
     class="reply-quote flex items-stretch gap-1.5 min-w-0"
     :class="embedded ? 'reply-quote--embedded' : 'reply-quote--bar'"
   >
-    <div class="flex-shrink-0 self-stretch w-[3px] rounded-full bg-[#3390ec]" aria-hidden="true" />
+    <div class="flex-shrink-0 self-stretch w-[3px] rounded-full bg-[var(--tg-blue)] dark:bg-[var(--tg-blue-dark)]" aria-hidden="true" />
     <div class="min-w-0 flex-1 flex items-center gap-2">
       <div
         v-if="showThumb"
@@ -40,7 +40,7 @@
       <div class="min-w-0 flex-1 leading-tight">
         <div
           v-if="showTitleRow"
-          class="flex items-center gap-1 min-w-0 font-bold text-[#3390ec] dark:text-[#6ab2f2]"
+          class="flex items-center gap-1 min-w-0 font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]"
           :class="embedded ? 'text-[12px]' : 'text-[11px]'"
         >
           <span v-if="showTitleIcon" class="flex-shrink-0 inline-flex" aria-hidden="true">
@@ -54,7 +54,7 @@
           <span class="truncate">{{ titleText }}</span>
         </div>
         <div class="flex items-center gap-1 min-w-0">
-          <span v-if="showBodyIcon" class="flex-shrink-0 inline-flex text-[#3390ec] dark:text-[#6ab2f2]" aria-hidden="true">
+          <span v-if="showBodyIcon" class="flex-shrink-0 inline-flex text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" aria-hidden="true">
             <SolarIcon v-if="kind === 'location'" name="locationLinear" class="w-3.5 h-3.5" />
             <SolarIcon v-else-if="kind === 'audio'" name="audioLinear" class="w-3.5 h-3.5" />
             <SolarIcon v-else-if="kind === 'voice'" name="voiceLinear" class="w-3.5 h-3.5" />
@@ -355,19 +355,19 @@ export default {
   margin-inline: -4px;
   padding: 3px 7px;
   border-radius: 6px;
-  background: rgba(51, 144, 236, 0.08);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 :global(html.dark) .reply-quote--embedded,
 :global(.dark) .reply-quote--embedded {
-  background: rgba(106, 178, 242, 0.12);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.14);
 }
 .reply-quote--embedded:hover {
-  background: rgba(51, 144, 236, 0.14);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
 }
 :global(html.dark) .reply-quote--embedded:hover,
 :global(.dark) .reply-quote--embedded:hover {
-  background: rgba(106, 178, 242, 0.18);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.2);
 }
 </style>

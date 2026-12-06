@@ -31,7 +31,7 @@
         class="flex items-center justify-between gap-2 px-4 h-12 flex-shrink-0 border-b border-black/[0.06] dark:border-white/[0.07]"
       >
         <div class="flex items-center gap-2.5 min-w-0">
-          <SolarIcon name="audioLinear" class="w-5 h-5 text-[#3390ec] flex-shrink-0" />
+          <SolarIcon name="audioLinear" class="w-5 h-5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" />
           <h3 class="text-[15px] font-bold text-gray-900 dark:text-gray-100 truncate">
             {{ $t('messenger.sharedMediaMusic') }}
           </h3>
@@ -66,7 +66,7 @@
           :key="track.id"
           class="playlist-row relative flex items-center gap-3 px-3.5 py-2.5 cursor-pointer transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
           :class="{
-            'is-active bg-[#3390ec]/[0.08] dark:bg-[#3390ec]/[0.14]': isActiveTrack(track),
+            'is-active bg-[rgba(var(--tg-blue-rgb),0.08)] dark:bg-[rgba(var(--tg-blue-rgb),0.14)]': isActiveTrack(track),
             'has-divider': idx < tracks.length - 1,
           }"
           @click="onRowClick(track)"
@@ -107,7 +107,7 @@
           <div class="flex-1 min-w-0">
             <div
               class="text-[13.5px] font-semibold truncate"
-              :class="isActiveTrack(track) ? 'text-[#3390ec] dark:text-[#6ab2f2]' : 'text-gray-900 dark:text-gray-100'"
+              :class="isActiveTrack(track) ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]' : 'text-gray-900 dark:text-gray-100'"
             >
               {{ trackTitle(track) }}
             </div>
@@ -176,9 +176,9 @@
             @pointerdown.stop.prevent="onScrubDown"
           >
             <div class="playlist-scrub-track relative w-full h-[3.5px] rounded-full bg-black/15 dark:bg-white/20">
-              <div class="h-full rounded-full bg-[#3390ec]" :style="{ width: `${bottomProgress * 100}%` }" />
+              <div class="h-full rounded-full bg-[var(--tg-blue)]" :style="{ width: `${bottomProgress * 100}%` }" />
               <span
-                class="playlist-scrub-thumb absolute top-1/2 w-3 h-3 rounded-full bg-[#3390ec] shadow -translate-x-1/2 -translate-y-1/2"
+                class="playlist-scrub-thumb absolute top-1/2 w-3 h-3 rounded-full bg-[var(--tg-blue)] shadow -translate-x-1/2 -translate-y-1/2"
                 :style="{ left: `${bottomProgress * 100}%` }"
               />
             </div>
@@ -195,7 +195,7 @@
             type="button"
             class="p-2 rounded-full transition"
             :class="playMode !== 'none'
-              ? 'text-[#3390ec] bg-[#3390ec]/10'
+              ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] bg-[rgba(var(--tg-blue-rgb),0.1)]'
               : 'text-[#707579] dark:text-[#8b98a5] hover:bg-black/[0.06] dark:hover:bg-white/10'"
             :title="$t('messenger.shuffle')"
             :aria-label="$t('messenger.shuffle')"
@@ -234,7 +234,7 @@
             <button
               v-else
               type="button"
-              class="w-11 h-11 rounded-full bg-[#3390ec] hover:bg-[#2b82d9] text-white flex items-center justify-center shadow-md active:scale-95 transition"
+              class="w-11 h-11 rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-active)] text-[var(--tg-on-accent,#fff)] flex items-center justify-center shadow-md active:scale-95 transition"
               :aria-label="snap.playing ? 'pause' : 'play'"
               @click.stop="toggleBottomPlay"
             >
@@ -488,6 +488,12 @@ export default {
       const dp = Number(this.snap.downloadProgress);
       return Number.isFinite(dp) && dp < 1 ? Math.round(dp * 100) : 0;
     },
+    storePlaylistMessages() {
+      const cid = this.conversationId ?? this.snap?.conversationId;
+      if (cid == null) return [];
+      const msgs = this.messengerStore?.messages || {};
+      return msgs[cid] || msgs[String(cid)] || [];
+    },
     menuStyle() {
       const vw = typeof window !== 'undefined' ? window.innerWidth : 400;
       const vh = typeof window !== 'undefined' ? window.innerHeight : 700;
@@ -514,6 +520,20 @@ export default {
         this.seedFromStore();
         this.loadInitial();
       }
+    },
+    storePlaylistMessages: {
+      deep: true,
+      handler(list) {
+        if (!Array.isArray(list)) return;
+        const cleared = list.some((m) => m?.type === 'system' && (m.system_kind === 'cleared' || m.meta?.event === 'history_cleared'));
+        if (!cleared) return;
+        const audio = list.filter((m) => m && m.type === 'audio' && !m.deleted && (m.meta?.url || m.meta?.local_url));
+        if (!audio.length) {
+          this.tracks = [];
+          this.hasMore = false;
+          this.menu.open = false;
+        }
+      },
     },
   },
   mounted() {
@@ -970,8 +990,8 @@ export default {
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  border: 2.5px solid rgba(51, 144, 236, 0.25);
-  border-top-color: #3390ec;
+  border: 2.5px solid rgba(var(--tg-blue-rgb, 51, 144, 236), 0.25);
+  border-top-color: var(--tg-blue, #3390ec);
   animation: playlist-spin 0.7s linear infinite;
 }
 .playlist-spinner--sm {

@@ -28,14 +28,14 @@
         name="messenger-contact-lookup"
         @keydown.enter.prevent="doLookup"
         :placeholder="$t('messenger.addContactPlaceholder')"
-        class="w-full px-4 py-3 text-sm rounded-2xl bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-yellow-400 focus:outline-none text-gray-800 dark:text-gray-100"
+        class="w-full px-4 py-3 text-sm rounded-2xl bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100"
         dir="auto"
       />
       <p v-if="message" class="mt-3 text-sm text-red-500">{{ message }}</p>
       <button
         @click="doLookup"
         :disabled="busy || identifier.trim().length < 2"
-        class="mt-4 w-full py-3 rounded-2xl bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-gray-900 font-bold text-sm transition flex items-center justify-center gap-2"
+        class="mt-4 w-full py-3 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] disabled:opacity-50 text-[var(--tg-on-accent,#fff)] font-bold text-sm transition flex items-center justify-center gap-2"
       >
         <svg v-if="busy" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
         {{ $t('messenger.continue') }}
@@ -46,7 +46,7 @@
     <template v-else-if="stage === 'found'">
       <div class="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-white/5 mb-4">
         <img v-if="foundUser?.profile_pic" :src="foundUser.profile_pic" class="w-12 h-12 rounded-full object-cover" />
-        <div v-else class="w-12 h-12 rounded-full bg-yellow-400 flex items-center justify-center text-gray-900 font-bold">{{ foundInitials }}</div>
+        <div v-else class="w-12 h-12 rounded-full bg-[var(--tg-blue)] flex items-center justify-center text-[var(--tg-on-accent,#fff)] font-bold">{{ foundInitials }}</div>
         <div class="min-w-0">
           <p class="text-sm font-bold text-gray-800 dark:text-gray-100 truncate">{{ foundName }}</p>
           <p v-if="foundUser?.username" class="text-xs text-gray-500 truncate">@{{ foundUser.username }}</p>
@@ -60,7 +60,7 @@
         type="text"
         name="messenger-contact-nickname"
         :placeholder="foundName"
-        class="w-full px-4 py-3 text-sm rounded-2xl bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-yellow-400 focus:outline-none text-gray-800 dark:text-gray-100"
+        class="w-full px-4 py-3 text-sm rounded-2xl bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100"
         dir="auto"
       />
       <p class="mt-1 text-xs text-gray-400">{{ $t('messenger.customNameHint') }}</p>
@@ -77,7 +77,7 @@
           type="button"
           @click="confirmAdd"
           :disabled="busy"
-          class="flex-[1.2] h-11 rounded-xl bg-[#3390ec] hover:bg-[#4ea4f5] disabled:opacity-50 text-white font-semibold text-[14px] transition active:scale-[.99]"
+          class="flex-[1.2] h-11 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] disabled:opacity-50 text-[var(--tg-on-accent,#fff)] font-semibold text-[14px] transition active:scale-[.99]"
         >
           {{ $t('messenger.saveContact') }}
         </button>
@@ -87,8 +87,8 @@
     <!-- Stage 3: not a member -> ask to invite -->
     <template v-else-if="stage === 'invite'">
       <div class="text-center py-2">
-        <div class="mx-auto w-12 h-12 rounded-full bg-yellow-50 dark:bg-yellow-900/20 flex items-center justify-center mb-3">
-          <svg class="w-6 h-6 text-yellow-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+        <div class="mx-auto w-12 h-12 rounded-full bg-[rgba(var(--tg-blue-rgb),0.1)] flex items-center justify-center mb-3">
+          <svg class="w-6 h-6 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
         </div>
         <p class="text-sm text-gray-700 dark:text-gray-200 font-bold">{{ $t('messenger.notMemberTitle') }}</p>
         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $t('messenger.notMemberInvite', { channel: $t('messenger.channel_' + inviteChannel) }) }}</p>
@@ -106,7 +106,7 @@
           type="button"
           @click="confirmInvite"
           :disabled="busy"
-          class="flex-[1.2] h-11 rounded-xl bg-[#3390ec] hover:bg-[#4ea4f5] disabled:opacity-50 text-white font-semibold text-[14px] transition flex items-center justify-center gap-2 active:scale-[.99]"
+          class="flex-[1.2] h-11 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] disabled:opacity-50 text-[var(--tg-on-accent,#fff)] font-semibold text-[14px] transition flex items-center justify-center gap-2 active:scale-[.99]"
         >
           <svg v-if="busy" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
           {{ $t('messenger.sendInvite') }}

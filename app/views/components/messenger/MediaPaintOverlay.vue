@@ -429,8 +429,8 @@ export default {
   width: 22px;
   height: 22px;
   border-radius: 999px;
-  background: #3390ec;
-  color: #fff;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
   font-size: 12px;
   font-weight: 700;
   display: flex;
@@ -471,7 +471,7 @@ export default {
   height: 18px;
   border-radius: 999px;
   background: #fff;
-  border: 2.5px solid #3390ec;
+  border: 2.5px solid var(--tg-blue, #3390ec);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   cursor: nwse-resize;
 }

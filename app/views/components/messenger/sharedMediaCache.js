@@ -12,3 +12,23 @@ export function sharedMediaCacheKey(cid, tab) {
 export function clearSharedMediaCache() {
   sharedMediaCache.clear();
 }
+
+/**
+ * Drop all cached SharedMediaSection tabs for one conversation and return the
+ * removed message/item records so downloaded media blobs can also be purged.
+ */
+export function clearConversationSharedMediaCache(cid) {
+  const removedItems = [];
+  if (cid == null) return removedItems;
+  const prefix = `${cid}:`;
+  const numPrefix = Number.isFinite(Number(cid)) ? `${Number(cid)}:` : prefix;
+  for (const [k, entry] of Array.from(sharedMediaCache.entries())) {
+    if (String(k).startsWith(prefix) || String(k).startsWith(numPrefix)) {
+      if (Array.isArray(entry?.items)) {
+        removedItems.push(...entry.items);
+      }
+      sharedMediaCache.delete(k);
+    }
+  }
+  return removedItems;
+}

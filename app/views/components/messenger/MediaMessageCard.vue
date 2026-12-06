@@ -1534,7 +1534,7 @@ export default {
 .media-placeholder {
   width: 100%;
   height: 100%;
-  background: linear-gradient(145deg, rgba(51, 144, 236, 0.22), rgba(15, 23, 42, 0.18));
+  background: linear-gradient(145deg, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22), rgba(15, 23, 42, 0.18));
 }
 .media-placeholder--video {
   background: linear-gradient(160deg, #1a2332, #2a3a4e);
@@ -1849,8 +1849,8 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  background: #3390ec;
+  color: var(--tg-on-accent, #fff);
+  background: var(--tg-blue, #3390ec);
   cursor: pointer;
   overflow: hidden;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
@@ -1861,10 +1861,10 @@ export default {
   transform: scale(0.94);
 }
 .media-card.is-mine .tg-play {
-  background: #2a8de3;
+  background: var(--tg-blue-active, #2a8de3);
 }
 .dark .media-card.is-mine .tg-play {
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
 }
 .tg-play.is-dl {
   background: rgba(15, 23, 42, 0.42);
@@ -1904,18 +1904,18 @@ export default {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  border: 1.6px solid rgba(51, 144, 236, 0.5);
+  border: 1.6px solid rgba(var(--tg-blue-rgb, 51, 144, 236), 0.5);
   opacity: 0;
   animation: tg-wave-out 1.65s cubic-bezier(0.22, 0.7, 0.3, 1) infinite;
 }
 .media-card.is-mine .tg-play-wave {
-  border-color: rgba(42, 141, 227, 0.55);
+  border-color: rgba(var(--tg-blue-rgb, 42, 141, 227), 0.55);
 }
 .dark .media-card.is-mine .tg-play-wave {
-  border-color: rgba(106, 178, 242, 0.55);
+  border-color: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.55);
 }
 .dark .media-card.is-other .tg-play-wave {
-  border-color: rgba(106, 178, 242, 0.5);
+  border-color: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.5);
 }
 .tg-play-wave:nth-child(2) {
   animation-delay: 0.55s;
@@ -2141,19 +2141,19 @@ export default {
   background: rgba(255, 255, 255, 0.28);
 }
 .voice-bar.played {
-  background: #1a7ad9;
+  background: var(--tg-blue-active, #1a7ad9);
 }
 .media-card--voice.is-mine .voice-bar.played {
-  background: #1a7ad9;
+  background: var(--tg-blue-out-fg, #1a7ad9);
 }
 .dark .media-card--voice.is-mine .voice-bar.played {
-  background: #6ab2f2;
+  background: var(--tg-blue-out-fg-dark, #6ab2f2);
 }
 .dark .media-card--voice.is-other .voice-bar {
   background: rgba(226, 232, 240, 0.38);
 }
 .dark .media-card--voice.is-other .voice-bar.played {
-  background: #6ab2f2;
+  background: var(--tg-blue-dark, #6ab2f2);
 }
 .voice-wave.is-scrubbing .voice-bar {
   transition: none;
@@ -2373,11 +2373,11 @@ export default {
 .music-seek-fill {
   height: 100%;
   border-radius: 999px;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   transition: width 0.08s linear;
 }
 .dark .music-seek-fill {
-  background: #6ab2f2;
+  background: var(--tg-blue-dark, #6ab2f2);
 }
 .music-seek.is-scrubbing .music-seek-fill {
   transition: none;
@@ -2388,13 +2388,13 @@ export default {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   transform: translate(-50%, -50%) scale(0.85);
   transition: transform 0.14s ease, left 0.08s linear;
   pointer-events: none;
 }
 .dark .music-seek-thumb {
-  background: #6ab2f2;
+  background: var(--tg-blue-dark, #6ab2f2);
 }
 .music-seek:hover .music-seek-thumb,
 .music-seek.is-scrubbing .music-seek-thumb {
@@ -2427,25 +2427,25 @@ export default {
   opacity: 0.55;
 }
 .music-bar.played {
-  background: #1a7ad9;
+  background: var(--tg-blue-active, #1a7ad9);
 }
 .media-card--audio.is-mine .music-bar {
   background: rgba(15, 23, 42, 0.4);
 }
 .media-card--audio.is-mine .music-bar.played {
-  background: #1a7ad9;
+  background: var(--tg-blue-out-fg, #1a7ad9);
 }
 .dark .music-bar {
   background: rgba(226, 232, 240, 0.38);
 }
 .dark .music-bar.played {
-  background: #6ab2f2;
+  background: var(--tg-blue-dark, #6ab2f2);
 }
 .dark .media-card--audio.is-mine .music-bar {
   background: rgba(255, 255, 255, 0.26);
 }
 .dark .media-card--audio.is-mine .music-bar.played {
-  background: #6ab2f2;
+  background: var(--tg-blue-out-fg-dark, #6ab2f2);
 }
 .music-wave.is-scrubbing .music-bar {
   transition: none;

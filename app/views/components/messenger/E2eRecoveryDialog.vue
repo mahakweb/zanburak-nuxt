@@ -25,7 +25,7 @@
         v-model="phrase"
         type="password"
         autocomplete="new-password"
-        class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]"
+        class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)]"
         :placeholder="$t('messenger.e2eRecoveryPlaceholder')"
         @keydown.enter.prevent="submit"
       />
@@ -37,7 +37,7 @@
           v-model="confirm"
           type="password"
           autocomplete="new-password"
-          class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]"
+          class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)]"
           :placeholder="$t('messenger.e2eRecoveryConfirmPlaceholder')"
           @keydown.enter.prevent="submit"
         />
@@ -47,7 +47,7 @@
 
       <button
         type="button"
-        class="mt-4 w-full h-11 rounded-xl bg-[#3390ec] text-white text-[15px] font-semibold disabled:opacity-60"
+        class="mt-4 w-full h-11 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[15px] font-semibold disabled:opacity-60 transition"
         :disabled="busy"
         @click="submit"
       >

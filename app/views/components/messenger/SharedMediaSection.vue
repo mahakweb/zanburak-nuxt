@@ -347,7 +347,7 @@ import { fileExtColor, fileExtension, formatBytes, formatDuration, parseAudioTit
 import { shapeUiDigits } from './appearance';
 import { playMediaTrack, subscribeMediaPlayer, toggleMediaPlayer, setMediaPlayerBuffering, updateMediaPlayerCover } from './mediaPlayer';
 import { subscribeMediaManager, getMediaTaskState, cancelMediaDownload } from './mediaManager';
-import { sharedMediaCache, sharedMediaCacheKey as cacheKey } from './sharedMediaCache';
+import { sharedMediaCache, sharedMediaCacheKey as cacheKey, clearConversationSharedMediaCache } from './sharedMediaCache';
 import { linkifyMessageBody, classifyMessageHref } from './messageLinks';
 import {
   downloadMedia,
@@ -544,9 +544,38 @@ export default {
       if (tab === 'links') return !!this.firstLink(m);
       return false;
     },
+    isClearSystemNote(m) {
+      if (!m || m.type !== 'system') return false;
+      if (m.system_kind === 'cleared' || m.meta?.event === 'history_cleared') return true;
+      if (typeof m.body === 'string') {
+        try { return JSON.parse(m.body)?.event === 'history_cleared'; } catch { return false; }
+      }
+      return false;
+    },
     syncFromStoreMessages(list) {
       const cid = this.conversationId;
       if (!cid || !Array.isArray(list)) return;
+      const clearNote = list.filter((m) => this.isClearSystemNote(m)).pop() || null;
+      const clearId = Number(clearNote?.id);
+      const hasEphemeralClear = !!(clearNote && String(clearNote.id || '').startsWith('sys_clear_'));
+      // If history was just cleared (only clear note left or cache evicted), wipe UI state immediately.
+      if (clearNote && (hasEphemeralClear || !sharedMediaCache.has(cacheKey(cid, this.tab)))) {
+        clearConversationSharedMediaCache(cid);
+        const postClear = Number.isFinite(clearId) && clearId > 0
+          ? list.filter((m) => Number(m?.id) > clearId)
+          : [];
+        this.items = postClear.filter((m) => this.matchesTab(m, this.tab));
+        this.hasMore = false;
+        this.previewUrls = {};
+        this.videoUrls = {};
+        this.extractedCovers = {};
+        this.failedCovers = {};
+        this.failedThumbs = {};
+        this.failedVideos = {};
+        this.frameCaptures = {};
+        if (this.viewer.open) this.viewer = { open: false, items: [], index: 0 };
+        return;
+      }
       const storeById = new Map();
       let minStoreId = Infinity;
       list.forEach((m) => {
@@ -564,9 +593,13 @@ export default {
         const maxCachedId = entry.items.reduce((mx, x) => Math.max(mx, Number(x.id) || 0), 0);
         const added = [];
         let changed = false;
-        // Update or remove deleted items that fall within the loaded store window
+        // Update or remove deleted/cleared items that fall within the loaded store window
         const kept = entry.items.filter((x) => {
           const id = Number(x.id);
+          if (Number.isFinite(clearId) && clearId > 0 && id <= clearId) {
+            changed = true;
+            return false;
+          }
           const inStore = storeById.get(id);
           if (inStore && inStore.deleted) {
             changed = true;
@@ -1457,11 +1490,11 @@ export default {
   color: #c5ccd3;
 }
 .sm-tab.is-active {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   background: transparent;
 }
 .dark .sm-tab.is-active {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
   background: transparent;
 }
 .sm-tab.is-active::after {
@@ -1673,8 +1706,11 @@ export default {
   color: #e14b66;
 }
 .sm-row-icon.is-link {
-  background: rgba(51, 144, 236, 0.12);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
+  color: var(--tg-blue, #3390ec);
+}
+.dark .sm-row-icon.is-link {
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .sm-row-icon.is-file {
   color: #fff;
@@ -1696,10 +1732,10 @@ export default {
   gap: 10px;
 }
 .sm-row--media.is-active {
-  background: rgba(51, 144, 236, 0.08);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
 }
 .dark .sm-row--media.is-active {
-  background: rgba(51, 144, 236, 0.14);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
 }
 .sm-media-btn {
   position: relative;
@@ -1716,8 +1752,8 @@ export default {
   cursor: pointer;
 }
 .sm-media-btn.is-audio {
-  background: linear-gradient(135deg, #3390ec, #2563eb);
-  color: #fff;
+  background: linear-gradient(135deg, var(--tg-blue, #3390ec), var(--tg-blue-active, #2563eb));
+  color: var(--tg-on-accent, #fff);
 }
 .sm-media-btn.is-voice {
   background: rgba(255, 45, 85, 0.1);
@@ -1751,10 +1787,10 @@ export default {
   to { transform: rotate(360deg); }
 }
 .sm-row-title.is-active-track {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .dark .sm-row-title.is-active-track {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .sm-row-cover {
   width: 100%;
@@ -1786,10 +1822,10 @@ export default {
   color: #f2f4f6;
 }
 .sm-row-title.is-link {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .dark .sm-row-title.is-link {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .sm-row-sub {
   margin-top: 1px;
@@ -1858,8 +1894,12 @@ export default {
 .sm-eye-inline:hover,
 .group:hover .sm-eye-inline {
   opacity: 1;
-  color: #3390ec;
-  background: rgba(51, 144, 236, 0.1);
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
+}
+.dark .sm-eye-inline:hover,
+.dark .group:hover .sm-eye-inline {
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 
 .hide-scrollbar {

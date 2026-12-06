@@ -48,7 +48,7 @@
           inputmode="search"
           enterkeyhint="search"
           :placeholder="$t('messenger.searchContacts')"
-          class="w-full rtl:pr-9 ltr:pl-9 pe-9 py-2 text-[13px] rounded-full bg-white dark:bg-[#17212b] shadow-sm ring-1 ring-black/[0.04] dark:ring-white/[0.06] border-0 focus:ring-2 focus:ring-[#3390ec]/30 focus:outline-none text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
+          class="w-full rtl:pr-9 ltr:pl-9 pe-9 py-2 text-[13px] rounded-full bg-white dark:bg-[#17212b] shadow-sm ring-1 ring-black/[0.04] dark:ring-white/[0.06] border-0 focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] focus:outline-none text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
         />
         <button
           v-if="query"
@@ -82,7 +82,7 @@
               :class="[
                 'w-full flex items-center gap-2.5 py-1.5 ps-3 pe-3 hover:bg-black/[0.04] dark:hover:bg-white/5 transition cursor-pointer select-none',
                 idx < filteredContacts.length - 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : '',
-                isSelected(userKey(ct.contact_user)) ? 'bg-[#3390ec]/8 dark:bg-[#3390ec]/15' : '',
+                isSelected(userKey(ct.contact_user)) ? 'bg-[rgba(var(--tg-blue-rgb),0.08)] dark:bg-[rgba(var(--tg-blue-rgb),0.15)]' : '',
               ]"
               @click="toggleUser(ct.contact_user)"
               @keydown.enter.prevent="toggleUser(ct.contact_user)"
@@ -102,9 +102,9 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1">
                   <span class="text-[13px] font-medium text-gray-900 dark:text-gray-100 truncate leading-snug">{{ ct.name }}</span>
-                  <svg v-if="ct.is_favorite" class="w-2.5 h-2.5 text-[#3390ec] flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                  <svg v-if="ct.is_favorite" class="w-2.5 h-2.5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
                 </div>
-                <div class="text-[12px] truncate leading-snug" :class="ct.contact_user?.is_online ? 'text-[#3390ec]' : 'text-[#a2acb4]'">
+                <div class="text-[12px] truncate leading-snug" :class="ct.contact_user?.is_online ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]' : 'text-[#a2acb4]'">
                   {{ presenceLabel(ct.contact_user) }}
                 </div>
               </div>
@@ -681,11 +681,11 @@ export default {
 }
 
 .conv-row.is-selected {
-  background: rgba(51, 144, 236, 0.08);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
 }
 
 .dark .conv-row.is-selected {
-  background: rgba(51, 144, 236, 0.15);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.15);
 }
 
 .fwd-check {
@@ -710,8 +710,8 @@ export default {
 }
 
 .fwd-check.is-on {
-  background: #3390ec;
-  border-color: #3390ec;
+  background: var(--tg-blue, #3390ec);
+  border-color: var(--tg-blue, #3390ec);
 }
 
 .tg-card {
@@ -769,7 +769,7 @@ export default {
 }
 
 .conv-row-preview.is-typing {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   font-weight: 500;
 }
 
@@ -782,7 +782,7 @@ export default {
 }
 
 .dark .conv-row-preview.is-typing {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 
 .conv-typing-text {
@@ -850,7 +850,7 @@ export default {
   letter-spacing: 0;
   white-space: nowrap;
   border-radius: 999px;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   color: #fff;
   transform: none;
 }
@@ -896,12 +896,12 @@ export default {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 14px rgba(51, 144, 236, 0.35);
+  box-shadow: 0 4px 14px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35);
   transition: transform 0.12s ease, opacity 0.12s ease;
 }
 

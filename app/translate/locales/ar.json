@@ -1511,7 +1511,7 @@
   "messenger.copied": "Copied",
   "messenger.copy": "Copy text",
   "messenger.copyLink": "Copy link",
-  "messenger.copyProfileLink": "Copy profile link",
+  "messenger.copyProfileLink": "نسخ رابط الملف الشخصي",
   "messenger.coverCropHint": "Adjust the cover area; a 3×1 ratio is recommended.",
   "messenger.coverEditTitle": "Edit cover",
   "messenger.create": "Create",
@@ -3377,5 +3377,11 @@
   "panel.financial.installmentMobileWarningTitle": "تطابق رقم الجوال مع حساب ديجي بي",
   "panel.financial.installmentMobileWarningRegistered": "رقم الجوال المسجل في زنبورك:",
   "panel.financial.installmentMobileWarningDesc": "لاستخدام رصيد أو تقسيط ديجي بي، يجب أن يتطابق رقم جوالك المسجل في زنبورك مع رقم الحساب المفعل في ديجي بي.",
-  "panel.financial.installmentIneligibleNotice": "تحتوي هذه الفاتورة على عناصر غير مؤهلة للتقسيط. يرجى اختيار بوابة مصرفية مباشرة."
+  "panel.financial.installmentIneligibleNotice": "تحتوي هذه الفاتورة على عناصر غير مؤهلة للتقسيط. يرجى اختيار بوابة مصرفية مباشرة.",
+  "messenger.qrCode": "رمز QR",
+  "messenger.qrScanHint": "امسح هذا الرمز لفتح ملفي الشخصي",
+  "messenger.qrSetUsernameHint": "عيّن اسم مستخدم أولاً للحصول على رمز QR الخاص بك.",
+  "messenger.qrSaved": "تم حفظ رمز QR",
+  "messenger.shareQrCode": "مشاركة رمز QR",
+  "messenger.linkCopied": "تم نسخ الرابط"
 }

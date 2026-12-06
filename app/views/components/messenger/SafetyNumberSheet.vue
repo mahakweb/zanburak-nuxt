@@ -27,7 +27,7 @@
         <button
           v-if="changed && fingerprint"
           type="button"
-          class="w-full text-[13px] rounded-xl bg-[#3390ec] text-white py-2.5 font-medium"
+          class="w-full text-[13px] rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] py-2.5 font-medium transition"
           @click="confirmVerified"
         >
           مقایسه کردم — تأیید

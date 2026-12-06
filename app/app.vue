@@ -62,7 +62,7 @@ useHead(computed(() => {
 }))
 
 function isMessengerPath(path) {
-  return String(path || '').startsWith('/messenger')
+  return /^(?:\/[a-z]{2}(?:-[a-z]{2})?)?(?:\/panel)?\/messenger(?:\/|$)/i.test(String(path || ''))
 }
 
 function messengerUserId() {

@@ -657,7 +657,7 @@ export default {
   --stk-surface-hover: rgba(15, 23, 42, 0.1);
   --stk-input-bg: rgba(15, 23, 42, 0.05);
   --stk-handle: rgba(15, 23, 42, 0.22);
-  --stk-accent: #3390ec;
+  --stk-accent: var(--tg-blue, #3390ec);
   width: min(100%, 440px);
   max-height: 90vh;
   overflow-y: auto;
@@ -680,7 +680,7 @@ export default {
   --stk-surface-hover: rgba(255, 255, 255, 0.16);
   --stk-input-bg: rgba(0, 0, 0, 0.24);
   --stk-handle: rgba(255, 255, 255, 0.28);
-  --stk-accent: #6ab2f2;
+  --stk-accent: var(--tg-blue-dark, #6ab2f2);
   box-shadow: 0 -14px 46px rgba(0, 0, 0, 0.55);
 }
 .stk-handle{width:38px;height:4px;border-radius:99px;background:var(--stk-handle);margin:4px auto 8px}
@@ -690,8 +690,8 @@ export default {
 .stk-glass:hover{background:var(--stk-surface-hover)}
 .stk-glass:active{transform:scale(.96)}
 .stk-action{height:34px;padding:0 12px;border-radius:11px;font-weight:700;font-size:12.5px;white-space:nowrap}
-.stk-save{background:#3390ec;border-color:#3390ec;color:#fff;display:inline-flex;align-items:center;gap:6px}
-.stk-save:hover{background:#4ea4f5}
+.stk-save{background:var(--tg-blue,#3390ec);border-color:var(--tg-blue,#3390ec);color:var(--tg-on-accent,#fff);display:inline-flex;align-items:center;gap:6px}
+.stk-save:hover{background:var(--tg-blue-hover,#4ea4f5)}
 .stk-save:disabled{opacity:.65;cursor:not-allowed}
 .stk-spin{width:13px;height:13px;border-radius:999px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:stk-spin .75s linear infinite}
 @keyframes stk-spin{to{transform:rotate(360deg)}}
@@ -721,16 +721,16 @@ export default {
   #eef2f6}
 .stk-canvas{width:100%;height:100%;touch-action:none;background:transparent}
 .stk-canvas.is-drawing{cursor:crosshair}
-.stk-crop{position:absolute;border:2px dashed #3390ec;box-shadow:0 0 0 200vmax rgba(0,0,0,.35);pointer-events:none}
+.stk-crop{position:absolute;border:2px dashed var(--tg-blue,#3390ec);box-shadow:0 0 0 200vmax rgba(0,0,0,.35);pointer-events:none}
 .stk-tools{display:flex;justify-content:center;gap:8px;padding:6px 4px 10px}
 .stk-tool{width:42px;height:42px;border-radius:999px;display:grid;place-items:center;color:var(--stk-fg)}
 .stk-tool svg{width:19px;height:19px;display:block}
-.stk-tool.is-active{border-color:#3390ec;background:#3390ec;color:#fff;box-shadow:0 3px 12px rgba(51,144,236,.35)}
+.stk-tool.is-active{border-color:var(--tg-blue,#3390ec);background:var(--tg-blue,#3390ec);color:var(--tg-on-accent,#fff);box-shadow:0 3px 12px rgba(var(--tg-blue-rgb,51,144,236),.35)}
 .stk-submenu{min-height:56px;display:flex;align-items:center;justify-content:center;padding:0 4px 10px}
 .stk-controls-col{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(390px,92vw)}
 .stk-swatches,.stk-presets{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .stk-swatch{width:24px;height:24px;border:2px solid transparent;border-radius:50%;box-shadow:0 0 0 1px var(--stk-border);padding:0}
-.stk-swatch.active{border-color:#fff;box-shadow:0 0 0 3px rgba(51,144,236,.65)}
+.stk-swatch.active{border-color:#fff;box-shadow:0 0 0 3px rgba(var(--tg-blue-rgb,51,144,236),.65)}
 .stk-swatch-picker{position:relative;display:grid;place-items:center;background:var(--stk-surface);color:var(--stk-accent);overflow:hidden}
 .stk-swatch-picker input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .stk-swatch-picker svg{width:12px;height:12px;pointer-events:none}
@@ -741,20 +741,20 @@ export default {
 .stk-slider-track input{position:relative;z-index:2;width:100%;height:28px;margin:0;appearance:none;background:transparent;cursor:pointer}
 .stk-slider-track input::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:var(--stk-surface)}
 .stk-slider-track input::-moz-range-track{height:6px;border-radius:99px;background:var(--stk-surface)}
-.stk-slider-track input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:linear-gradient(180deg,#8fd0ff,#3390ec);border:2px solid #fff;box-shadow:0 4px 12px rgba(51,144,236,.45)}
-.stk-slider-track input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#8fd0ff,#3390ec);border:2px solid #fff;box-shadow:0 4px 12px rgba(51,144,236,.45)}
-.stk-slider-fill{position:absolute;left:0;top:50%;transform:translateY(-50%);height:6px;border-radius:99px;background:linear-gradient(90deg,#4aa8f0,#7fd0ff);pointer-events:none;z-index:1;max-width:100%}
+.stk-slider-track input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:linear-gradient(180deg,var(--tg-blue-hover,#8fd0ff),var(--tg-blue,#3390ec));border:2px solid #fff;box-shadow:0 4px 12px rgba(var(--tg-blue-rgb,51,144,236),.45)}
+.stk-slider-track input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,var(--tg-blue-hover,#8fd0ff),var(--tg-blue,#3390ec));border:2px solid #fff;box-shadow:0 4px 12px rgba(var(--tg-blue-rgb,51,144,236),.45)}
+.stk-slider-fill{position:absolute;left:0;top:50%;transform:translateY(-50%);height:6px;border-radius:99px;background:linear-gradient(90deg,var(--tg-blue,#4aa8f0),var(--tg-blue-dark,#7fd0ff));pointer-events:none;z-index:1;max-width:100%}
 .stk-slider-fill.is-center{left:0}
 .stk-slider output{min-width:28px;text-align:center;color:var(--stk-accent);font-variant-numeric:tabular-nums}
 .stk-preset{min-width:44px;height:34px;border:1px solid var(--stk-border);border-radius:10px;background:var(--stk-surface);color:var(--stk-fg);padding:0 10px;font-size:12px;font-weight:600;display:grid;place-items:center}
 .stk-preset svg{width:18px;height:18px}
-.stk-preset.active{background:#3390ec;border-color:#3390ec;color:#fff}
+.stk-preset.active{background:var(--tg-blue,#3390ec);border-color:var(--tg-blue,#3390ec);color:var(--tg-on-accent,#fff)}
 .stk-rotate-panel{display:flex;align-items:center;gap:10px;width:min(420px,94vw)}
 .stk-rotate-step{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex-shrink:0}
 .stk-rotate-step svg{width:18px;height:18px}
 .stk-dial{width:56px;height:56px;flex-shrink:0}
 .stk-dial-ring{fill:none;stroke:var(--stk-surface);stroke-width:6}
-.stk-dial-progress{fill:none;stroke:#3390ec;stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
+.stk-dial-progress{fill:none;stroke:var(--tg-blue,#3390ec);stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
 .stk-dial-needle{stroke:var(--stk-accent);stroke-width:3;stroke-linecap:round}
 .stk-dial-hub{fill:var(--stk-fg)}
 .stk-hidden{display:none}

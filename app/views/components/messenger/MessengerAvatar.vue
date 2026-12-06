@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="saved"
-    :class="['relative flex-shrink-0 rounded-full flex items-center justify-center bg-gradient-to-br from-[#3390ec] to-[#5eb3f6] text-white', sizeClass]"
+    :class="['relative flex-shrink-0 rounded-full flex items-center justify-center bg-gradient-to-br from-[var(--tg-blue)] to-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)]', sizeClass]"
   >
     <svg :class="iconClass" fill="currentColor" viewBox="0 0 24 24"><path d="M6 3a2 2 0 00-2 2v15.382a.5.5 0 00.724.447L12 17.5l7.276 3.329A.5.5 0 0020 20.382V5a2 2 0 00-2-2H6z"/></svg>
   </div>

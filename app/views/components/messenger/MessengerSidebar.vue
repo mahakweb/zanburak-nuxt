@@ -120,7 +120,7 @@
               tabindex="0"
               :aria-hidden="!searchExpanded"
               :placeholder="$t('messenger.searchEverywhere')"
-              class="messenger-search-input messenger-search-expand-input w-full h-10 rtl:pr-9 ltr:pl-9 pe-9 text-[13px] rounded-full bg-white dark:bg-[#17212b] border-0 focus:outline-none text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
+              class="messenger-search-input messenger-search-expand-input w-full h-10 rtl:pr-9 ltr:pl-9 pe-9 text-[13px] rounded-full bg-white dark:bg-[#17212b] border-0 focus:outline-none focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.35)] text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
               @input="onSearchInput"
               @keydown.esc.prevent="collapseSearch"
             />
@@ -145,7 +145,7 @@
         :aria-label="$t('messenger.lockNow')"
         @click="lockNow"
       >
-        <SolarIcon name="lockBold" class="w-5 h-5" />
+        <SolarIcon :name="appLocked ? 'lockBold' : 'lockUnlockedBold'" class="w-5 h-5" />
       </button>
 
       <div v-if="!searchExpanded" ref="headerMenuWrap" class="relative flex-shrink-0">
@@ -254,7 +254,7 @@
                 <p class="tg-empty-block__hint">{{ $t("messenger.contactOnboardingRetryHint") }}</p>
                 <button
                   type="button"
-                  class="mt-4 px-5 py-2.5 rounded-xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[14px] font-semibold transition active:scale-[.98]"
+                  class="mt-4 px-5 py-2.5 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[14px] font-semibold transition active:scale-[.98]"
                   @click="retryContactImport"
                 >
                   {{ $t("messenger.contactOnboardingRetry") }}
@@ -417,7 +417,7 @@
         <button
           v-show="fabVisible"
           type="button"
-          class="absolute bottom-5 rtl:left-5 ltr:right-5 w-14 h-14 rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white shadow-lg active:scale-95 transition flex items-center justify-center z-20"
+          class="absolute bottom-5 rtl:left-5 ltr:right-5 w-14 h-14 rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] shadow-lg active:scale-95 transition flex items-center justify-center z-20"
           :title="$t('messenger.contacts')"
           @click.stop="openContacts"
         >
@@ -812,7 +812,7 @@ import {
 } from "./searchHelpers";
 import { peerDisplayName, conversationPartner } from "@/utils/messengerPeerName";
 import { cachedSidebarSnippet } from "@/utils/messengerSidebarPreview";
-import { subscribeAppLock, lockAppNow, isAppLockEnabled } from "./appLock";
+import { subscribeAppLock, lockAppNow, isAppLockEnabled, isAppLocked } from "./appLock";
 import { LOCKED_PLACEHOLDER } from "@/crypto/messenger";
 import { LONG_PRESS_MS } from "./motion";
 import {
@@ -919,6 +919,7 @@ export default {
       fabVisible: true,
       lastScrollTop: 0,
       appLockEnabled: isAppLockEnabled(),
+      appLocked: isAppLocked(),
       unsubAppLock: null,
       onboardingSkipped: isContactOnboardingSkipped(),
       syncedContactsReady: false,
@@ -1142,8 +1143,10 @@ export default {
       this.syncThemeDark,
     );
     this.appLockEnabled = isAppLockEnabled();
+    this.appLocked = isAppLocked();
     this.unsubAppLock = subscribeAppLock((snap) => {
       this.appLockEnabled = !!snap.enabled;
+      this.appLocked = !!snap.locked;
     });
     this.ensureSyncedContacts();
   },
@@ -2138,12 +2141,12 @@ export default {
 }
 
 .conv-row.is-active {
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
 }
 
 .conv-row.is-active:hover,
 .conv-row.is-active:active {
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
 }
 
 .conv-row.is-active.has-divider::after {
@@ -2245,12 +2248,12 @@ export default {
 }
 
 .conv-row-time.is-unread {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   font-weight: 600;
 }
 
 .dark .conv-row-time.is-unread {
-  color: #6ab3f3;
+  color: var(--tg-blue-dark, #6ab3f3);
 }
 
 .conv-row.is-active .conv-row-time,
@@ -2293,16 +2296,16 @@ export default {
   flex-shrink: 0;
   width: 14px;
   height: 14px;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .conv-preview-label {
   flex-shrink: 0;
   font-weight: 600;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .conv-preview-label.is-sticker,
 .conv-preview-label.is-gif {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .conv-preview-sep {
   flex-shrink: 0;
@@ -2314,7 +2317,7 @@ export default {
 }
 .dark .conv-preview-ico,
 .dark .conv-preview-label {
-  color: #6ab3f3;
+  color: var(--tg-blue-dark, #6ab3f3);
 }
 .conv-row.is-active .conv-preview-ico,
 .conv-row.is-active .conv-preview-label {
@@ -2338,7 +2341,7 @@ export default {
 }
 
 .conv-row-preview.is-typing {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   font-weight: 500;
 }
 .conv-row-preview.is-typing.is-recording_voice {
@@ -2360,7 +2363,7 @@ export default {
 }
 
 .dark .conv-row-preview.is-typing {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .dark .conv-row-preview.is-typing.is-recording_voice {
   color: #f87171;
@@ -2438,7 +2441,10 @@ export default {
 }
 
 .conv-row-ticks.is-read {
-  color: #4fc3f7;
+  color: var(--tg-blue, #3390ec);
+}
+.dark .conv-row-ticks.is-read {
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 
 .conv-row.is-active .conv-row-ticks {
@@ -2469,9 +2475,9 @@ export default {
   letter-spacing: 0;
   white-space: nowrap;
   border-radius: 10px;
-  background: #3390ec;
-  color: #fff;
-  box-shadow: 0 1px 2px rgba(51, 144, 236, 0.22);
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
+  box-shadow: 0 1px 2px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
   /* Never scale down under flex pressure */
   transform: none;
 }
@@ -2490,7 +2496,7 @@ export default {
 /* Active row: keep unread blue; muted stays grayscale (not translucent white) */
 .conv-row.is-active .conv-row-badge:not(.is-muted) {
   background: rgba(255, 255, 255, 0.92);
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 
 .conv-row.is-active .conv-row-badge.is-muted {
@@ -2564,7 +2570,7 @@ export default {
   font-size: 18px;
   font-weight: 700;
   line-height: 1.3;
-  background: linear-gradient(120deg, #1d75d8 0%, #3390ec 45%, #2aabee 75%, #1d75d8 100%);
+  background: linear-gradient(120deg, var(--tg-blue-active, #1d75d8) 0%, var(--tg-blue, #3390ec) 45%, var(--tg-blue-hover, #2aabee) 75%, var(--tg-blue-active, #1d75d8) 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2573,7 +2579,7 @@ export default {
 }
 
 .dark .messenger-brand-wordmark__text {
-  background: linear-gradient(120deg, #6ab2f2 0%, #93c5fd 45%, #38bdf8 75%, #6ab2f2 100%);
+  background: linear-gradient(120deg, var(--tg-blue-dark, #6ab2f2) 0%, var(--tg-blue-out-fg-dark, #93c5fd) 45%, var(--tg-blue-hover, #38bdf8) 75%, var(--tg-blue-dark, #6ab2f2) 100%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2664,15 +2670,15 @@ export default {
   width: 26px;
   height: 26px;
   border-radius: 9999px;
-  color: #3390ec;
-  background: rgba(51, 144, 236, 0.12);
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
   transition: background-color 160ms ease, transform 160ms ease, opacity 160ms ease;
   flex-shrink: 0;
   cursor: pointer;
 }
 
 .messenger-retry-btn:hover {
-  background: rgba(51, 144, 236, 0.22);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
 }
 
 .messenger-retry-btn:active {
@@ -2680,12 +2686,12 @@ export default {
 }
 
 .dark .messenger-retry-btn {
-  color: #60b4ff;
-  background: rgba(96, 180, 255, 0.14);
+  color: var(--tg-blue-dark, #60b4ff);
+  background: rgba(var(--tg-blue-rgb, 96, 180, 255), 0.16);
 }
 
 .dark .messenger-retry-btn:hover {
-  background: rgba(96, 180, 255, 0.24);
+  background: rgba(var(--tg-blue-rgb, 96, 180, 255), 0.26);
 }
 
 .messenger-retry-btn.is-spinning svg {
@@ -2810,7 +2816,7 @@ export default {
 }
 
 .msg-global-search-hit {
-  background: rgba(51, 144, 236, 0.28);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28);
   color: inherit;
   border-radius: 2px;
   padding: 0 1px;
@@ -2829,6 +2835,6 @@ export default {
 
 :global(.dark) .msg-global-search-hit,
 .dark .msg-global-search-hit {
-  background: rgba(106, 178, 242, 0.35);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.35);
 }
 </style>

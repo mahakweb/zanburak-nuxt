@@ -38,7 +38,7 @@
         <button
           v-if="showAvatar && avatarUser && !isOwnAvatar"
           type="button"
-          class="msg-avatar-btn block leading-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3390ec]"
+          class="msg-avatar-btn block leading-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tg-blue)]"
           @click.stop="$emit('avatar-click', avatarUser?.id != null ? avatarUser : { ...avatarUser, id: avatarUser?.user_id })"
         >
           <MessengerAvatar :user="avatarUser" size="xs" />
@@ -567,12 +567,12 @@ export default {
 }
 /* Selection overlay — shared Telegram-like rail (no layout shift) */
 .msg-select-tint {
-  background: rgba(51, 144, 236, 0.12);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
   z-index: 0;
   transition: opacity var(--tg-dur-fast, 140ms) var(--tg-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .dark .msg-select-tint {
-  background: rgba(106, 178, 242, 0.14);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.16);
 }
 .msg-select-circle {
   position: absolute;

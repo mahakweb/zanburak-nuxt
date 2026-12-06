@@ -30,8 +30,8 @@
             :aria-selected="activeCategory === cat"
             class="messenger-emoji-picker__tab flex-none flex items-center justify-center relative transition-colors"
             :class="activeCategory === cat
-              ? 'is-active text-[#3390ec] dark:text-[#6ab2f2]'
-              : 'text-[#707579] dark:text-[#8b98a5] hover:text-[#3390ec]/80 dark:hover:text-[#6ab2f2]/80'"
+              ? 'is-active text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]'
+              : 'text-[#707579] dark:text-[#8b98a5] hover:text-[var(--tg-blue)]/80 dark:hover:text-[var(--tg-blue-dark)]/80'"
             :title="categoryLabel(cat)"
             @pointerdown.prevent
             @mouseenter="onCatHover(cat, $event)"
@@ -39,15 +39,7 @@
             @click.stop.prevent="selectCategory(cat)"
           >
             <span class="messenger-emoji-picker__tab-icon select-none" aria-hidden="true">
-              <img
-                :src="emojiImgUrl(iconFor(cat))"
-                :alt="iconFor(cat)"
-                class="tg-emoji-img tg-emoji-img--tab"
-                loading="lazy"
-                decoding="async"
-                draggable="false"
-                @error="onEmojiImgError($event, iconFor(cat))"
-              />
+              <SolarIcon :name="iconFor(cat)" class="messenger-emoji-picker__tab-svg" />
             </span>
             <span
               v-if="activeCategory === cat"
@@ -127,7 +119,7 @@
         </div>
         <button
           type="button"
-          class="messenger-emoji-picker__gif-add flex-shrink-0 h-9 px-2.5 rounded-xl text-[12px] font-semibold text-[#3390ec] dark:text-[#6ab2f2] bg-[#3390ec]/10 hover:bg-[#3390ec]/15"
+          class="messenger-emoji-picker__gif-add flex-shrink-0 h-9 px-2.5 rounded-xl text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] bg-[rgba(var(--tg-blue-rgb),0.1)] hover:bg-[rgba(var(--tg-blue-rgb),0.16)]"
           @pointerdown.prevent
           @click.stop.prevent="openGifFilePicker"
         >
@@ -218,7 +210,7 @@
           <button
             v-if="packViewCanEditIcon"
             type="button"
-            class="text-[11px] font-semibold text-[#3390ec] px-1.5 py-1 rounded-lg hover:bg-[#3390ec]/10 flex-shrink-0"
+            class="text-[11px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] px-1.5 py-1 rounded-lg hover:bg-[rgba(var(--tg-blue-rgb),0.1)] flex-shrink-0"
             @pointerdown.prevent
             @click.stop.prevent="pickPackIcon"
           >
@@ -387,7 +379,7 @@
               <p class="text-[12px] text-[#8b98a5] mt-1">{{ stickerEmptyHint }}</p>
               <button
                 type="button"
-                class="mt-3 px-4 py-2 rounded-xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[12px] font-semibold shadow-sm active:scale-95 transition"
+                class="mt-3 px-4 py-2 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[12px] font-semibold shadow-sm active:scale-95 transition"
                 @pointerdown.prevent
                 @click.stop.prevent="$emit('compose-stickers')"
               >
@@ -568,20 +560,6 @@
     <!-- Bottom glass dock: floats over content (Telegram) — width hug, centered -->
     <div v-else class="messenger-emoji-picker__dock">
       <button
-        v-if="mode === 'emoji'"
-        type="button"
-        class="messenger-emoji-picker__backspace-pill"
-        :title="backspaceLabel"
-        :aria-label="backspaceLabel"
-        @pointerdown.stop.prevent="onBackspaceDown"
-        @pointerup.stop.prevent="onBackspaceUp"
-        @pointerleave="onBackspaceLeave"
-        @pointercancel="onBackspaceCancel"
-        @contextmenu.prevent
-      >
-        <SolarIcon name="backspace" />
-      </button>
-      <button
         v-if="mode === 'stickers'"
         type="button"
         class="messenger-emoji-picker__settings-pill"
@@ -610,6 +588,20 @@
           {{ m.label }}
         </button>
       </div>
+      <button
+        v-if="mode === 'emoji'"
+        type="button"
+        class="messenger-emoji-picker__backspace-pill"
+        :title="backspaceLabel"
+        :aria-label="backspaceLabel"
+        @pointerdown.stop.prevent="onBackspaceDown"
+        @pointerup.stop.prevent="onBackspaceUp"
+        @pointerleave="onBackspaceLeave"
+        @pointercancel="onBackspaceCancel"
+        @contextmenu.prevent
+      >
+        <SolarIcon name="backspace" />
+      </button>
     </div>
 
     <StickerSettingsSheet
@@ -666,16 +658,16 @@ const CATEGORY_ORDER = [
 ];
 
 const CATEGORY_ICONS = {
-  'Frequently used': '🕒',
-  Smileys: '😀',
-  People: '👋',
-  Nature: '🐶',
-  Foods: '🍔',
-  Activity: '⚽',
-  Places: '✈️',
-  Objects: '💡',
-  Symbols: '❤️',
-  Flags: '🏳️',
+  'Frequently used': 'catRecent',
+  Smileys: 'catSmileys',
+  People: 'catPeople',
+  Nature: 'catNature',
+  Foods: 'catFoods',
+  Activity: 'catActivity',
+  Places: 'catPlaces',
+  Objects: 'catObjects',
+  Symbols: 'catSymbols',
+  Flags: 'catFlags',
 };
 
 const RECENT_KEY = 'messenger-recent-emojis';
@@ -1420,7 +1412,7 @@ export default {
       }
     },
     iconFor(cat) {
-      return CATEGORY_ICONS[cat] || '😀';
+      return CATEGORY_ICONS[cat] || 'catSmileys';
     },
     categoryLabel(cat) {
       const key = `messenger.emojiCategory.${cat.replace(/\s+/g, '')}`;
@@ -1809,10 +1801,10 @@ export default {
   color: #8b98a5;
 }
 :global(.dark) .messenger-emoji-picker__bottom-tab.is-active {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 :global(.dark) .messenger-emoji-picker__bottom-tab.is-active::after {
-  background: #6ab2f2;
+  background: var(--tg-blue-dark, #6ab2f2);
 }
 :global(.dark) .messenger-emoji-picker__settings-btn,
 :global(.dark) .messenger-emoji-picker__bottom-backspace {
@@ -1865,40 +1857,44 @@ export default {
 }
 
 .messenger-emoji-picker__cell:hover {
-  background-color: rgba(51, 144, 236, 0.08);
+  background-color: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
 }
 
 .messenger-emoji-picker__cell:active {
   transform: scale(1.18);
-  background-color: rgba(51, 144, 236, 0.14);
+  background-color: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
 }
 
 .messenger-emoji-picker__tab {
-  height: 40px;
-  min-width: 44px;
+  height: 32px;
+  min-width: 36px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .messenger-emoji-picker__tab.is-active {
-  background: rgba(51, 144, 236, 0.12);
+  background: transparent;
 }
 .messenger-emoji-picker__tab-indicator {
   position: absolute;
-  inset-inline: 10px;
-  bottom: 3px;
+  inset-inline: 8px;
+  bottom: 1px;
   height: 2px;
   border-radius: 999px;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
 }
 .dark .messenger-emoji-picker__tab-indicator {
-  background: #6ab2f2;
+  background: var(--tg-blue-dark, #6ab2f2);
 }
 
-/* Floating glass category / pack tabs — rounded, inset from panel edges */
+/* Floating glass category / pack tabs — compact Telegram proportions */
 .messenger-emoji-picker__tabs-shell {
   flex-shrink: 0;
-  padding: 6px 8px 4px;
+  padding: 4px 8px 2px;
   background: transparent;
   z-index: 5;
 }
@@ -1909,28 +1905,26 @@ export default {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
   cursor: grab;
-  border-radius: 14px;
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  background: rgba(247, 248, 249, 0.72);
-  backdrop-filter: blur(18px) saturate(1.45);
-  -webkit-backdrop-filter: blur(18px) saturate(1.45);
-  box-shadow:
-    0 4px 16px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  border-radius: 12px;
+  border: none;
+  outline: none;
+  background: rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(22px) saturate(1.55);
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
   gap: 1px;
-  padding: 2px;
+  padding: 0 3px;
 }
 .dark .messenger-emoji-picker__tabs,
 :global(.dark) .messenger-emoji-picker__tabs {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(14, 22, 33, 0.62);
-  box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: none;
+  outline: none;
+  background: rgba(28, 38, 50, 0.56);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 .dark .messenger-emoji-picker__tab.is-active,
 :global(.dark) .messenger-emoji-picker__tab.is-active {
-  background: rgba(51, 144, 236, 0.18);
+  background: transparent;
 }
 
 .messenger-emoji-picker__tabs::-webkit-scrollbar {
@@ -1942,8 +1936,17 @@ export default {
 }
 
 .messenger-emoji-picker__tab-icon {
-  font-size: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
+  pointer-events: none;
+}
+
+.messenger-emoji-picker__tab-svg {
+  width: 18px;
+  height: 18px;
+  display: block;
   pointer-events: none;
 }
 
@@ -1961,11 +1964,11 @@ export default {
   color: inherit;
 }
 .messenger-emoji-picker__sticker-tab.is-active {
-  background: rgba(51, 144, 236, 0.14);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
 }
 .dark .messenger-emoji-picker__sticker-tab.is-active,
 :global(.dark) .messenger-emoji-picker__sticker-tab.is-active {
-  background: rgba(51, 144, 236, 0.2);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.2);
 }
 .messenger-emoji-picker__sticker-tab-thumb {
   width: 26px;
@@ -2039,6 +2042,8 @@ export default {
   transform: translateX(-50%);
   z-index: 20;
   display: flex;
+  flex-direction: row;
+  direction: ltr;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -2053,13 +2058,12 @@ export default {
 .messenger-emoji-picker__backspace-pill,
 .messenger-emoji-picker__settings-pill {
   pointer-events: auto;
-  border: 1px solid rgba(255, 255, 255, 0.42);
-  background: rgba(255, 255, 255, 0.38);
+  border: none;
+  outline: none;
+  background: rgba(255, 255, 255, 0.52);
   backdrop-filter: blur(22px) saturate(1.55);
   -webkit-backdrop-filter: blur(22px) saturate(1.55);
-  box-shadow:
-    0 8px 24px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
 }
 :global(.dark) .messenger-emoji-picker__mode-pill,
 :global(.dark) .messenger-emoji-picker__backspace-pill,
@@ -2067,11 +2071,10 @@ export default {
 .dark .messenger-emoji-picker__mode-pill,
 .dark .messenger-emoji-picker__backspace-pill,
 .dark .messenger-emoji-picker__settings-pill {
-  background: rgba(28, 38, 50, 0.42);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: rgba(28, 38, 50, 0.56);
+  border: none;
+  outline: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
 }
 .messenger-emoji-picker__mode-pill {
   display: inline-flex;
@@ -2086,6 +2089,8 @@ export default {
   height: 30px;
   padding: 0 12px;
   border-radius: 999px;
+  border: none;
+  outline: none;
   font-size: 12px;
   font-weight: 650;
   color: #707579;
@@ -2096,12 +2101,12 @@ export default {
   color: #8b98a5;
 }
 .messenger-emoji-picker__mode-chip.is-active {
-  background: rgba(51, 144, 236, 0.22);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
+  color: var(--tg-blue, #3390ec);
 }
 .dark .messenger-emoji-picker__mode-chip.is-active {
-  background: rgba(106, 178, 242, 0.22);
-  color: #6ab2f2;
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.22);
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .messenger-emoji-picker__backspace-pill {
   width: 38px;
@@ -2118,8 +2123,8 @@ export default {
 }
 .messenger-emoji-picker__backspace-pill:hover,
 .messenger-emoji-picker__backspace-pill:active {
-  background: rgba(51, 144, 236, 0.18);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
+  color: var(--tg-blue, #3390ec);
 }
 .messenger-emoji-picker__backspace-pill svg {
   width: 20px;
@@ -2140,8 +2145,8 @@ export default {
 }
 .messenger-emoji-picker__settings-pill:hover,
 .messenger-emoji-picker__settings-pill:active {
-  color: #3390ec;
-  background: rgba(51, 144, 236, 0.18);
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
 }
 .messenger-emoji-picker__settings-pill svg {
   width: 18px;
@@ -2299,7 +2304,7 @@ export default {
 }
 
 .messenger-emoji-picker__sticker-cell:active {
-  background: rgba(51, 144, 236, 0.1);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
   transform: scale(1.04);
 }
 
@@ -2335,7 +2340,7 @@ export default {
   -webkit-tap-highlight-color: transparent;
 }
 .messenger-emoji-picker__pack-back:active {
-  background: rgba(51, 144, 236, 0.12);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
 }
 .messenger-emoji-picker__pack-back-icon {
   width: 16px;
@@ -2352,18 +2357,18 @@ export default {
   width: 46%;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1.8px dashed rgba(51, 144, 236, 0.85);
-  color: #3390ec;
+  border: 1.8px dashed rgba(var(--tg-blue-rgb, 51, 144, 236), 0.85);
+  color: var(--tg-blue, #3390ec);
   display: grid;
   place-items: center;
-  background: rgba(51, 144, 236, 0.08);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
 }
 .messenger-emoji-picker__sticker-add-ring svg {
   width: 54%;
   height: 54%;
 }
 .messenger-emoji-picker__sticker-add:active .messenger-emoji-picker__sticker-add-ring {
-  background: rgba(51, 144, 236, 0.18);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
   transform: scale(0.96);
 }
 
@@ -2401,7 +2406,7 @@ export default {
   }
 
   .messenger-emoji-picker__cell:hover {
-    background-color: rgba(51, 144, 236, 0.08);
+    background-color: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
   }
 }
 
@@ -2593,7 +2598,7 @@ export default {
 .messenger-emoji-picker__settings-btn:hover,
 .messenger-emoji-picker__bottom-backspace:hover {
   color: var(--tg-blue, #3390ec);
-  background: rgba(51, 144, 236, 0.1);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
 }
 .messenger-emoji-picker__settings-btn svg,
 .messenger-emoji-picker__bottom-backspace svg {
@@ -2624,7 +2629,7 @@ export default {
   color: var(--tg-blue, #3390ec);
 }
 .dark .messenger-emoji-picker__bottom-tab.is-active {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .messenger-emoji-picker__bottom-tab.is-active::after {
   content: '';
@@ -2637,7 +2642,7 @@ export default {
   background: var(--tg-blue, #3390ec);
 }
 .dark .messenger-emoji-picker__bottom-tab.is-active::after {
-  background: #6ab2f2;
+  background: var(--tg-blue-dark, #6ab2f2);
 }
 
 </style>

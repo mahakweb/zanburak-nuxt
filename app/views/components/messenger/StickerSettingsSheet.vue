@@ -434,14 +434,14 @@ export default {
   transition: background-color 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
 }
 .stk-settings-row.is-dragging {
-  background: rgba(51, 144, 236, 0.14);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
   opacity: 0.88;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   z-index: 2;
   position: relative;
 }
 .stk-settings-row.is-drop-target:not(.is-dragging) {
-  background: rgba(51, 144, 236, 0.06);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.06);
 }
 .stk-settings-row.is-fixed {
   opacity: 0.92;
@@ -538,7 +538,7 @@ export default {
   transition: background 0.14s ease;
 }
 .stk-settings-done:hover {
-  background: rgba(51, 144, 236, 0.12);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
 }
 
 /* Smooth reorder animation */

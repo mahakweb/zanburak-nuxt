@@ -5,7 +5,7 @@
       @click="open = !open"
       :class="[
         'w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl border-2 transition text-start',
-        open ? 'border-[#3390ec] bg-[#3390ec]/10' : 'border-transparent bg-gray-100 dark:bg-white/5 hover:bg-gray-200/70 dark:hover:bg-white/10',
+        open ? 'border-[var(--tg-blue)] bg-[rgba(var(--tg-blue-rgb),0.1)]' : 'border-transparent bg-gray-100 dark:bg-white/5 hover:bg-gray-200/70 dark:hover:bg-white/10',
       ]"
     >
       <span class="text-sm font-bold text-gray-800 dark:text-gray-100 truncate" :style="selectedFontStyle">{{ selectedLabel }}</span>
@@ -29,11 +29,11 @@
           :style="opt.family ? { fontFamily: opt.family } : null"
           :class="[
             'w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-start transition',
-            opt.value === modelValue ? 'text-gray-900 dark:text-gray-50 bg-[#3390ec]/10 font-bold' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5',
+            opt.value === modelValue ? 'text-gray-900 dark:text-gray-50 bg-[rgba(var(--tg-blue-rgb),0.1)] font-bold' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5',
           ]"
         >
           <span class="truncate">{{ opt.label }}</span>
-          <svg v-if="opt.value === modelValue" class="w-4 h-4 text-[#3390ec] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          <svg v-if="opt.value === modelValue" class="w-4 h-4 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
         </button>
       </div>
     </transition>

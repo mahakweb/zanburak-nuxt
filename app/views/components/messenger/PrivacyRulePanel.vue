@@ -6,7 +6,7 @@
         {{ exceptionMode === 'allow' ? $t('messenger.privacyAlwaysAllowHint') : $t('messenger.privacyNeverAllowHint') }}
       </p>
 
-      <p class="px-5 pt-1 pb-1.5 text-[13px] font-medium text-[#3390ec]">
+      <p class="px-5 pt-1 pb-1.5 text-[13px] font-medium text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">
         {{ exceptionMode === 'allow' ? $t('messenger.privacyAlwaysAllow') : $t('messenger.privacyNeverAllow') }}
       </p>
       <div class="mx-3 mb-3 rounded-xl overflow-hidden bg-white dark:bg-[#17212b]">
@@ -32,15 +32,15 @@
         </div>
       </div>
 
-      <p class="px-5 pt-1 pb-1.5 text-[13px] font-medium text-[#3390ec]">{{ $t('messenger.privacyAddException') }}</p>
+      <p class="px-5 pt-1 pb-1.5 text-[13px] font-medium text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.privacyAddException') }}</p>
       <div class="mx-3 rounded-xl overflow-hidden bg-white dark:bg-[#17212b]">
         <div class="px-3 py-2.5 border-b border-black/[0.06] dark:border-white/[0.06]">
           <div class="relative">
-            <svg class="w-4 h-4 text-[#3390ec] absolute top-1/2 -translate-y-1/2 ltr:left-3.5 rtl:right-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <svg class="w-4 h-4 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] absolute top-1/2 -translate-y-1/2 ltr:left-3.5 rtl:right-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             <input
               v-model="exceptionQuery"
               :placeholder="$t('messenger.searchContacts')"
-              class="w-full ltr:pl-10 rtl:pr-10 pe-3 py-1.5 text-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30 text-gray-900 dark:text-gray-100 placeholder:text-[#a2acb4]"
+              class="w-full ltr:pl-10 rtl:pr-10 pe-3 py-1.5 text-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:outline-none focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] text-gray-900 dark:text-gray-100 placeholder:text-[#a2acb4]"
             />
           </div>
         </div>
@@ -59,7 +59,7 @@
             <div class="text-[13px] font-medium text-gray-900 dark:text-gray-100 truncate leading-snug">{{ ct.name }}</div>
             <div v-if="ct.contact_user?.username" class="text-[12px] text-[#a2acb4] truncate leading-snug" dir="ltr">@{{ ct.contact_user.username }}</div>
           </div>
-          <svg class="w-5 h-5 text-[#3390ec] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <svg class="w-5 h-5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </button>
       </div>
     </template>
@@ -82,11 +82,11 @@
           @click="setRule(opt.value)"
         >
           <span>{{ $t(opt.labelKey) }}</span>
-          <svg v-if="currentRule === opt.value" class="w-5 h-5 text-[#3390ec] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          <svg v-if="currentRule === opt.value" class="w-5 h-5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
         </button>
       </div>
 
-      <p class="px-5 pt-2 pb-1.5 text-[13px] font-medium text-[#3390ec]">{{ $t('messenger.privacyExceptions') }}</p>
+      <p class="px-5 pt-2 pb-1.5 text-[13px] font-medium text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.privacyExceptions') }}</p>
       <div class="mx-3 rounded-xl overflow-hidden bg-white dark:bg-[#17212b]">
         <button
           type="button"

@@ -364,6 +364,14 @@ export function stopMediaPlayerIfMessages(messageIds) {
   return true;
 }
 
+/** Stop the shared player if its active track belongs to this conversation. */
+export function stopMediaPlayerIfConversation(conversationId) {
+  if (conversationId == null || !state.active) return false;
+  if (Number(state.conversationId) !== Number(conversationId)) return false;
+  stopMediaPlayer();
+  return true;
+}
+
 export function isTrackActive(messageId) {
   return state.active && String(state.messageId) === String(messageId);
 }

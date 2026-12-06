@@ -52,10 +52,10 @@
         <div class="flex flex-col items-center gap-3">
           <div class="relative">
             <img v-if="avatar" :src="avatar" class="w-24 h-24 rounded-full object-cover" />
-            <div v-else class="w-24 h-24 rounded-full bg-gradient-to-br from-yellow-300 to-yellow-500 flex items-center justify-center text-2xl font-bold text-white">{{ initials }}</div>
+            <div v-else class="w-24 h-24 rounded-full bg-gradient-to-br from-[var(--tg-blue)] to-[var(--tg-blue-hover)] flex items-center justify-center text-2xl font-bold text-[var(--tg-on-accent,#fff)]">{{ initials }}</div>
             <button
               @click="$refs.avatarInput.click()"
-              class="absolute bottom-0 rtl:left-0 ltr:right-0 w-8 h-8 rounded-full bg-yellow-400 hover:bg-yellow-500 text-gray-900 flex items-center justify-center shadow-lg"
+              class="absolute bottom-0 rtl:left-0 ltr:right-0 w-8 h-8 rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] flex items-center justify-center shadow-lg"
               :title="$t('messenger.changePhoto')"
             >
               <svg v-if="!uploading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3" stroke-width="2"/></svg>
@@ -69,16 +69,16 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] font-bold text-gray-400 mb-1">{{ $t('messenger.firstName') }}</label>
-              <input v-model="form.first_name" class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-yellow-400 focus:outline-none text-gray-800 dark:text-gray-100" />
+              <input v-model="form.first_name" class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-gray-400 mb-1">{{ $t('messenger.lastName') }}</label>
-              <input v-model="form.last_name" class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-yellow-400 focus:outline-none text-gray-800 dark:text-gray-100" />
+              <input v-model="form.last_name" class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100" />
             </div>
           </div>
           <div>
             <label class="block text-[11px] font-bold text-gray-400 mb-1">{{ $t('messenger.username') }}</label>
-            <input v-model="form.username" class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-yellow-400 focus:outline-none text-gray-800 dark:text-gray-100" />
+            <input v-model="form.username" class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-gray-400 mb-1">{{ $t('messenger.bio') }}</label>
@@ -88,7 +88,7 @@
               wrap="off"
               maxlength="255"
               :placeholder="$t('messenger.bioPlaceholder')"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-yellow-400 focus:outline-none text-gray-800 dark:text-gray-100 messenger-hline"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100 messenger-hline"
               @keydown.enter.prevent
               @wheel="onHlineWheel"
               @input="onBioInput"
@@ -97,7 +97,7 @@
           <button
             @click="saveProfile"
             :disabled="savingProfile"
-            class="w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-gray-900 font-bold text-sm transition"
+            class="w-full py-2.5 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] disabled:opacity-50 text-[var(--tg-on-accent,#fff)] font-bold text-sm transition"
           >
             {{ savingProfile ? '...' : $t('messenger.saveProfile') }}
           </button>
@@ -156,7 +156,7 @@
             @click="applyTheme(opt.value)"
             :class="[
               'py-2 rounded-lg text-xs font-bold transition border-2',
-              theme === opt.value ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-400/10 text-gray-800 dark:text-gray-100' : 'border-transparent bg-gray-100 dark:bg-white/5 text-gray-500',
+              theme === opt.value ? 'border-[var(--tg-blue)] bg-[rgba(var(--tg-blue-rgb),0.1)] text-gray-800 dark:text-gray-100' : 'border-transparent bg-gray-100 dark:bg-white/5 text-gray-500',
             ]"
           >
             {{ $t('messenger.theme_' + opt.value) }}
@@ -174,7 +174,7 @@
             @click="applyLocale(lang)"
             :class="[
               'py-2 rounded-lg text-sm font-bold transition border-2',
-              currentLocale === lang.locale ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-400/10 text-gray-800 dark:text-gray-100' : 'border-transparent bg-gray-100 dark:bg-white/5 text-gray-500',
+              currentLocale === lang.locale ? 'border-[var(--tg-blue)] bg-[rgba(var(--tg-blue-rgb),0.1)] text-gray-800 dark:text-gray-100' : 'border-transparent bg-gray-100 dark:bg-white/5 text-gray-500',
             ]"
           >
             {{ lang.label }}
@@ -226,7 +226,7 @@
               v-for="w in wallpapers"
               :key="w.id"
               @click="toggleSetting('wallpaper', w.id)"
-              :class="['h-14 rounded-lg border-2 transition', w.class, settings.wallpaper === w.id ? 'border-yellow-400' : 'border-transparent']"
+              :class="['h-14 rounded-lg border-2 transition', w.class, settings.wallpaper === w.id ? 'border-[var(--tg-blue)]' : 'border-transparent']"
             ></button>
           </div>
         </div>

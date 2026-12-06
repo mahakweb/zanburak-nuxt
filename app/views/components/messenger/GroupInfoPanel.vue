@@ -15,7 +15,7 @@
       </h3>
       <div v-if="!imageEdit" class="flex items-center gap-0.5 min-w-[4.5rem] justify-end">
         <template v-if="manageMode && canEditInfo">
-          <button type="button" class="text-[13px] font-semibold text-[#3390ec] px-2 disabled:opacity-40" :disabled="saving || !canSaveEdit" @click="saveEdit">
+          <button type="button" class="text-[13px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] px-2 disabled:opacity-40" :disabled="saving || !canSaveEdit" @click="saveEdit">
             {{ saving ? '…' : $t('messenger.saveProfile') }}
           </button>
         </template>
@@ -125,7 +125,7 @@
     <div v-else class="flex-1 overflow-y-auto hide-scrollbar min-h-0 pb-3">
       <!-- Hero -->
       <div class="relative mb-3">
-        <div class="h-36 bg-gradient-to-br from-[#3390ec]/25 via-[#8ec7f7]/15 to-transparent relative overflow-hidden group/cover"
+        <div class="h-36 bg-gradient-to-br from-[rgba(var(--tg-blue-rgb),0.25)] via-[rgba(var(--tg-blue-rgb),0.12)] to-transparent relative overflow-hidden group/cover"
           :style="coverStyle">
           <label
             v-if="manageMode && canManageCover"
@@ -146,7 +146,7 @@
             </div>
             <label
               v-if="manageMode && canManageAvatar"
-              class="absolute bottom-0.5 end-0.5 z-[5] w-8 h-8 rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white flex items-center justify-center cursor-pointer shadow ring-2 ring-[#f4f4f5] dark:ring-[#0e1621] transition"
+              class="absolute bottom-0.5 end-0.5 z-[5] w-8 h-8 rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] flex items-center justify-center cursor-pointer shadow ring-2 ring-[#f4f4f5] dark:ring-[#0e1621] transition"
               :title="$t('messenger.changePhoto')"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -382,7 +382,7 @@
           <label class="tg-select-label">{{ $t('messenger.lockUntil') }}</label>
           <div class="mt-1 flex gap-2">
             <input v-model="lockUntilLocal" type="datetime-local" class="tg-field-inset flex-1" />
-            <button type="button" class="px-3 rounded-2xl bg-[#3390ec] text-white text-[12px] font-semibold" @click="applyLockUntil">{{ $t('messenger.apply') }}</button>
+            <button type="button" class="px-3 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[12px] font-semibold transition" @click="applyLockUntil">{{ $t('messenger.apply') }}</button>
           </div>
           <button v-if="conversation.messages_locked_until" type="button" class="mt-1 text-[12px] text-red-500" @click="patch({ messages_locked_until: null })">{{ $t('messenger.clearLockUntil') }}</button>
         </div>
@@ -422,7 +422,7 @@
             <span>{{ $t('messenger.inviteTemporary') }}</span>
             <MessengerToggle :model-value="!!inviteForm.is_temporary" @update:modelValue="(v) => { inviteForm.is_temporary = v; }" />
           </div>
-          <button type="button" class="w-full py-2.5 rounded-2xl bg-[#3390ec] text-white text-[14px] font-semibold" @click="makeInvite">{{ $t('messenger.createInviteLink') }}</button>
+          <button type="button" class="w-full py-2.5 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[14px] font-semibold transition" @click="makeInvite">{{ $t('messenger.createInviteLink') }}</button>
         </div>
         <div class="tg-card overflow-hidden">
           <!-- Public @username link -->
@@ -432,15 +432,15 @@
           >
             <div class="flex-1 min-w-0">
               <div class="text-[11px] font-medium text-[#a2acb4] mb-0.5">{{ $t('messenger.publicLink') }}</div>
-              <code class="block truncate text-[12px] select-all text-[#3390ec]" dir="ltr">{{ publicLink }}</code>
+              <code class="block truncate text-[12px] select-all text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" dir="ltr">{{ publicLink }}</code>
             </div>
-            <button type="button" class="text-[#3390ec] text-[12px] font-semibold shrink-0" @click="copyLink(publicLink)">
+            <button type="button" class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] text-[12px] font-semibold shrink-0" @click="copyLink(publicLink)">
               {{ copiedKey === 'public' ? $t('messenger.copied') : $t('messenger.copy') }}
             </button>
           </div>
           <div v-for="(inv, idx) in invites" :key="inv.id" :class="['flex items-center gap-2 px-3 py-2.5', idx < invites.length - 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : '']">
             <div class="flex-1 min-w-0">
-              <code class="block truncate text-[12px] select-all text-[#3390ec]" dir="ltr">{{ inviteUrl(inv) }}</code>
+              <code class="block truncate text-[12px] select-all text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" dir="ltr">{{ inviteUrl(inv) }}</code>
               <div class="text-[10px] text-[#a2acb4] mt-0.5">
                 <span v-if="inv.max_uses">{{ inv.uses_count || 0 }}/{{ inv.max_uses }} · </span>
                 <span v-if="inv.expires_at">{{ formatTime(inv.expires_at) }} · </span>
@@ -451,7 +451,7 @@
             <button
               v-if="!inv.is_revoked"
               type="button"
-              class="text-[#3390ec] text-[12px] font-semibold shrink-0"
+              class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] text-[12px] font-semibold shrink-0"
               @click="copyLink(inviteUrl(inv), inv.id)"
             >{{ copiedKey === inv.id ? $t('messenger.copied') : $t('messenger.copy') }}</button>
             <button v-if="!inv.is_revoked" type="button" class="text-red-500 text-[12px] font-semibold shrink-0" @click="doRevoke(inv.id)">{{ $t('messenger.revoke') }}</button>
@@ -468,7 +468,7 @@
             <div class="text-[13px] font-medium truncate text-gray-900 dark:text-gray-100">{{ displayName(ban.user || ban.banned_user) }}</div>
             <div v-if="ban.reason" class="text-[11px] text-[#a2acb4] truncate">{{ ban.reason }}</div>
           </div>
-          <button type="button" class="text-[12px] font-semibold text-[#3390ec]" @click="doUnban(ban)">{{ $t('messenger.unban') }}</button>
+          <button type="button" class="text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" @click="doUnban(ban)">{{ $t('messenger.unban') }}</button>
         </div>
         <p v-if="!bans.length" class="text-[12px] text-[#a2acb4] text-center py-8">{{ $t('messenger.noBannedUsers') }}</p>
       </div>
@@ -517,7 +517,7 @@
           <div class="font-semibold text-gray-900 dark:text-gray-100 leading-snug">{{ auditTitle(log) }}</div>
           <div class="text-[#a2acb4] mt-0.5">{{ auditActor(log) }} · {{ formatTime(log.created_at) }}</div>
         </div>
-        <button v-if="auditHasMore" type="button" class="w-full py-2.5 text-[12px] font-semibold text-[#3390ec] border-t border-black/[0.06] dark:border-white/[0.06]" :disabled="auditLoading" @click="loadMoreAudit">
+        <button v-if="auditHasMore" type="button" class="w-full py-2.5 text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] border-t border-black/[0.06] dark:border-white/[0.06]" :disabled="auditLoading" @click="loadMoreAudit">
           {{ auditLoading ? '…' : $t('messenger.auditLoadMore') }}
         </button>
       </div>
@@ -529,7 +529,7 @@
             <span class="text-[12px] font-semibold text-[#a2acb4]">
               {{ isChannel ? $t('messenger.subscribers') : $t('messenger.members') }}
             </span>
-            <button v-if="canInvite" type="button" class="text-[12px] font-semibold text-[#3390ec]" @click="showAdd = !showAdd">
+            <button v-if="canInvite" type="button" class="text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" @click="showAdd = !showAdd">
               + {{ $t('messenger.addMembers') }}
             </button>
           </div>
@@ -544,7 +544,7 @@
               @update:selected="pendingAdd = $event"
             />
             <button v-if="pendingAdd.length" type="button"
-              class="w-full py-2 rounded-2xl bg-[#3390ec] text-white text-[13px] font-semibold disabled:opacity-50"
+              class="w-full py-2 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[13px] font-semibold disabled:opacity-50 transition"
               :disabled="addingMembers" @click="doAddSelected">
               {{ addingMembers ? '…' : $t('messenger.addSelected', { count: pendingAdd.length }) }}
             </button>
@@ -571,7 +571,7 @@
               </div>
             </div>
             <MessengerSkeleton v-if="membersLoading && members.length" variant="members" :count="2" />
-            <button v-if="membersHasMore && !membersLoading" type="button" class="w-full py-2.5 text-[12px] font-semibold text-[#3390ec] border-t border-black/[0.06] dark:border-white/[0.06]" @click="loadMoreMembers">
+            <button v-if="membersHasMore && !membersLoading" type="button" class="w-full py-2.5 text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] border-t border-black/[0.06] dark:border-white/[0.06]" @click="loadMoreMembers">
               {{ $t('messenger.loadMore') }}
             </button>
           </template>
@@ -1776,11 +1776,11 @@ export default {
   color: #c5ccd3;
 }
 .gi-tab.is-active {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   background: transparent;
 }
 .dark .gi-tab.is-active {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
   background: transparent;
 }
 .gi-tab.is-active::after {

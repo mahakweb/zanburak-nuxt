@@ -2,7 +2,7 @@
   <div class="contact-onboarding mx-3">
     <div class="contact-onboarding__glass">
       <div class="contact-onboarding__icon" aria-hidden="true">
-        <svg class="w-9 h-9 text-[#3390ec]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <svg class="w-9 h-9 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
       </div>
@@ -190,7 +190,7 @@ export default {
   align-items: center;
   justify-content: center;
   margin-bottom: 1rem;
-  background: rgba(51, 144, 236, 0.12);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
 }
 
 .contact-onboarding__title {
@@ -232,7 +232,7 @@ export default {
 }
 
 .contact-onboarding__status.is-ok {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 
 .contact-onboarding__status.is-error {
@@ -262,12 +262,12 @@ export default {
 }
 
 .contact-onboarding__primary {
-  background: #3390ec;
-  color: #fff;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
 }
 
 .contact-onboarding__primary:hover:not(:disabled) {
-  background: #4ea4f5;
+  background: var(--tg-blue-hover, #4ea4f5);
 }
 
 .contact-onboarding__primary:active:not(:disabled) {
@@ -275,12 +275,12 @@ export default {
 }
 
 .contact-onboarding__secondary {
-  background: rgba(51, 144, 236, 0.1);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
+  color: var(--tg-blue, #3390ec);
 }
 
 .contact-onboarding__secondary:hover:not(:disabled) {
-  background: rgba(51, 144, 236, 0.16);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
 }
 
 .contact-onboarding__skip {

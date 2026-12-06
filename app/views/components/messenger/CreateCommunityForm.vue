@@ -336,8 +336,8 @@ export default {
   width: 42px;
   height: 42px;
   border-radius: 999px;
-  background: rgba(51, 144, 236, 0.12);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
+  color: var(--tg-blue, #3390ec);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -352,10 +352,10 @@ export default {
   margin-bottom: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   text-align: start;
 }
-.dark .cc-label { color: #6ab2f2; }
+.dark .cc-label { color: var(--tg-blue-dark, #6ab2f2); }
 .cc-label-gap { margin-top: 12px; }
 
 .cc-field {
@@ -375,7 +375,7 @@ export default {
 .cc-field::placeholder { color: #8b98a5; }
 .cc-field:focus {
   background: #e8eef5 !important;
-  box-shadow: inset 0 -2px 0 #3390ec;
+  box-shadow: inset 0 -2px 0 var(--tg-blue, #3390ec);
 }
 .cc-area { resize: none; min-height: 60px; }
 .dark .cc-field {
@@ -384,7 +384,7 @@ export default {
 }
 .dark .cc-field:focus {
   background: #101b27 !important;
-  box-shadow: inset 0 -2px 0 #6ab2f2;
+  box-shadow: inset 0 -2px 0 var(--tg-blue-dark, #6ab2f2);
 }
 
 .cc-row {
@@ -445,11 +445,11 @@ export default {
 }
 .cc-user:focus-within {
   background: #e8eef5;
-  box-shadow: inset 0 -2px 0 #3390ec;
+  box-shadow: inset 0 -2px 0 var(--tg-blue, #3390ec);
 }
 .dark .cc-user:focus-within {
   background: #101b27;
-  box-shadow: inset 0 -2px 0 #6ab2f2;
+  box-shadow: inset 0 -2px 0 var(--tg-blue-dark, #6ab2f2);
 }
 .cc-at {
   padding-inline-start: 12px;

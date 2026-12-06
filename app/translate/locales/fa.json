@@ -3416,5 +3416,10 @@
   "messenger.cameraSwitch": "تغییر دوربین",
   "messenger.cameraFlash": "فلاش",
   "messenger.cameraCapture": "گرفتن عکس",
-  "messenger.cameraStarting": "در حال راه‌اندازی دوربین..."
+  "messenger.cameraStarting": "در حال راه‌اندازی دوربین...",
+  "messenger.qrCode": "کد QR",
+  "messenger.qrScanHint": "این کد را برای باز کردن پروفایل من اسکن کنید",
+  "messenger.qrSetUsernameHint": "برای داشتن کد QR شخصی، ابتدا یک نام کاربری تنظیم کنید.",
+  "messenger.qrSaved": "کد QR ذخیره شد",
+  "messenger.shareQrCode": "اشتراک‌گذاری کد QR"
 }

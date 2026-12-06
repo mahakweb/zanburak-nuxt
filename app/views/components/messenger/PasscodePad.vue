@@ -213,10 +213,10 @@ export default {
 }
 
 .passcode-pad__dot.filled {
-  background: #3390ec;
-  border-color: #3390ec;
+  background: var(--tg-blue, #3390ec);
+  border-color: var(--tg-blue, #3390ec);
   transform: scale(1.08);
-  box-shadow: 0 0 0 3px rgba(51, 144, 236, 0.16);
+  box-shadow: 0 0 0 3px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
 }
 
 .dark .passcode-pad__dot {
@@ -224,9 +224,9 @@ export default {
 }
 
 .dark .passcode-pad__dot.filled {
-  background: #5aa7f0;
-  border-color: #5aa7f0;
-  box-shadow: 0 0 0 3px rgba(90, 167, 240, 0.18);
+  background: var(--tg-blue-dark, #5aa7f0);
+  border-color: var(--tg-blue-dark, #5aa7f0);
+  box-shadow: 0 0 0 3px rgba(var(--tg-blue-rgb, 90, 167, 240), 0.2);
 }
 
 .passcode-pad__status {
@@ -355,15 +355,15 @@ export default {
 
 .passcode-pad__key--action {
   background: transparent !important;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 
 .dark .passcode-pad__key--action {
-  color: #5aa7f0;
+  color: var(--tg-blue-dark, #5aa7f0);
 }
 
 .passcode-pad__key--action:active:not(:disabled) {
-  background: rgba(51, 144, 236, 0.1) !important;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1) !important;
 }
 
 .passcode-pad__key--action.is-hidden {

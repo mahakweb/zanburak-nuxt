@@ -18,7 +18,7 @@
     @close="$emit('close')"
   >
     <div
-      class="relative h-24 mx-3 rounded-xl overflow-hidden bg-gradient-to-br from-[#3390ec]/30 via-[#8ec7f7]/15 to-transparent"
+      class="relative h-24 mx-3 rounded-xl overflow-hidden bg-gradient-to-br from-[rgba(var(--tg-blue-rgb),0.3)] via-[rgba(var(--tg-blue-rgb),0.12)] to-transparent"
       :style="coverStyle"
     />
 
@@ -82,7 +82,7 @@
           <span class="flex-1 min-w-0 text-[12px] font-medium text-gray-700 dark:text-gray-200 truncate">
             {{ membersSummary }}
           </span>
-          <span class="text-[11px] text-[#3390ec] font-medium flex-shrink-0">
+          <span class="text-[11px] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-medium flex-shrink-0">
             {{ membersExpanded ? 'بستن' : 'مشاهده اعضا' }}
           </span>
         </button>
@@ -130,7 +130,7 @@
         <button
           v-if="!conversation?.join_request_pending"
           type="button"
-          class="flex-[1.4] h-11 rounded-xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[14px] font-semibold disabled:opacity-50 shadow-sm shadow-[#3390ec]/25 active:scale-[.99] transition"
+          class="flex-[1.4] h-11 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[14px] font-semibold disabled:opacity-50 shadow-sm shadow-[rgba(var(--tg-blue-rgb),0.25)] active:scale-[.99] transition"
           :disabled="busy"
           @click="$emit('join')"
         >

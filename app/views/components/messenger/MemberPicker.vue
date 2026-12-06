@@ -271,7 +271,7 @@ export default {
 }
 .mp-search:focus {
   background: #e8eef5;
-  box-shadow: inset 0 -2px 0 #3390ec;
+  box-shadow: inset 0 -2px 0 var(--tg-blue, #3390ec);
 }
 .dark .mp-search {
   background: #0e1621;
@@ -279,7 +279,7 @@ export default {
 }
 .dark .mp-search:focus {
   background: #101b27;
-  box-shadow: inset 0 -2px 0 #6ab2f2;
+  box-shadow: inset 0 -2px 0 var(--tg-blue-dark, #6ab2f2);
 }
 .mp-chips {
   display: flex;
@@ -298,15 +298,15 @@ export default {
   gap: 4px;
   max-width: 100%;
   border-radius: 999px;
-  background: rgba(51, 144, 236, 0.12);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
+  color: var(--tg-blue, #3390ec);
   font-size: 12px;
   padding: 4px 8px;
   flex-shrink: 0;
 }
 .dark .mp-chip {
-  background: rgba(106, 178, 242, 0.16);
-  color: #6ab2f2;
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.18);
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 .mp-list {
   height: 15.5rem;
@@ -390,9 +390,9 @@ export default {
   color: #fff;
 }
 .dark .mp-check { border-color: rgba(255, 255, 255, 0.28); }
-.mp-check.is-on { background: #3390ec; border-color: #3390ec; }
+.mp-check.is-on { background: var(--tg-blue, #3390ec); border-color: var(--tg-blue, #3390ec); }
 .mp-check svg { width: 14px; height: 14px; }
 .mp-status { font-size: 12px; color: #8b98a5; text-align: center; padding: 8px 4px; }
 .mp-status--error { color: #e05353; }
-.mp-retry { margin-inline-start: 6px; color: #3390ec; font-weight: 600; }
+.mp-retry { margin-inline-start: 6px; color: var(--tg-blue, #3390ec); font-weight: 600; }
 </style>

@@ -544,7 +544,7 @@ export default {
 }
 
 .stk-sheet-cell:active {
-  background: rgba(51, 144, 236, 0.1);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
 }
 
 .stk-sheet-emoji {
@@ -594,8 +594,8 @@ export default {
 }
 
 .stk-sheet-action--add {
-  background: #3390ec;
-  color: #fff;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
 }
 
 .stk-sheet-action--add:active {

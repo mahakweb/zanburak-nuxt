@@ -33,8 +33,8 @@
           <div class="text-[13px] font-semibold truncate text-gray-900 dark:text-gray-100">{{ it.fileName }}</div>
           <div class="text-[11px] text-gray-500 dark:text-gray-400 truncate">{{ formatBytes(it.size || 0) }}</div>
         </div>
-        <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-[#3390ec]" @click="toggleSelected(idx)">
-          <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center transition" :class="it.selected ? 'bg-[#3390ec] border-[#3390ec]' : 'border-gray-300 dark:border-white/30'">
+        <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" @click="toggleSelected(idx)">
+          <span class="w-5 h-5 rounded-full border-2 flex items-center justify-center transition" :class="it.selected ? 'bg-[var(--tg-blue)] border-[var(--tg-blue)]' : 'border-gray-300 dark:border-white/30'">
             <SolarIcon v-if="it.selected" name="check" class="w-3 h-3 text-white" />
           </span>
         </button>
@@ -49,7 +49,7 @@
       <div class="flex items-center gap-3">
         <button
           type="button"
-          class="relative w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 bg-[#3390ec] hover:bg-[#4ea4f5] text-white shadow-md shadow-[#3390ec]/25 active:scale-95 transition overflow-hidden"
+          class="relative w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] shadow-md shadow-[rgba(var(--tg-blue-rgb),0.25)] active:scale-95 transition overflow-hidden"
           :aria-label="sheetAudioPlaying ? 'Pause' : 'Play'"
           @click="toggleSheetAudio"
         >
@@ -65,7 +65,7 @@
             <button
               v-if="previewUrl"
               type="button"
-              class="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-black/[0.06] dark:bg-white/[0.1] text-gray-700 dark:text-gray-200 hover:bg-[#3390ec] hover:text-white transition"
+              class="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-black/[0.06] dark:bg-white/[0.1] text-gray-700 dark:text-gray-200 hover:bg-[var(--tg-blue)] hover:text-[var(--tg-on-accent,#fff)] transition"
               @click="cycleSheetAudioSpeed"
             >
               {{ sheetAudioSpeed }}x
@@ -133,7 +133,7 @@
         rows="2"
         :dir="captionDir"
         :placeholder="$t('messenger.captionPlaceholder')"
-        class="flex-1 min-w-0 min-h-[54px] max-h-32 resize-none rounded-2xl px-3.5 py-2.5 text-[14px] leading-5 bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] focus:border-[#3390ec]/50 focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition"
+        class="flex-1 min-w-0 min-h-[54px] max-h-32 resize-none rounded-2xl px-3.5 py-2.5 text-[14px] leading-5 bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] focus:border-[rgba(var(--tg-blue-rgb),0.55)] focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition"
         enterkeyhint="send"
         @focus="onCaptionFocus"
         @blur="onCaptionBlur"
@@ -141,7 +141,7 @@
       />
       <button
         type="button"
-        class="flex-shrink-0 w-11 h-11 mb-0.5 flex items-center justify-center rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white active:scale-95 transition shadow-md shadow-[#3390ec]/25"
+        class="flex-shrink-0 w-11 h-11 mb-0.5 flex items-center justify-center rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] active:scale-95 transition shadow-md shadow-[rgba(var(--tg-blue-rgb),0.25)]"
         :title="$t('messenger.send')"
         :aria-label="$t('messenger.send')"
         @click="onSendSimple"
@@ -696,7 +696,7 @@
           <div class="mt-4 space-y-2">
             <button
               type="button"
-              class="w-full h-11 rounded-xl text-[14px] font-semibold bg-[#3390ec] hover:bg-[#4ea4f5] transition"
+              class="w-full h-11 rounded-xl text-[14px] font-semibold bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] transition"
               @click="onGroupModePicked('album')"
             >
               {{ $t('messenger.mediaSendAsAlbum') }}
@@ -2251,7 +2251,7 @@ export default {
   height: 3.5px;
   margin-top: -1.75px;
   border-radius: 999px;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
 }
 .mc-audio-knob {
   position: absolute;
@@ -2260,8 +2260,8 @@ export default {
   height: 11px;
   transform: translate(-50%, -50%);
   border-radius: 999px;
-  background: #3390ec;
-  box-shadow: 0 1px 4px rgba(51, 144, 236, 0.45);
+  background: var(--tg-blue, #3390ec);
+  box-shadow: 0 1px 4px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.45);
 }
 .mc-fs {
   height: 100%;
@@ -2321,12 +2321,12 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   color: #fff;
   transition: background 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
 }
 .mc-send-btn:hover {
-  background: #4ea4f5;
+  background: var(--tg-blue-hover, #4ea4f5);
 }
 .mc-send-btn:active {
   transform: scale(0.94);
@@ -2422,7 +2422,7 @@ export default {
   height: 36px;
   border-radius: 999px;
   background:
-    conic-gradient(#3390ec var(--p), rgba(255, 255, 255, 0.12) 0);
+    conic-gradient(var(--tg-blue, #3390ec) var(--p), rgba(255, 255, 255, 0.12) 0);
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
 }
@@ -2438,7 +2438,7 @@ export default {
   line-height: 1.35;
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
-  caret-color: #6ab2f2;
+  caret-color: var(--tg-blue-dark, #6ab2f2);
 }
 .mc-caption::placeholder {
   color: rgba(255, 255, 255, 0.32);
@@ -2485,7 +2485,7 @@ export default {
 }
 .mc-quality-row:active,
 .mc-quality-row.on {
-  background: rgba(51, 144, 236, 0.12);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
 }
 .mc-quality-radio {
   width: 18px;
@@ -2499,8 +2499,8 @@ export default {
   transition: border-color 0.14s ease, background 0.14s ease;
 }
 .mc-quality-radio.on {
-  border-color: #3390ec;
-  background: #3390ec;
+  border-color: var(--tg-blue, #3390ec);
+  background: var(--tg-blue, #3390ec);
   box-shadow: inset 0 0 0 3.5px rgba(28, 28, 30, 0.95);
 }
 .mc-quality-name {
@@ -2544,15 +2544,15 @@ export default {
   flex-shrink: 0;
 }
 .mc-quality-delta-after {
-  color: #6ab2f2;
+  color: var(--tg-blue-dark, #6ab2f2);
   font-weight: 600;
 }
 .mc-quality-delta-pct {
   margin-inline-start: 2px;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(51, 144, 236, 0.16);
-  color: #6ab2f2;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
+  color: var(--tg-blue-dark, #6ab2f2);
   font-size: 10px;
   font-weight: 700;
 }
@@ -2578,7 +2578,7 @@ export default {
   transition: box-shadow 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
 }
 .mc-thumb.active {
-  box-shadow: inset 0 0 0 2px #3390ec;
+  box-shadow: inset 0 0 0 2px var(--tg-blue, #3390ec);
 }
 .mc-thumb.unchecked {
   opacity: 0.4;
@@ -2616,8 +2616,8 @@ export default {
   color: #fff;
 }
 .mc-check.on {
-  background: #3390ec;
-  border-color: #3390ec;
+  background: var(--tg-blue, #3390ec);
+  border-color: var(--tg-blue, #3390ec);
 }
 .mc-thumb.dragging {
   opacity: 0.55;
@@ -2645,7 +2645,7 @@ export default {
   width: 12px;
   height: 12px;
   border-radius: 3px;
-  background: rgba(51, 144, 236, 0.9);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.9);
   color: #fff;
   font-size: 8px;
   display: flex;
@@ -2797,8 +2797,8 @@ export default {
   flex-shrink: 0;
 }
 .mc-menu-check.on {
-  background: #3390ec;
-  border-color: #3390ec;
+  background: var(--tg-blue, #3390ec);
+  border-color: var(--tg-blue, #3390ec);
   color: #fff;
 }
 .mc-stage :deep(.cropper-container),
@@ -2827,10 +2827,10 @@ export default {
   transform: scale(0.94);
 }
 .mc-tool.active {
-  background: #3390ec;
-  border-color: #3390ec;
+  background: var(--tg-blue, #3390ec);
+  border-color: var(--tg-blue, #3390ec);
   color: #fff;
-  box-shadow: 0 2px 10px rgba(51, 144, 236, 0.35);
+  box-shadow: 0 2px 10px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35);
 }
 .mc-tool-pill {
   width: auto;
@@ -2857,8 +2857,8 @@ export default {
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .mc-speed-chip.active {
-  background: #3390ec;
-  border-color: #3390ec;
+  background: var(--tg-blue, #3390ec);
+  border-color: var(--tg-blue, #3390ec);
   color: #fff;
 }
 .mc-tool-sep {
@@ -2922,7 +2922,7 @@ export default {
   transform: scale(0.94);
 }
 .mc-filter.active .mc-filter-thumb {
-  box-shadow: inset 0 0 0 2px #3390ec;
+  box-shadow: inset 0 0 0 2px var(--tg-blue, #3390ec);
 }
 .mc-filter-label {
   display: block;
@@ -2979,7 +2979,7 @@ export default {
   margin-top: -1.5px;
   margin-inline-start: 6px;
   border-radius: 999px;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
 }
 .mc-trim-handle {
   position: absolute;
@@ -2989,7 +2989,7 @@ export default {
   transform: translate(-50%, -50%);
   border-radius: 999px;
   background: #fff;
-  border: 1.5px solid #3390ec;
+  border: 1.5px solid var(--tg-blue, #3390ec);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   cursor: ew-resize;
   z-index: 3;
@@ -3055,8 +3055,8 @@ export default {
     color: #1f2937;
   }
   .mc-tool.active {
-    background: #3390ec;
-    border-color: #3390ec;
+    background: var(--tg-blue, #3390ec);
+    border-color: var(--tg-blue, #3390ec);
     color: #fff;
   }
   .mc-speed-chip {
@@ -3065,8 +3065,8 @@ export default {
     color: #374151;
   }
   .mc-speed-chip.active {
-    background: #3390ec;
-    border-color: #3390ec;
+    background: var(--tg-blue, #3390ec);
+    border-color: var(--tg-blue, #3390ec);
     color: #fff;
   }
   .mc-trim-meta {
@@ -3113,8 +3113,8 @@ export default {
     color: rgba(255, 255, 255, 0.88);
   }
   :global(.dark) .mc-tool.active {
-    background: #3390ec;
-    border-color: #3390ec;
+    background: var(--tg-blue, #3390ec);
+    border-color: var(--tg-blue, #3390ec);
     color: #fff;
   }
   :global(.dark) .mc-speed-chip {
@@ -3123,8 +3123,8 @@ export default {
     color: rgba(255, 255, 255, 0.78);
   }
   :global(.dark) .mc-speed-chip.active {
-    background: #3390ec;
-    border-color: #3390ec;
+    background: var(--tg-blue, #3390ec);
+    border-color: var(--tg-blue, #3390ec);
     color: #fff;
   }
   :global(.dark) .mc-trim-meta {

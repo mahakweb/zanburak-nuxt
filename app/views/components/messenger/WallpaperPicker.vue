@@ -567,7 +567,7 @@ export default {
     rangeFill(value, max) {
       const pct = Math.max(0, Math.min(100, (Number(value) / Number(max || 1)) * 100));
       return {
-        background: `linear-gradient(to var(--wp-range-dir, right), #3390ec 0%, #3390ec ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
+        background: `linear-gradient(to var(--wp-range-dir, right), var(--tg-blue, #3390ec) 0%, var(--tg-blue, #3390ec) ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
       };
     },
     seedDraft(cfg) {
@@ -838,8 +838,8 @@ export default {
 
 <style scoped>
 .wp {
-  --wp-blue: #3390ec;
-  --wp-blue-soft: rgba(51, 144, 236, 0.14);
+  --wp-blue: var(--tg-blue, #3390ec);
+  --wp-blue-soft: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
   padding: 16px 16px 28px;
   max-width: 520px;
   margin: 0 auto;
@@ -1282,8 +1282,8 @@ export default {
   transition: border-color 0.12s ease, transform 0.12s ease, box-shadow 0.12s ease;
 }
 .wp-neon-swatch.is-on {
-  border-color: #3390ec;
-  box-shadow: 0 0 0 2px rgba(51, 144, 236, 0.25);
+  border-color: var(--tg-blue, #3390ec);
+  box-shadow: 0 0 0 2px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.25);
 }
 .wp-neon-swatch:active {
   transform: scale(0.97);
@@ -1370,12 +1370,12 @@ export default {
   opacity: 0.5;
 }
 .wp-btn--primary {
-  color: #fff;
-  background: linear-gradient(180deg, #4ea4f5 0%, #3390ec 100%);
-  box-shadow: 0 8px 20px -10px rgba(51, 144, 236, 0.7);
+  color: var(--tg-on-accent, #fff);
+  background: linear-gradient(180deg, var(--tg-blue-hover, #4ea4f5) 0%, var(--tg-blue, #3390ec) 100%);
+  box-shadow: 0 8px 20px -10px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.7);
 }
 .wp-btn--primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #5aadf7 0%, #3a97ef 100%);
+  background: linear-gradient(180deg, var(--tg-blue-hover, #5aadf7) 0%, var(--tg-blue-active, #3a97ef) 100%);
 }
 .wp-btn--ghost {
   color: #5b6570;

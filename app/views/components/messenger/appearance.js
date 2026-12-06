@@ -305,12 +305,61 @@ export function loadChatAppearance() {
   };
 }
 
+function parseHexRgb(hex) {
+  if (typeof hex !== 'string') return [51, 144, 236];
+  let h = hex.trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/i.test(h)) h = h.split('').map((c) => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return [51, 144, 236];
+  return [
+    parseInt(h.slice(0, 2), 16),
+    parseInt(h.slice(2, 4), 16),
+    parseInt(h.slice(4, 6), 16),
+  ];
+}
+
+function rgbToHex(r, g, b) {
+  const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
+  return '#' + [clamp(r), clamp(g), clamp(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+function mixRgb(a, b, weightB) {
+  return [
+    a[0] + (b[0] - a[0]) * weightB,
+    a[1] + (b[1] - a[1]) * weightB,
+    a[2] + (b[2] - a[2]) * weightB,
+  ];
+}
+
+function relativeLuminance([r, g, b]) {
+  const toLin = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+}
+
 export function applyChatAppearanceCss(cfg = null) {
   const cur = cfg || loadChatAppearance();
   if (typeof document !== 'undefined' && document.documentElement?.style) {
     const s = document.documentElement.style;
-    s.setProperty('--tg-accent', cur.accentColor || DEFAULT_ACCENT_COLOR);
-    s.setProperty('--tg-blue', cur.accentColor || DEFAULT_ACCENT_COLOR);
+    const accent = cur.accentColor || DEFAULT_ACCENT_COLOR;
+    const rgb = parseHexRgb(accent);
+    const hover = rgbToHex(...mixRgb(rgb, [255, 255, 255], 0.16));
+    const active = rgbToHex(...mixRgb(rgb, [0, 0, 0], 0.14));
+    const darkFg = rgbToHex(...mixRgb(rgb, [255, 255, 255], 0.34));
+    const outFg = rgbToHex(...mixRgb(rgb, [0, 0, 0], 0.14));
+    const outFgDark = rgbToHex(...mixRgb(rgb, [255, 255, 255], 0.42));
+    const onAccent = relativeLuminance(rgb) > 0.6 ? '#0f172a' : '#ffffff';
+
+    s.setProperty('--tg-accent', accent);
+    s.setProperty('--tg-blue', accent);
+    s.setProperty('--tg-blue-rgb', `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`);
+    s.setProperty('--tg-blue-hover', hover);
+    s.setProperty('--tg-blue-active', active);
+    s.setProperty('--tg-blue-dark', darkFg);
+    s.setProperty('--tg-blue-out-fg', outFg);
+    s.setProperty('--tg-blue-out-fg-dark', outFgDark);
+    s.setProperty('--tg-on-accent', onAccent);
     s.setProperty('--tg-bubble-out', cur.bubbleOut || DEFAULT_BUBBLE_OUT);
     s.setProperty('--tg-bubble-out-dark', cur.bubbleOutDark || DEFAULT_BUBBLE_OUT_DARK);
     s.setProperty('--tg-bubble-in', cur.bubbleIn || DEFAULT_BUBBLE_IN);

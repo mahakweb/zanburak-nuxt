@@ -6,6 +6,8 @@ let echoAuthToken = null;
 let sessionAuthenticated = false;
 /** In-flight dynamic import of laravel-echo + pusher-js. */
 let libsPromise = null;
+/** Serialize Echo creation so concurrent callers never leak orphan sockets. */
+let initEchoPromise = null;
 
 function readToken() {
   return getAuthTokenSync();
@@ -35,7 +37,10 @@ async function loadEchoLibs() {
     ]).then(([echoMod, pusherMod]) => ({
       Echo: echoMod.default,
       Pusher: pusherMod.default,
-    }));
+    })).catch((err) => {
+      libsPromise = null;
+      throw err;
+    });
   }
   return libsPromise;
 }
@@ -47,14 +52,29 @@ export async function initEcho({ force = false } = {}) {
 
   if (window.Echo && !force) {
     if (echoAuthToken === authKey) return window.Echo;
-    teardownEcho();
   }
 
-  const { Echo, Pusher } = await loadEchoLibs();
-  const pc = config.pusherConfig;
-  window.Pusher = Pusher;
+  if (initEchoPromise && !force) {
+    return initEchoPromise;
+  }
 
-  window.Echo = new Echo({
+  const runInit = async () => {
+    const liveToken = readToken();
+    if (!liveToken && !sessionAuthenticated) return null;
+    const liveAuthKey = liveToken || 'session';
+
+    if (window.Echo && !force && echoAuthToken === liveAuthKey) {
+      return window.Echo;
+    }
+    if (window.Echo) {
+      teardownEcho();
+    }
+
+    const { Echo, Pusher } = await loadEchoLibs();
+    const pc = config.pusherConfig;
+    window.Pusher = Pusher;
+
+    window.Echo = new Echo({
     broadcaster: 'pusher',
     Pusher,
     key: pc.key,
@@ -112,9 +132,16 @@ export async function initEcho({ force = false } = {}) {
       },
     },
   });
-  echoAuthToken = authKey;
+    echoAuthToken = liveAuthKey;
 
-  return window.Echo;
+    return window.Echo;
+  };
+
+  const pending = initEchoPromise ? initEchoPromise.catch(() => null).then(runInit) : runInit();
+  initEchoPromise = pending.finally(() => {
+    if (initEchoPromise === pending) initEchoPromise = null;
+  });
+  return initEchoPromise;
 }
 
 export function getEcho() {

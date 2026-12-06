@@ -384,12 +384,12 @@ export default {
   right: 0;
   bottom: 0;
   height: 3px;
-  background: rgba(51, 144, 236, 0.14);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
   cursor: pointer;
 }
 .mini-seek-edge .mini-seek-fill {
   height: 100%;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   transition: width 0.08s linear;
 }
 @media (min-width: 1024px) {
@@ -454,8 +454,8 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  background: #3390ec;
+  color: var(--tg-on-accent, #fff);
+  background: var(--tg-blue, #3390ec);
   border: 0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   cursor: pointer;
@@ -557,12 +557,12 @@ export default {
 .mini-seek-track {
   height: 3px;
   border-radius: 999px;
-  background: rgba(51, 144, 236, 0.2);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.2);
   overflow: hidden;
 }
 .mini-seek-fill {
   height: 100%;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   border-radius: 999px;
 }
 .mini-times {

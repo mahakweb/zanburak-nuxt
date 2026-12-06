@@ -8,10 +8,10 @@
         :disabled="busy"
         @click="syncFromDevice"
       >
-        <svg class="w-[21px] h-[21px] flex-shrink-0 text-[#3390ec]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <svg class="w-[21px] h-[21px] flex-shrink-0 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
-        <span class="flex-1 min-w-0 text-[15px] text-[#3390ec] truncate">{{ $t('messenger.syncFromDevice') }}</span>
+        <span class="flex-1 min-w-0 text-[15px] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] truncate">{{ $t('messenger.syncFromDevice') }}</span>
       </button>
       <button
         type="button"
@@ -42,7 +42,7 @@
       {{ pickerSupported ? $t('messenger.syncContactsHint') : $t('messenger.syncContactsDesktopHint') }}
     </p>
 
-    <p v-if="statusMsg" class="px-2 pb-2 text-[12.5px]" :class="statusError ? 'text-red-500' : 'text-[#3390ec]'">
+    <p v-if="statusMsg" class="px-2 pb-2 text-[12.5px]" :class="statusError ? 'text-red-500' : 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]'">
       {{ statusMsg }}
     </p>
     <p v-if="lastSyncedLabel" class="px-2 pb-3 text-[11px] text-[#a2acb4]">{{ lastSyncedLabel }}</p>
@@ -50,8 +50,8 @@
     <!-- Empty state -->
     <div v-if="!loading && !hasSyncedData" class="bg-white dark:bg-[#17212b] rounded-xl overflow-hidden">
       <div class="px-5 py-12 flex flex-col items-center text-center">
-        <div class="w-16 h-16 rounded-full bg-[#3390ec]/10 flex items-center justify-center mb-4">
-          <svg class="w-8 h-8 text-[#3390ec]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <div class="w-16 h-16 rounded-full bg-[rgba(var(--tg-blue-rgb),0.1)] flex items-center justify-center mb-4">
+          <svg class="w-8 h-8 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
           </svg>
         </div>
@@ -59,7 +59,7 @@
         <p class="text-[13px] text-[#a2acb4] leading-5 max-w-[16rem] mb-5">{{ $t('messenger.syncContactsEmptyDesc') }}</p>
         <button
           type="button"
-          class="px-5 py-2.5 rounded-xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[14px] font-semibold disabled:opacity-50 transition active:scale-[.98]"
+          class="px-5 py-2.5 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[14px] font-semibold disabled:opacity-50 transition active:scale-[.98]"
           :disabled="busy"
           @click="syncFromDevice"
         >
@@ -72,17 +72,17 @@
       <div class="bg-white dark:bg-[#17212b] rounded-xl overflow-hidden mb-2">
         <div class="px-3 py-2.5">
           <div class="relative">
-            <svg class="w-4 h-4 text-[#3390ec] absolute top-1/2 -translate-y-1/2 ltr:left-3.5 rtl:right-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <svg class="w-4 h-4 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] absolute top-1/2 -translate-y-1/2 ltr:left-3.5 rtl:right-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             <input
               v-model="query"
               :placeholder="$t('messenger.searchContacts')"
-              class="w-full ltr:pl-10 rtl:pr-10 pe-3 py-1.5 text-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30 text-gray-900 dark:text-gray-100 placeholder:text-[#a2acb4]"
+              class="w-full ltr:pl-10 rtl:pr-10 pe-3 py-1.5 text-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:outline-none focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] text-gray-900 dark:text-gray-100 placeholder:text-[#a2acb4]"
             />
           </div>
         </div>
       </div>
 
-      <p class="px-1 pt-2 pb-1.5 text-[13px] font-medium text-[#3390ec]">{{ $t('messenger.registeredContacts') }}</p>
+      <p class="px-1 pt-2 pb-1.5 text-[13px] font-medium text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.registeredContacts') }}</p>
       <div class="bg-white dark:bg-[#17212b] rounded-xl overflow-hidden mb-3">
         <MessengerSkeleton v-if="loading && !filteredRegistered.length" variant="contacts" :count="5" />
         <div v-else-if="!filteredRegistered.length" class="px-4 py-10 text-center text-[14px] text-[#a2acb4]">
@@ -97,14 +97,14 @@
           <MessengerAvatar :user="row.user" :name="row.name" size="sm" :online="!!row.user?.is_online" />
           <div class="flex-1 min-w-0">
             <div class="text-[13px] font-medium text-gray-900 dark:text-gray-100 truncate leading-snug">{{ row.name }}</div>
-            <div class="text-[12px] truncate leading-snug" :class="row.user?.is_online ? 'text-[#3390ec]' : 'text-[#a2acb4]'">
+            <div class="text-[12px] truncate leading-snug" :class="row.user?.is_online ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]' : 'text-[#a2acb4]'">
               {{ presenceText(row.user) }}
             </div>
           </div>
         </div>
       </div>
 
-      <p class="px-1 pt-1 pb-1.5 text-[13px] font-medium text-[#3390ec]">{{ $t('messenger.inviteableContacts') }}</p>
+      <p class="px-1 pt-1 pb-1.5 text-[13px] font-medium text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.inviteableContacts') }}</p>
       <div class="bg-white dark:bg-[#17212b] rounded-xl overflow-hidden">
         <div v-if="!filteredInviteable.length" class="px-4 py-10 text-center text-[14px] text-[#a2acb4]">
           {{ query ? $t('messenger.noResults') : $t('messenger.noInviteableContacts') }}
@@ -342,8 +342,8 @@ export default {
   font-size: 12.5px;
   font-weight: 650;
   letter-spacing: 0.01em;
-  color: #3390ec;
-  background: rgba(51, 144, 236, 0.14);
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   backdrop-filter: blur(14px) saturate(1.4);
   box-shadow:
@@ -359,10 +359,10 @@ export default {
 }
 
 .invite-glass-btn:hover:not(:disabled) {
-  background: rgba(51, 144, 236, 0.22);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 2px 8px rgba(51, 144, 236, 0.16);
+    0 2px 8px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
 }
 
 .invite-glass-btn:active:not(:disabled) {
@@ -376,8 +376,8 @@ export default {
 
 :global(.dark) .invite-glass-btn,
 .dark .invite-glass-btn {
-  color: #6ab2f2;
-  background: rgba(106, 178, 242, 0.14);
+  color: var(--tg-blue-dark, #6ab2f2);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.14);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
     0 1px 3px rgba(0, 0, 0, 0.2);
@@ -385,9 +385,9 @@ export default {
 
 :global(.dark) .invite-glass-btn:hover:not(:disabled),
 .dark .invite-glass-btn:hover:not(:disabled) {
-  background: rgba(106, 178, 242, 0.24);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.24);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 10px rgba(51, 144, 236, 0.2);
+    0 2px 10px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.2);
 }
 </style>

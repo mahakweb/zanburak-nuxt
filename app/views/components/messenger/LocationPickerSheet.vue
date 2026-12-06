@@ -48,7 +48,7 @@
 
         <button
           type="button"
-          class="w-9 h-9 flex items-center justify-center rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white shadow-sm active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          class="w-9 h-9 flex items-center justify-center rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] shadow-sm active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed"
           :disabled="!canSend"
           :title="$t('messenger.sendLocation')"
           :aria-label="$t('messenger.sendLocation')"
@@ -83,7 +83,7 @@
         <!-- My location -->
         <button
           type="button"
-          class="absolute z-20 bottom-3 end-3 w-10 h-10 rounded-full bg-white dark:bg-gray-800 shadow-md text-[#3390ec] flex items-center justify-center active:scale-95 transition disabled:opacity-50"
+          class="absolute z-20 bottom-3 end-3 w-10 h-10 rounded-full bg-white dark:bg-gray-800 shadow-md text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex items-center justify-center active:scale-95 transition disabled:opacity-50"
           :title="$t('messenger.myLocation')"
           :aria-label="$t('messenger.myLocation')"
           :disabled="gpsBusy"
@@ -111,7 +111,7 @@
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="flex-1 h-11 rounded-2xl bg-[#3390ec] hover:bg-[#4ea4f5] text-white text-[14px] font-semibold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition disabled:opacity-40"
+            class="flex-1 h-11 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[14px] font-semibold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition disabled:opacity-40"
             :disabled="!canSend"
             @click="confirm()"
           >
@@ -135,7 +135,7 @@
             v-for="mins in [15, 60, 480]"
             :key="mins"
             type="button"
-            class="flex-1 h-9 rounded-xl bg-black/[0.05] dark:bg-white/[0.08] hover:bg-[#3390ec]/15 hover:text-[#3390ec] text-[12px] font-semibold text-gray-700 dark:text-gray-200 transition"
+            class="flex-1 h-9 rounded-xl bg-black/[0.05] dark:bg-white/[0.08] hover:bg-[rgba(var(--tg-blue-rgb),0.15)] hover:text-[var(--tg-blue)] dark:hover:text-[var(--tg-blue-dark)] text-[12px] font-semibold text-gray-700 dark:text-gray-200 transition"
             @click="confirm(mins)"
           >
             {{ mins < 60 ? $t('messenger.liveMinutes', { count: mins }) : $t('messenger.liveHours', { count: mins / 60 }) }}
@@ -292,10 +292,13 @@ export default {
     drawAccuracy(lat, lng, accuracy) {
       this.clearAccuracyCircle();
       if (!this.map || !Number.isFinite(accuracy) || accuracy <= 0) return;
+      const accent = (typeof document !== 'undefined'
+        ? getComputedStyle(document.documentElement).getPropertyValue('--tg-blue')?.trim()
+        : '') || '#3390ec';
       this.accuracyCircle = L.circle([lat, lng], {
         radius: accuracy,
-        color: '#3390ec',
-        fillColor: '#3390ec',
+        color: accent,
+        fillColor: accent,
         fillOpacity: 0.15,
         weight: 1,
       }).addTo(this.map);
@@ -355,12 +358,12 @@ export default {
   height: 32px !important;
   line-height: 32px !important;
   font-size: 14px !important;
-  color: #3390ec !important;
+  color: var(--tg-blue, #3390ec) !important;
   background: #fff !important;
 }
 .dark :deep(.leaflet-control-zoom a) {
   background: #1f2937 !important;
-  color: #6ab2f2 !important;
+  color: var(--tg-blue-dark, #6ab2f2) !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 </style>

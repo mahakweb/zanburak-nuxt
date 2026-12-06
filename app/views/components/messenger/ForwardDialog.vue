@@ -33,7 +33,7 @@
         type="search"
         name="messenger-forward-search"
         :placeholder="$t('messenger.searchPlaceholder')"
-        class="w-full px-3 py-2 text-sm rounded-full bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[#3390ec] focus:outline-none text-gray-800 dark:text-gray-100"
+        class="w-full px-3 py-2 text-sm rounded-full bg-gray-100 dark:bg-white/5 border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100"
       />
     </div>
 
@@ -44,7 +44,7 @@
         @click="pickSaved"
         class="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5 transition text-start border-b border-gray-100 dark:border-white/5"
       >
-        <span class="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-[#3390ec] to-[#5eb3f6] text-white flex-shrink-0">
+        <span class="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-[var(--tg-blue)] to-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] flex-shrink-0">
           <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 3a2 2 0 00-2 2v15.382a.5.5 0 00.724.447L12 17.5l7.276 3.329A.5.5 0 0020 20.382V5a2 2 0 00-2-2H6z"/></svg>
         </span>
         <span class="text-sm font-bold text-gray-800 dark:text-gray-100 truncate">{{ $t('messenger.savedMessages') }}</span>

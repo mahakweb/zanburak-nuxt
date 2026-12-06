@@ -3416,5 +3416,10 @@
   "messenger.cameraSwitch": "Switch camera",
   "messenger.cameraFlash": "Flash",
   "messenger.cameraCapture": "Take photo",
-  "messenger.cameraStarting": "Starting camera..."
+  "messenger.cameraStarting": "Starting camera...",
+  "messenger.qrCode": "QR Code",
+  "messenger.qrScanHint": "Scan this code to open my profile",
+  "messenger.qrSetUsernameHint": "Set a username first to get your personal QR code.",
+  "messenger.qrSaved": "QR code saved",
+  "messenger.shareQrCode": "Share QR Code"
 }

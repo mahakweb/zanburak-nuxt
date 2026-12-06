@@ -50,7 +50,7 @@
           </svg>
           <p class="text-[13px] font-medium text-white/90">{{ $t('messenger.avatarUploading') }}</p>
           <div class="w-40 h-1 rounded-full bg-white/20 overflow-hidden" dir="ltr">
-            <div class="h-full rounded-full bg-[#3390ec] transition-all duration-200" :style="{ width: `${uploadPercentage}%` }" />
+            <div class="h-full rounded-full bg-[var(--tg-blue)] transition-all duration-200" :style="{ width: `${uploadPercentage}%` }" />
           </div>
         </div>
       </div>
@@ -87,7 +87,7 @@
         <div class="px-3.5 pt-3 pb-2">
           <div class="flex items-center justify-between mb-2">
             <span class="text-[12px] font-medium text-[#707579]">{{ $t('messenger.avatarRotate') }}</span>
-            <span class="text-[12px] tabular-nums text-[#3390ec] font-semibold" dir="ltr">{{ Math.round(rotation) }}°</span>
+            <span class="text-[12px] tabular-nums text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-semibold" dir="ltr">{{ Math.round(rotation) }}°</span>
           </div>
           <div class="flex items-center gap-2">
             <button type="button" class="avatar-icon-btn" :disabled="uploading" @click="nudgeRotate(-15)" :title="$t('messenger.avatarRotateLeft')">
@@ -413,7 +413,7 @@ export default {
 
 .avatar-editor-canvas :deep(.cropper-line),
 .avatar-editor-canvas :deep(.cropper-point) {
-  background-color: #3390ec;
+  background-color: var(--tg-blue, #3390ec);
 }
 
 .avatar-editor-canvas :deep(.cropper-point) {
@@ -424,7 +424,7 @@ export default {
 }
 
 .avatar-editor-canvas :deep(.cropper-view-box) {
-  outline: 2px solid rgba(51, 144, 236, 0.95);
+  outline: 2px solid rgba(var(--tg-blue-rgb, 51, 144, 236), 0.95);
   outline-offset: 0;
 }
 
@@ -460,8 +460,8 @@ export default {
   color: #a2acb4;
 }
 .avatar-icon-btn:hover:not(:disabled) {
-  background: rgba(51, 144, 236, 0.12);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
+  color: var(--tg-blue, #3390ec);
 }
 .avatar-icon-btn:active:not(:disabled) {
   transform: scale(0.94);
@@ -476,7 +476,7 @@ export default {
   appearance: none;
   height: 4px;
   border-radius: 999px;
-  background: rgba(51, 144, 236, 0.22);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
   outline: none;
 }
 .avatar-slider::-webkit-slider-thumb {
@@ -485,7 +485,7 @@ export default {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
   cursor: pointer;
@@ -494,7 +494,7 @@ export default {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #3390ec;
+  background: var(--tg-blue, #3390ec);
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
   cursor: pointer;
@@ -520,8 +520,8 @@ export default {
   color: #d1d5db;
 }
 .avatar-action:hover:not(:disabled) {
-  background: rgba(51, 144, 236, 0.1);
-  color: #3390ec;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
+  color: var(--tg-blue, #3390ec);
 }
 .avatar-action--muted:hover:not(:disabled) {
   color: #df3f40;

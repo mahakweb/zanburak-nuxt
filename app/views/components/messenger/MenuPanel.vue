@@ -13,18 +13,24 @@
         </svg>
       </button>
       <h2 class="flex-1 text-[15px] font-semibold text-gray-900 dark:text-gray-100 truncate">{{ title }}</h2>
-      <div v-if="showHeaderMenu" ref="headerMenuWrap" class="relative flex-shrink-0 min-w-[2.5rem] flex justify-end">
+      <div v-if="showHeaderMenu" ref="headerMenuWrap" class="relative flex-shrink-0 flex items-center gap-0.5 justify-end">
         <button
           type="button"
-          class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] transition"
+          class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-[#8b98a5] transition active:scale-90"
+          :title="$t('messenger.qrCode')"
+          :aria-label="$t('messenger.qrCode')"
+          @click.stop="openQrCode"
+        >
+          <SolarIcon name="qrCode" class="w-5 h-5" />
+        </button>
+        <button
+          type="button"
+          class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-[#8b98a5] transition active:scale-90"
           :title="$t('messenger.more')"
+          :aria-label="$t('messenger.more')"
           @click.stop="headerMenuOpen = !headerMenuOpen"
         >
-          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-            <rect width="4" height="4" x="10" y="3" rx="2" />
-            <rect width="4" height="4" x="10" y="10" rx="2" />
-            <rect width="4" height="4" x="10" y="17" rx="2" />
-          </svg>
+          <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
         </button>
         <div
           v-if="headerMenuOpen"
@@ -38,9 +44,7 @@
             :class="['tg-menu-item', item.danger ? 'is-danger' : '']"
             @click="onHeaderMenuAction(item.key)"
           >
-            <svg class="tg-menu-item-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" :d="item.icon" />
-            </svg>
+            <SolarIcon :name="item.solarIcon" class="tg-menu-item-icon" />
             <span class="tg-menu-item-label">{{ item.label }}</span>
           </button>
         </div>
@@ -172,7 +176,7 @@
                     <span v-else>{{ $t('messenger.online') }}</span>
                   </div>
                 </div>
-                <span class="text-[12px] font-medium text-[#3390ec] dark:text-[#6ab2f2] flex-shrink-0">{{ $t('messenger.editProfile') }}</span>
+                <span class="text-[12px] font-medium text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0">{{ $t('messenger.editProfile') }}</span>
                 <svg class="w-4 h-4 text-gray-300 dark:text-gray-500 rtl:rotate-180 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
               </button>
             </div>
@@ -204,17 +208,17 @@
                 <div class="px-3 py-2.5">
                   <div class="flex items-center gap-2">
                     <div class="relative flex-1 min-w-0">
-                      <svg class="w-4 h-4 text-[#3390ec] absolute top-1/2 -translate-y-1/2 ltr:left-3.5 rtl:right-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                      <svg class="w-4 h-4 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] absolute top-1/2 -translate-y-1/2 ltr:left-3.5 rtl:right-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                       <input
                         v-model="contactQuery"
                         :placeholder="$t('messenger.searchContacts')"
-                        class="w-full ltr:pl-10 rtl:pr-10 pe-3 py-1.5 text-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30 text-gray-900 dark:text-gray-100 placeholder:text-[#a2acb4]"
+                        class="w-full ltr:pl-10 rtl:pr-10 pe-3 py-1.5 text-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:outline-none focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] text-gray-900 dark:text-gray-100 placeholder:text-[#a2acb4]"
                       />
                     </div>
                     <button
                       type="button"
                       @click="cycleContactSort"
-                      class="flex-shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] text-[#3390ec] hover:bg-[#e8e8ea] dark:hover:bg-[#15202b] transition select-none"
+                      class="flex-shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] hover:bg-[#e8e8ea] dark:hover:bg-[#15202b] transition select-none"
                       :title="contactSortTitle"
                     >
                       <svg v-if="contactSort === 'name_asc'" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4"/></svg>
@@ -271,9 +275,9 @@
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-1">
                         <span class="text-[13px] font-medium text-gray-900 dark:text-gray-100 truncate leading-snug">{{ ct.name }}</span>
-                        <svg v-if="ct.is_favorite" class="w-2.5 h-2.5 text-[#3390ec] flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+                        <svg v-if="ct.is_favorite" class="w-2.5 h-2.5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
                       </div>
-                      <div class="text-[12px] truncate leading-snug" :class="ct.contact_user?.is_online ? 'text-[#3390ec]' : 'text-[#a2acb4]'">
+                      <div class="text-[12px] truncate leading-snug" :class="ct.contact_user?.is_online ? 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]' : 'text-[#a2acb4]'">
                         {{ contactPresenceText(ct.contact_user) }}
                       </div>
                     </div>
@@ -370,7 +374,7 @@
                   </button>
                   <button
                     type="button"
-                    class="p-1.5 rounded-full text-[#3390ec] hover:bg-[#3390ec]/10 flex-shrink-0"
+                    class="p-1.5 rounded-full text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] hover:bg-[rgba(var(--tg-blue-rgb),0.1)] flex-shrink-0"
                     :title="$t('messenger.communityInfo')"
                     @click="openManagedCommunityInfo(c)"
                   >
@@ -401,7 +405,7 @@
                   v-model="join.identifier"
                   @keydown.enter.prevent="doJoinCommunity"
                   :placeholder="$t('messenger.joinCommunityPlaceholder')"
-                  class="w-full px-4 py-2.5 text-[13px] rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:ring-2 focus:ring-[#3390ec]/30 focus:outline-none text-gray-800 dark:text-gray-100"
+                  class="w-full px-4 py-2.5 text-[13px] rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.3)] focus:outline-none text-gray-800 dark:text-gray-100"
                   dir="ltr"
                 />
                 <p v-if="join.message" :class="['mt-2 text-[12px]', join.error ? 'text-red-500' : 'text-green-600']">{{ join.message }}</p>
@@ -409,7 +413,7 @@
                   type="button"
                   @click="doJoinCommunity"
                   :disabled="join.busy || join.identifier.trim().length < 2"
-                  class="mt-3 w-full py-2.5 rounded-2xl bg-[#3390ec] hover:bg-[#4ea4f5] disabled:opacity-50 text-white font-semibold text-[14px] transition"
+                  class="mt-3 w-full py-2.5 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] disabled:opacity-50 text-[var(--tg-on-accent,#fff)] font-semibold text-[14px] transition"
                 >
                   {{ join.busy ? '...' : $t('messenger.join') }}
                 </button>
@@ -427,7 +431,7 @@
                 v-model="ac.identifier"
                 @keydown.enter.prevent="acLookup"
                 :placeholder="$t('messenger.addContactPlaceholder')"
-                class="w-full px-4 py-3 text-sm rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:ring-2 focus:ring-[#3390ec] focus:outline-none text-gray-800 dark:text-gray-100"
+                class="w-full px-4 py-3 text-sm rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100"
                 dir="auto"
               />
               <p v-if="ac.message" class="mt-3 text-sm text-red-500">{{ ac.message }}</p>
@@ -445,7 +449,7 @@
               <input
                 v-model="ac.customName"
                 :placeholder="acFoundName"
-                class="w-full px-4 py-3 text-sm rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:ring-2 focus:ring-[#3390ec] focus:outline-none text-gray-800 dark:text-gray-100"
+                class="w-full px-4 py-3 text-sm rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 focus:ring-2 focus:ring-[var(--tg-blue)] focus:outline-none text-gray-800 dark:text-gray-100"
                 dir="auto"
               />
               <p class="mt-1 text-xs text-gray-400">{{ $t('messenger.customNameHint') }}</p>
@@ -453,8 +457,8 @@
 
             <template v-else-if="ac.stage === 'invite'">
               <div class="text-center py-2">
-                <div class="mx-auto w-12 h-12 rounded-full bg-[#3390ec]/10 flex items-center justify-center mb-3">
-                  <svg class="w-6 h-6 text-[#3390ec]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                <div class="mx-auto w-12 h-12 rounded-full bg-[rgba(var(--tg-blue-rgb),0.1)] flex items-center justify-center mb-3">
+                  <svg class="w-6 h-6 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
                 </div>
                 <p class="text-sm text-gray-700 dark:text-gray-200 font-bold">{{ $t('messenger.notMemberTitle') }}</p>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $t('messenger.notMemberInvite', { channel: $t('messenger.channel_' + ac.inviteChannel) }) }}</p>
@@ -499,14 +503,14 @@
               <div class="relative mb-3">
                 <button
                   type="button"
-                  class="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#3390ec]/50"
+                  class="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(var(--tg-blue-rgb),0.5)]"
                   @click="openMyAvatarViewer"
                 >
                   <MessengerAvatar :user="userInfo" size="xl" />
                 </button>
                 <button
                   type="button"
-                  class="absolute bottom-2 end-2 z-[5] w-7 h-7 rounded-full bg-[#3390ec] text-white shadow-md flex items-center justify-center border-2 border-white dark:border-[#17212b] hover:bg-[#4ea4f5] transition translate-x-0.5 translate-y-0.5"
+                  class="absolute bottom-2 end-2 z-[5] w-7 h-7 rounded-full bg-[var(--tg-blue)] text-[var(--tg-on-accent,#fff)] shadow-md flex items-center justify-center border-2 border-white dark:border-[#17212b] hover:bg-[var(--tg-blue-hover)] transition translate-x-0.5 translate-y-0.5"
                   :title="$t('messenger.changePhoto')"
                   @click="$refs.avatarInput.click()"
                 >
@@ -520,7 +524,7 @@
               <div class="text-[16px] font-bold text-gray-900 dark:text-gray-100 truncate max-w-full">
                 {{ `${form.first_name || ''} ${form.last_name || ''}`.trim() || myFullName }}
               </div>
-              <div v-if="form.username || userInfo?.mobile" class="mt-0.5 flex flex-wrap items-center justify-center gap-1.5 text-[13px] text-[#3390ec] dark:text-[#6ab2f2]">
+              <div v-if="form.username || userInfo?.mobile" class="mt-0.5 flex flex-wrap items-center justify-center gap-1.5 text-[13px] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">
                 <span v-if="form.username" dir="ltr">@{{ form.username }}</span>
                 <span v-if="form.username && userInfo?.mobile" class="opacity-50" aria-hidden="true">|</span>
                 <bdi v-if="userInfo?.mobile" dir="ltr" class="msg-plain-nums" style="unicode-bidi: isolate; direction: ltr;">{{ displayMobile }}</bdi>
@@ -528,7 +532,7 @@
               <button
                 v-if="userInfo?.username"
                 type="button"
-                class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium bg-[#3390ec]/10 text-[#3390ec] dark:bg-[#6ab2f2]/15 dark:text-[#6ab2f2] hover:bg-[#3390ec]/15 transition"
+                class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium bg-[rgba(var(--tg-blue-rgb),0.1)] text-[var(--tg-blue)] dark:bg-[rgba(var(--tg-blue-rgb),0.18)] dark:text-[var(--tg-blue-dark)] hover:bg-[rgba(var(--tg-blue-rgb),0.16)] transition"
                 @click="onHeaderMenuAction('copy-profile-link')"
               >
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -752,7 +756,7 @@
                 <p class="px-5 pb-3 text-[13px] leading-5 text-gray-500 dark:text-gray-400">{{ $t('messenger.passcodeLockHint') }}</p>
                 <div class="tg-card mx-3">
                   <button type="button" class="menu-row" @click="startEnablePasscode">
-                    <span class="menu-row-label text-[#3390ec]">{{ $t('messenger.enablePasscode') }}</span>
+                    <span class="menu-row-label text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.enablePasscode') }}</span>
                   </button>
                 </div>
               </template>
@@ -833,7 +837,7 @@
                 v-model="e2eRecoveryForm.phrase"
                 type="password"
                 autocomplete="new-password"
-                class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]"
+                class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)]"
                 :placeholder="$t('messenger.e2eRecoveryPlaceholder')"
               />
               <template v-if="e2eRecoveryForm.mode !== 'restore'">
@@ -844,7 +848,7 @@
                   v-model="e2eRecoveryForm.confirm"
                   type="password"
                   autocomplete="new-password"
-                  class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]"
+                  class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)]"
                   :placeholder="$t('messenger.e2eRecoveryConfirmPlaceholder')"
                 />
               </template>
@@ -852,7 +856,7 @@
               <p v-else-if="e2eRecoveryForm.ok" class="mt-2 text-[13px] text-green-600 dark:text-green-400">{{ e2eRecoveryForm.ok }}</p>
               <button
                 type="button"
-                class="mt-3 w-full h-11 rounded-xl bg-[#3390ec] text-white text-[15px] font-semibold disabled:opacity-60"
+                class="mt-3 w-full h-11 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[15px] font-semibold disabled:opacity-60 transition"
                 :disabled="e2eRecoveryForm.busy"
                 @click="submitE2eRecoveryForm"
               >
@@ -873,7 +877,7 @@
                 :class="['menu-settings-row menu-settings-row-btn w-full text-start', idx === autoLockOptions.length - 1 ? 'menu-settings-row-last' : '']"
               >
                 <span>{{ $t(opt.labelKey) }}</span>
-                <svg v-if="appLock.autoLockSeconds === opt.value" class="w-5 h-5 text-[#3390ec] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <svg v-if="appLock.autoLockSeconds === opt.value" class="w-5 h-5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
               </button>
             </div>
           </section>
@@ -952,7 +956,7 @@
                 :key="th.id"
                 type="button"
                 class="flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 transition"
-                :class="chatAppearance.bubbleOut === th.bubbleOut ? 'border-[#3390ec] bg-[#3390ec]/10' : 'border-transparent bg-black/[0.04] dark:bg-white/[0.05]'"
+                :class="chatAppearance.bubbleOut === th.bubbleOut ? 'border-[var(--tg-blue)] bg-[rgba(var(--tg-blue-rgb),0.1)]' : 'border-transparent bg-black/[0.04] dark:bg-white/[0.05]'"
                 @click="applyTelegramChatTheme(th)"
               >
                 <span class="w-full h-7 rounded-lg flex items-center justify-between px-1.5 shadow-inner" :style="{ background: `linear-gradient(135deg, ${th.wpGlow}, ${th.wpColor})` }">
@@ -970,7 +974,7 @@
                 :key="ac.id"
                 type="button"
                 class="w-7 h-7 rounded-full flex items-center justify-center transition-transform active:scale-90"
-                :class="chatAppearance.accentColor === ac.color ? 'ring-2 ring-offset-2 ring-[#3390ec] dark:ring-offset-[#1c242f] scale-110' : ''"
+                :class="chatAppearance.accentColor === ac.color ? 'ring-2 ring-offset-2 ring-[var(--tg-blue)] dark:ring-offset-[#1c242f] scale-110' : ''"
                 :style="{ backgroundColor: ac.color }"
                 :aria-label="ac.id"
                 @click="setAccentColor(ac.color)"
@@ -991,11 +995,11 @@
                     :key="r"
                     type="button"
                     class="px-2 py-0.5 rounded-lg text-[11px] font-semibold tabular-nums transition"
-                    :class="chatAppearance.bubbleRadius === r ? 'bg-[#3390ec] text-white' : 'bg-black/[0.06] dark:bg-white/10 text-gray-600 dark:text-gray-300'"
+                    :class="chatAppearance.bubbleRadius === r ? 'bg-[var(--tg-blue)] text-[var(--tg-on-accent,#fff)]' : 'bg-black/[0.06] dark:bg-white/10 text-gray-600 dark:text-gray-300'"
                     @click="setBubbleRadius(r)"
                   >{{ r }}px</button>
                 </div>
-                <span class="text-xs font-bold tabular-nums text-[#3390ec] flex-shrink-0">{{ chatAppearance.bubbleRadius }}px</span>
+                <span class="text-xs font-bold tabular-nums text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0">{{ chatAppearance.bubbleRadius }}px</span>
               </div>
               <input
                 type="range"
@@ -1019,11 +1023,11 @@
                     :key="fs"
                     type="button"
                     class="px-2 py-0.5 rounded-lg text-[11px] font-semibold tabular-nums transition"
-                    :class="chatAppearance.messageFontSize === fs ? 'bg-[#3390ec] text-white' : 'bg-black/[0.06] dark:bg-white/10 text-gray-600 dark:text-gray-300'"
+                    :class="chatAppearance.messageFontSize === fs ? 'bg-[var(--tg-blue)] text-[var(--tg-on-accent,#fff)]' : 'bg-black/[0.06] dark:bg-white/10 text-gray-600 dark:text-gray-300'"
                     @click="setMessageFontSize(fs)"
                   >{{ fs }}px</button>
                 </div>
-                <span class="text-xs font-bold tabular-nums text-[#3390ec] flex-shrink-0">{{ chatAppearance.messageFontSize }}px</span>
+                <span class="text-xs font-bold tabular-nums text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0">{{ chatAppearance.messageFontSize }}px</span>
               </div>
               <input
                 type="range"
@@ -1102,7 +1106,7 @@
                 @click="resetAllFonts"
                 class="menu-settings-row menu-settings-row-btn menu-settings-row-last w-full text-start"
               >
-                <span class="text-[#3390ec]">{{ $t('messenger.fontResetAll') }}</span>
+                <span class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.fontResetAll') }}</span>
               </button>
             </div>
           </section>
@@ -1128,7 +1132,7 @@
                 </span>
                 <svg
                   v-if="(fontSlots?.[fontSlotEdit] || 'system') === f.value"
-                  class="w-5 h-5 text-[#3390ec] flex-shrink-0"
+                  class="w-5 h-5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0"
                   fill="none"
                   stroke="currentColor"
                   stroke-width="2.5"
@@ -1148,7 +1152,7 @@
                 :class="['menu-settings-row w-full text-start', idx === langOptions.length - 1 ? 'menu-settings-row-last' : '']"
               >
                 <span>{{ l.label }}</span>
-                <svg v-if="currentLocale === l.locale" class="w-5 h-5 text-[#3390ec] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <svg v-if="currentLocale === l.locale" class="w-5 h-5 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
               </button>
             </div>
           </section>
@@ -1287,7 +1291,7 @@
           <!-- ABOUT -->
           <section v-else-if="view === 'about'" class="pt-2 pb-5">
             <div class="flex flex-col items-center pt-6 pb-5 px-4">
-              <div class="w-20 h-20 rounded-[22px] bg-gradient-to-br from-[#3390ec] to-[#2b82d9] shadow-lg flex items-center justify-center mb-4">
+              <div class="w-20 h-20 rounded-[22px] bg-gradient-to-br from-[var(--tg-blue)] to-[var(--tg-blue-active)] shadow-lg flex items-center justify-center mb-4">
                 <svg class="w-10 h-10 text-white" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12 2C6.48 2 2 6.05 2 11.05c0 2.78 1.35 5.26 3.47 6.95V22l3.3-1.81c.99.27 2.04.42 3.23.42 5.52 0 10-4.05 10-9.05S17.52 2 12 2zm1.1 12.2l-2.55-2.72-4.98 2.72L12.9 7.8l2.6 2.72 4.93-2.72-7.33 6.4z"/>
                 </svg>
@@ -1330,6 +1334,13 @@
             :kind="view === 'createChannel' ? 'channel' : 'group'"
             @created="onCommunityCreated"
           />
+
+          <!-- PROFILE QR CODE (Telegram-style) -->
+          <ProfileQrView
+            v-else-if="view === 'qrCode'"
+            :user-info="userInfo"
+            @edit-profile="go('profile')"
+          />
         </div>
       </transition>
     </div>
@@ -1338,7 +1349,7 @@
     <button
       v-if="view === 'contacts'"
       @click="goAddContact"
-      class="absolute bottom-5 rtl:left-5 ltr:right-5 w-14 h-14 rounded-full bg-[#3390ec] hover:bg-[#4ea4f5] text-white shadow-lg active:scale-95 transition flex items-center justify-center z-20"
+      class="absolute bottom-5 rtl:left-5 ltr:right-5 w-14 h-14 rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] shadow-lg active:scale-95 transition flex items-center justify-center z-20"
       :title="$t('messenger.addContact')"
     >
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h9m5-6v6m3-3h-6"/></svg>
@@ -1394,6 +1405,8 @@ import SessionDeviceIcon from './SessionDeviceIcon.vue';
 import CreateCommunityForm from './CreateCommunityForm.vue';
 import ContactSyncPanel from './ContactSyncPanel.vue';
 import PrivacyRulePanel from './PrivacyRulePanel.vue';
+import SolarIcon from './SolarIcon.vue';
+import ProfileQrView from './ProfileQrView.vue';
 import { formatPresenceText } from '@/utils/messengerPresence';
 import { shouldPeriodicSync, contactsFromCache } from '@/utils/contactSync';
 import { FONTS, FONT_SLOTS, FONT_SLOT_GROUPS, ACCENT_PRESETS, TELEGRAM_CHAT_THEMES, loadChatAppearance, saveChatAppearance, fontFamily, getFontSlot, defaultFontId, shapeUiDigits } from './appearance';
@@ -1435,7 +1448,7 @@ function readNotif() {
 
 export default {
 		setup() { return { authStore: useAuthStore(), messengerStore: useMessengerStore() } },
-  components: { WallpaperPicker, MessengerAvatar, MessengerToggle, ContextMenu, AvatarCropEditor, MediaViewerOverlay, ActionSheet, MessengerSkeleton, SessionDeviceIcon, CreateCommunityForm, PasscodePad, ContactSyncPanel, PrivacyRulePanel },
+  components: { WallpaperPicker, MessengerAvatar, MessengerToggle, ContextMenu, AvatarCropEditor, MediaViewerOverlay, ActionSheet, MessengerSkeleton, SessionDeviceIcon, CreateCommunityForm, PasscodePad, ContactSyncPanel, PrivacyRulePanel, SolarIcon, ProfileQrView },
   props: {
     contacts: { type: Array, default: () => [] },
   },
@@ -1444,6 +1457,7 @@ export default {
     return {
       view: 'root',
       profileBackTo: 'root',
+      qrBackTo: 'settings',
       createBackTo: 'root',
       avatarEditSrc: '',
       avatarUploadPct: 0,
@@ -1564,13 +1578,13 @@ export default {
     cornerRangeStyle() {
       const pct = Math.max(0, Math.min(100, ((Number(this.chatAppearance.bubbleRadius) - 4) / 18) * 100));
       return {
-        background: `linear-gradient(to var(--tg-range-dir, right), #3390ec 0%, #3390ec ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
+        background: `linear-gradient(to var(--tg-range-dir, right), var(--tg-blue, #3390ec) 0%, var(--tg-blue, #3390ec) ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
       };
     },
     fontSizeRangeStyle() {
       const pct = Math.max(0, Math.min(100, ((Number(this.chatAppearance.messageFontSize) - 12) / 8) * 100));
       return {
-        background: `linear-gradient(to var(--tg-range-dir, right), #3390ec 0%, #3390ec ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
+        background: `linear-gradient(to var(--tg-range-dir, right), var(--tg-blue, #3390ec) 0%, var(--tg-blue, #3390ec) ${pct}%, rgba(120,130,140,0.22) ${pct}%, rgba(120,130,140,0.22) 100%)`,
       };
     },
     themeSelectOptions() {
@@ -1655,7 +1669,7 @@ export default {
       return this.contactsSort || 'name_asc';
     },
     menuViewFills() {
-      return ['avatarEdit', 'createGroup', 'createChannel', 'contacts'].includes(this.view);
+      return ['avatarEdit', 'createGroup', 'createChannel', 'contacts', 'qrCode'].includes(this.view);
     },
     sortedContacts() {
       const list = [...this.filteredContacts];
@@ -1850,6 +1864,7 @@ export default {
         addContact: 'messenger.addContact',
         settings: 'messenger.settings',
         profile: 'messenger.editProfile',
+        qrCode: 'messenger.qrCode',
         devices: 'messenger.devices',
         privacy: 'messenger.privacySecurity',
         privacyDetail: 'messenger.privacy',
@@ -1948,36 +1963,40 @@ export default {
       const edit = {
         key: 'edit-profile',
         label: this.$t('messenger.editProfile'),
-        icon: 'M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z',
+        solarIcon: 'edit',
       };
       const copyLink = {
         key: 'copy-profile-link',
         label: this.copiedMenuKey === 'profile-link' ? this.$t('messenger.copied') : this.$t('messenger.copyProfileLink'),
-        icon: 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1',
+        solarIcon: 'link',
+      };
+      const qr = {
+        key: 'qr-code',
+        label: this.$t('messenger.qrCode'),
+        solarIcon: 'qrCode',
       };
       const logout = {
         key: 'logout',
         label: this.$t('user.logoutAccount'),
-        icon: 'M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1',
+        solarIcon: 'logout',
         danger: true,
       };
       if (this.view === 'root') {
         const items = [];
         if (this.userInfo?.username) items.push(copyLink);
-        items.push(edit);
-        items.push(logout);
+        items.push(qr, edit, logout);
         return items;
       }
       if (this.view === 'settings') {
         const items = [edit];
         if (this.userInfo?.username) items.push(copyLink);
-        items.push(logout);
+        items.push(qr, logout);
         return items;
       }
       if (this.view === 'profile') {
         const items = [];
         if (this.userInfo?.username) items.push(copyLink);
-        items.push(logout);
+        items.push(qr, logout);
         return items;
       }
       return [];
@@ -2278,6 +2297,11 @@ export default {
       this.profileBackTo = 'settings';
       this.go('profile');
     },
+    openQrCode() {
+      this.headerMenuOpen = false;
+      this.qrBackTo = ['root', 'settings', 'profile'].includes(this.view) ? this.view : 'settings';
+      this.go('qrCode');
+    },
     goAddContact() {
       this.acReset();
       this.view = 'addContact';
@@ -2360,6 +2384,11 @@ export default {
       if (this.view === 'avatarEdit') {
         if (this.uploading) return true;
         this.closeAvatarEdit();
+        return true;
+      }
+      if (this.view === 'qrCode') {
+        this.view = ['root', 'settings', 'profile'].includes(this.qrBackTo) ? this.qrBackTo : 'settings';
+        this.qrBackTo = 'settings';
         return true;
       }
       if (this.view === 'profile') {
@@ -3080,6 +3109,10 @@ export default {
         else this.openProfileFromRoot();
         return;
       }
+      if (key === 'qr-code') {
+        this.openQrCode();
+        return;
+      }
       if (key === 'copy-profile-link') {
         const url = userProfileUrl(this.userInfo?.username);
         if (!url) return;
@@ -3210,7 +3243,7 @@ export default {
   font-size: 16px;
   font-weight: 700;
   line-height: 1;
-  color: rgba(51, 144, 236, 0.9);
+  color: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.9);
   background: transparent;
   user-select: none;
 }
@@ -3232,20 +3265,20 @@ export default {
 .contacts-scrollbar:hover .contacts-scrollbar-thumb,
 .contacts-scrollbar.is-dragging .contacts-scrollbar-thumb {
   width: 5px;
-  background: rgba(51, 144, 236, 0.85);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.85);
 }
 .contacts-index-bubble {
   min-width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: rgba(51, 144, 236, 0.94);
-  color: #fff;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.94);
+  color: var(--tg-on-accent, #fff);
   font-size: 20px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px rgba(51, 144, 236, 0.35);
+  box-shadow: 0 6px 16px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35);
   z-index: 5;
   inset-inline-start: auto;
   inset-inline-end: calc(100% + 6px);
@@ -3347,8 +3380,9 @@ export default {
   padding: 8px 20px 6px;
   font-size: 13px;
   font-weight: 500;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
+:global(.dark) .menu-section-title { color: var(--tg-blue-dark, #6ab2f2); }
 
 .menu-settings-group {
   margin: 0 12px 12px;
@@ -3408,8 +3442,9 @@ export default {
 .tg-settings-status {
   margin-top: 2px;
   font-size: 14px;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
+:global(.dark) .tg-settings-status { color: var(--tg-blue-dark, #6ab2f2); }
 
 .tg-card {
   background: #fff;
@@ -3478,14 +3513,14 @@ export default {
   transition: color 0.15s ease;
 }
 .tg-copyable:hover {
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
 .tg-copyable.is-copy-flash {
   animation: copyFlash 0.65s ease;
 }
 @keyframes copyFlash {
   0% { color: inherit; }
-  30% { color: #3390ec; transform: scale(1.02); }
+  30% { color: var(--tg-blue, #3390ec); transform: scale(1.02); }
   100% { color: inherit; transform: scale(1); }
 }
 
@@ -3507,8 +3542,9 @@ export default {
   padding: 6px 16px 4px;
   font-size: 12px;
   font-weight: 600;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
+:global(.dark) .session-section-label { color: var(--tg-blue-dark, #6ab2f2); }
 
 .session-body {
   flex: 1;
@@ -3539,9 +3575,10 @@ export default {
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 600;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   line-height: 1;
 }
+:global(.dark) .session-online { color: var(--tg-blue-dark, #6ab2f2); }
 
 .session-meta {
   margin: 1px 0 0;
@@ -3665,7 +3702,11 @@ export default {
 .tg-field-input:not(:placeholder-shown) ~ .tg-field-label {
   top: 6px;
   font-size: 12px;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
+}
+:global(.dark) .tg-field-input:focus ~ .tg-field-label,
+:global(.dark) .tg-field-input:not(:placeholder-shown) ~ .tg-field-label {
+  color: var(--tg-blue-dark, #6ab2f2);
 }
 
 .tg-field-counter {
@@ -3698,15 +3739,16 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #3390ec;
-  background: rgba(51, 144, 236, 0.12);
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
 }
 .passcode-setup__icon svg {
   width: 24px;
   height: 24px;
 }
 .dark .passcode-setup__icon {
-  background: rgba(51, 144, 236, 0.16);
+  color: var(--tg-blue-dark, #6ab2f2);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
 }
 .passcode-setup__title {
   margin: 0;
@@ -3721,10 +3763,11 @@ export default {
   padding: 10px 16px;
   font-size: 14px;
   font-weight: 600;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
   background: transparent;
   border: 0;
 }
+:global(.dark) .passcode-setup__cancel { color: var(--tg-blue-dark, #6ab2f2); }
 .passcode-setup__cancel:disabled {
   opacity: 0.5;
 }
@@ -3749,7 +3792,7 @@ export default {
   cursor: pointer;
 }
 .dark .tg-theme-card { background: #17212b; }
-.tg-theme-card.is-on { border-color: #3390ec; }
+.tg-theme-card.is-on { border-color: var(--tg-blue, #3390ec); }
 .tg-theme-card:active { transform: scale(0.97); }
 .tg-theme-preview {
   width: 100%;
@@ -3812,8 +3855,9 @@ export default {
   inset-inline-end: 8px;
   width: 16px;
   height: 16px;
-  color: #3390ec;
+  color: var(--tg-blue, #3390ec);
 }
+:global(.dark) .tg-theme-check { color: var(--tg-blue-dark, #6ab2f2); }
 .tg-range {
   -webkit-appearance: none;
   appearance: none;

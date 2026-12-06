@@ -351,7 +351,7 @@ import {
 import { showToastSuccess, showToastError } from '@/utils/toastConfig';
 import config from '@/store/config';
 import { normalizeCertificateAssetUrl } from '@/utils/certificatePngCapture';
-import qrcode from 'qrcode-generator';
+import { buildRoundedQrCardDataUri } from '@/utils/roundedQr';
 import { canvasForOrientation, mergeLayout } from '@/constants/certificateLayout';
 
 const BTN_SECONDARY = 'flex shrink-0 group h-9 select-none rounded-lg bg-white px-3 text-sm font-semibold leading-8 text-gray-800 shadow-[0_-3px_0_0px_#d4d4d5_inset,0_0_0_1px_#f4f4f8_inset,0_0.5px_0_1.5px_#fff_inset] hover:bg-zinc-100 dark:bg-gray-900 dark:text-gray-100 dark:shadow-none dark:border dark:border-gray-700 dark:hover:bg-gray-800';
@@ -486,6 +486,7 @@ export default {
                 signature_url: this.isEdit
                     ? (this.template?.signature_image_url || this.assetUrl(this.template?.signature_image))
                     : null,
+                verify_url: 'https://zanburak.ir/certificate/preview',
                 qr_data_uri: this.sampleQrDataUri,
                 orientation: this.form.orientation,
                 canvas_width: this.form.canvas_width || canvas.width,
@@ -494,10 +495,7 @@ export default {
             };
         },
         sampleQrDataUri() {
-            const qr = qrcode(0, 'M');
-            qr.addData('https://zanburak.ir/certificate/preview');
-            qr.make();
-            return qr.createDataURL(4, 0);
+            return buildRoundedQrCardDataUri('https://zanburak.ir/certificate/preview');
         },
         previewRender() {
             return this.isEdit ? this.visualRender : null;

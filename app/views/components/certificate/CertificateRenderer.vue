@@ -18,7 +18,7 @@
 
         <img
             v-if="qrDataUri && isVisible('qr_code')"
-            :key="'cert-qr-' + qrDataUri.slice(0, 32)"
+            :key="'cert-qr-' + (qrTargetUrl || qrDataUri.slice(0, 48))"
             :src="qrDataUri"
             class="asset-img cert-qr-img"
             alt="QR"
@@ -90,6 +90,7 @@
 
 <script>
 import { CUSTOM_TEXT_KEYS, isFieldVisible, mergeLayout, textFieldHasBox, textFieldStyle } from '@/constants/certificateLayout';
+import { buildRoundedQrCardDataUri } from '@/utils/roundedQr';
 
 export default {
     props: {
@@ -151,7 +152,21 @@ export default {
         signatureUrl() {
             return this.render.signature_url;
         },
+        qrTargetUrl() {
+            if (this.render.verify_url) return this.render.verify_url;
+            const serial = this.placeholders?.certificate_serial;
+            if (serial) {
+                const origin = typeof window !== 'undefined' && window.location?.origin
+                    ? window.location.origin
+                    : 'https://zanburak.ir';
+                return `${origin}/certificate/${encodeURIComponent(serial)}`;
+            }
+            return '';
+        },
         qrDataUri() {
+            if (this.qrTargetUrl) {
+                return buildRoundedQrCardDataUri(this.qrTargetUrl) || this.render.qr_data_uri;
+            }
             return this.render.qr_data_uri;
         },
         orientationClass() {
@@ -310,10 +325,9 @@ export default {
     direction: ltr;
 }
 .cert-qr-img {
-    background: #ffffff;
-    padding: 4px;
-    border-radius: 10px;
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
     box-sizing: border-box;
-    overflow: hidden;
 }
 </style>
