@@ -539,6 +539,7 @@ export default {
     },
     created() {
         const ssr = this.ssrArticlesBootstrap;
+        this.applySeo();
         const payload = ssr && typeof ssr === 'object' && 'value' in ssr ? ssr.value : ssr;
         if (!payload) return;
         const hasQuery = Object.keys(this.$route.query || {}).length > 0;

@@ -142,6 +142,7 @@ const ICONS = {
   user: TG_ICONS.user,
   bookmark: TG_ICONS.bookmark,
   users: TG_ICONS.users,
+  joinCommunity: ['M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z'],
   settings: TG_ICONS.settings,
   // Filled dots read better than stroke dots at menu size.
   more: [
@@ -199,6 +200,7 @@ export default {
         { value: 'saved', label: this.$t('messenger.savedMessages'), icon: ICONS.bookmark },
         { value: 'contacts', label: this.$t('messenger.contacts'), icon: ICONS.users },
         { value: 'communities', label: this.$t('messenger.myCommunities'), icon: ICONS.users },
+        { value: 'joinCommunity', label: this.$t('messenger.joinCommunity'), icon: ICONS.joinCommunity },
         { value: 'settings', label: this.$t('messenger.settings'), icon: ICONS.settings },
         { value: 'more', label: this.$t('messenger.more'), icon: ICONS.more, chevron: true },
       ];

@@ -204,9 +204,15 @@ definePageMeta({
                                         <svg class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                                         </svg>
-                                        {{ uploadingType === asset.type ? $t('cert.admin.uploading') : 'انتخاب فایل' }}
+                                        {{ uploadingType === asset.type ? `${$t('cert.admin.uploading')} (${uploadProgress}%)` : 'انتخاب فایل' }}
                                         <input type="file" accept="image/*" class="sr-only" :disabled="uploadingType === asset.type" @change="e => uploadAsset(asset.type, e)" />
                                     </label>
+                                    <div v-if="uploadingType === asset.type" class="space-y-1">
+                                        <div class="w-full h-2 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                                            <div class="h-full bg-amber-400 transition-all duration-150" :style="{ width: uploadProgress + '%' }"></div>
+                                        </div>
+                                        <p class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 text-end font-anjoman" dir="ltr">{{ uploadProgress }}%</p>
+                                    </div>
                                 </div>
                                 <p v-if="uploadError" class="text-xs text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-lg">{{ uploadError }}</p>
                                 <p v-if="uploadSuccess" class="text-xs bg-yellow-400/20 px-3 py-2 rounded-lg">{{ uploadSuccess }}</p>
@@ -248,9 +254,12 @@ definePageMeta({
                                         {{ font.available ? $t('cert.admin.fontReady') : $t('cert.admin.fontMissing') }}
                                     </span>
                                     <label class="ms-auto inline-flex h-8 px-3 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-[11px] font-semibold cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 items-center">
-                                        {{ uploadingFont === font.slug ? $t('cert.admin.uploading') : 'آپلود' }}
+                                        {{ uploadingFont === font.slug ? `${$t('cert.admin.uploading')} (${fontUploadProgress}%)` : 'آپلود' }}
                                         <input type="file" accept=".woff,.woff2,.ttf,.otf" class="sr-only" :disabled="uploadingFont === font.slug" @change="e => uploadFont(font.slug, e)" />
                                     </label>
+                                    <div v-if="uploadingFont === font.slug" class="w-full h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                                        <div class="h-full bg-amber-400 transition-all duration-150" :style="{ width: fontUploadProgress + '%' }"></div>
+                                    </div>
                                 </div>
                             </div>
                             <p v-if="fontUploadError" class="text-xs bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-lg">{{ fontUploadError }}</p>
@@ -263,19 +272,15 @@ definePageMeta({
                                     <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ $t('cert.admin.preview') }}</h3>
                                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">نمای نهایی گواهینامه قبل از ذخیره</p>
                                 </div>
-                                <div class="rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 p-4 min-h-[280px] flex items-center justify-center">
-                                    <div v-if="previewLoading" class="text-center">
-                                        <p class="text-sm text-gray-400">{{ $t('cert.view.generating') }}</p>
-                                    </div>
-                                    <img v-else-if="isEdit && previewPngUrl" :src="previewPngUrl" class="max-w-full h-auto shadow-lg rounded-lg" alt="preview" />
-                                    <div v-else-if="visualRender" class="w-full max-w-2xl mx-auto">
-                                        <CertificateRenderer
-                                            :render="visualRender"
-                                            :width="form.canvas_width"
-                                            :height="form.canvas_height"
-                                            class="w-full h-auto rounded-lg shadow-md"
-                                        />
-                                        <p v-if="!isEdit" class="text-[11px] text-gray-400 text-center mt-3">پس از ذخیره، پیش‌نمایش PNG کامل در دسترس است</p>
+                                <div ref="previewStage" class="rounded-xl bg-gray-100/80 dark:bg-gray-800/60 border border-gray-200/70 dark:border-gray-700/70 p-3 flex items-center justify-center overflow-hidden">
+                                    <div v-if="visualRender" class="relative mx-auto overflow-hidden rounded-xl shadow-xl ring-1 ring-black/10 dark:ring-white/10 bg-white" :style="previewBoxStyle">
+                                        <div :style="previewScaleStyle">
+                                            <CertificateRenderer
+                                                :render="visualRender"
+                                                :width="form.canvas_width"
+                                                :height="form.canvas_height"
+                                            />
+                                        </div>
                                     </div>
                                     <p v-else class="text-sm text-gray-400">پیش‌نمایش در دسترس نیست</p>
                                 </div>
@@ -351,7 +356,7 @@ import {
 } from '@/services/certificate.service';
 import { showToastSuccess, showToastError } from '@/utils/toastConfig';
 import config from '@/store/config';
-import { normalizeCertificateAssetUrl } from '@/utils/certificatePngCapture';
+import { abortPendingCertificateAssets, normalizeCertificateAssetUrl } from '@/utils/certificatePngCapture';
 import qrcode from 'qrcode-generator';
 import { canvasForOrientation, mergeLayout } from '@/constants/certificateLayout';
 
@@ -396,13 +401,16 @@ export default {
             designSubStep: 0,
             fontSubStep: 0,
             uploadingType: null,
+            uploadProgress: 0,
             uploadError: null,
             uploadSuccess: null,
             previewLoading: false,
             previewPngUrl: null,
+            previewStageWidth: 680,
             previewTimer: null,
             fontList: [],
             uploadingFont: null,
+            fontUploadProgress: 0,
             fontUploadError: null,
             placeholders: CERTIFICATE_PLACEHOLDERS,
             template: null,
@@ -428,7 +436,10 @@ export default {
         };
     },
     computed: {
-        isEdit() { return !!this.id; },
+        templateId() {
+            return this.id || this.$route?.params?.id || null;
+        },
+        isEdit() { return !!this.templateId; },
         visibleSteps() { return STEPS; },
         currentStepId() { return this.visibleSteps[this.currentStep]?.id || 'basic'; },
         activeDesignPanel() { return this.designSubSteps[this.designSubStep]?.id || 'visual'; },
@@ -479,13 +490,13 @@ export default {
                 layout: this.form.layout,
                 settings: this.form.settings,
                 background_url: this.isEdit
-                    ? (this.template?.background_image_url || this.assetUrl(this.template?.background_image))
+                    ? this.previewUrl('background_image')
                     : null,
                 logo_url: this.isEdit
-                    ? (this.template?.logo_image_url || this.assetUrl(this.template?.logo_image))
+                    ? this.previewUrl('logo_image')
                     : null,
                 signature_url: this.isEdit
-                    ? (this.template?.signature_image_url || this.assetUrl(this.template?.signature_image))
+                    ? this.previewUrl('signature_image')
                     : null,
                 qr_data_uri: this.sampleQrDataUri,
                 orientation: this.form.orientation,
@@ -502,6 +513,32 @@ export default {
         },
         previewRender() {
             return this.isEdit ? this.visualRender : null;
+        },
+        previewScale() {
+            const cw = Number(this.form.canvas_width || 1123);
+            const stageW = this.previewStageWidth || 680;
+            return Math.min(1, stageW / cw);
+        },
+        previewBoxStyle() {
+            const cw = Number(this.form.canvas_width || 1123);
+            const ch = Number(this.form.canvas_height || 794);
+            return {
+                width: `${Math.round(cw * this.previewScale)}px`,
+                height: `${Math.round(ch * this.previewScale)}px`,
+            };
+        },
+        previewScaleStyle() {
+            const cw = Number(this.form.canvas_width || 1123);
+            const ch = Number(this.form.canvas_height || 794);
+            return {
+                position: 'absolute',
+                top: '0px',
+                left: '0px',
+                width: `${cw}px`,
+                height: `${ch}px`,
+                transform: `scale(${this.previewScale})`,
+                transformOrigin: 'top left',
+            };
         },
         previewFonts() {
             const merged = mergeLayout(this.form.layout);
@@ -543,18 +580,23 @@ export default {
             },
         },
         currentStepId(id) {
-            if ((id === 'preview' || id === 'confirm') && this.isEdit && this.previewRender) {
-                this.refreshPreview(this.previewRender);
+            if (id === 'preview') {
+                this.$nextTick(this.updatePreviewStageWidth);
             }
         },
     },
     mounted() {
         this.localizeAssetLabels();
-        this.loadFonts();
-        if (this.isEdit) this.load();
+        window.addEventListener('resize', this.updatePreviewStageWidth);
+        Promise.all([
+            this.loadFonts(),
+            this.isEdit ? this.load() : Promise.resolve(),
+        ]);
     },
     beforeUnmount() {
+        window.removeEventListener('resize', this.updatePreviewStageWidth);
         clearTimeout(this.previewTimer);
+        abortPendingCertificateAssets();
     },
     methods: {
         localizeAssetLabels() {
@@ -632,7 +674,7 @@ export default {
         },
         previewUrl(field) {
             const urlField = `${field}_url`;
-            if (this.template?.[urlField]) return this.template[urlField];
+            if (this.template?.[urlField]) return normalizeCertificateAssetUrl(this.template[urlField]);
             return this.assetUrl(this.template?.[field]);
         },
         onOrientationChange() {
@@ -651,7 +693,7 @@ export default {
         async load() {
             this.loading = true;
             try {
-                const res = await getCertificateTemplate(this.id);
+                const res = await getCertificateTemplate(this.templateId);
                 this.template = res.template;
                 const canvas = canvasForOrientation(res.template.orientation || 'landscape');
                 this.form = {
@@ -675,9 +717,12 @@ export default {
             const file = event.target.files?.[0];
             if (!file) return;
             this.uploadingFont = slug;
+            this.fontUploadProgress = 0;
             this.fontUploadError = null;
             try {
-                const res = await uploadCertificateFont(slug, file);
+                const res = await uploadCertificateFont(slug, file, (pct) => {
+                    this.fontUploadProgress = pct;
+                });
                 const idx = this.fontList.findIndex((f) => f.slug === slug);
                 if (idx >= 0) this.fontList.splice(idx, 1, res.font);
                 else this.fontList.push(res.font);
@@ -689,16 +734,20 @@ export default {
                 showToastError(this.fontUploadError);
             } finally {
                 this.uploadingFont = null;
+                this.fontUploadProgress = 0;
             }
         },
         async uploadAsset(type, event) {
             const file = event.target.files?.[0];
             if (!file) return;
             this.uploadingType = type;
+            this.uploadProgress = 0;
             this.uploadError = null;
             this.uploadSuccess = null;
             try {
-                const res = await uploadCertificateTemplateAsset(this.id, type, file);
+                const res = await uploadCertificateTemplateAsset(this.templateId, type, file, (pct) => {
+                    this.uploadProgress = pct;
+                });
                 this.template = res.template;
                 this.uploadSuccess = 'فایل با موفقیت آپلود شد.';
                 showToastSuccess(this.uploadSuccess);
@@ -708,6 +757,13 @@ export default {
                 showToastError(this.uploadError);
             } finally {
                 this.uploadingType = null;
+                this.uploadProgress = 0;
+            }
+        },
+        updatePreviewStageWidth() {
+            const el = this.$refs.previewStage;
+            if (el && el.clientWidth) {
+                this.previewStageWidth = Math.max(240, el.clientWidth - 24);
             }
         },
         async refreshPreview(render) {
@@ -730,7 +786,7 @@ export default {
             this.saving = true;
             try {
                 if (this.isEdit) {
-                    await updateCertificateTemplate(this.id, this.form);
+                    await updateCertificateTemplate(this.templateId, this.form);
                     showToastSuccess('قالب ذخیره شد');
                     this.$router.push({ name: 'admin-certificate-templates' });
                 } else {

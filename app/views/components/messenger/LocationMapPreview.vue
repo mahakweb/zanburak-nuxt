@@ -24,7 +24,7 @@ export default {
   props: {
     lat: { type: Number, required: true },
     lng: { type: Number, required: true },
-    height: { type: Number, default: 168 },
+    height: { type: Number, default: 210 },
     zoom: { type: Number, default: 15 },
   },
   data() {

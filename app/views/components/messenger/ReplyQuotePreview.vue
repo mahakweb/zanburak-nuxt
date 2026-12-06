@@ -1,11 +1,43 @@
 <template>
   <div
-    class="reply-quote flex items-stretch gap-2 min-w-0"
+    class="reply-quote flex items-stretch gap-1.5 min-w-0"
     :class="embedded ? 'reply-quote--embedded' : 'reply-quote--bar'"
   >
-    <div class="flex-shrink-0 self-stretch w-0.5 rounded-sm bg-[#3390ec]" aria-hidden="true" />
+    <div class="flex-shrink-0 self-stretch w-[3px] rounded-full bg-[#3390ec]" aria-hidden="true" />
     <div class="min-w-0 flex-1 flex items-center gap-2">
-      <div class="min-w-0 flex-1">
+      <div
+        v-if="showThumb"
+        class="relative flex-shrink-0 w-[34px] h-[34px] overflow-hidden rounded-[4px] bg-black/10 dark:bg-white/10"
+      >
+        <img
+          v-if="effectiveImageThumbSrc"
+          :src="effectiveImageThumbSrc"
+          alt=""
+          class="w-full h-full object-cover"
+          draggable="false"
+          @error="onThumbError"
+        />
+        <video
+          v-else-if="effectiveVideoThumbSrc"
+          :src="effectiveVideoThumbSrc"
+          muted
+          playsinline
+          preload="metadata"
+          class="w-full h-full object-cover pointer-events-none"
+          @error="onThumbError"
+        />
+        <span
+          v-if="kind === 'video'"
+          class="absolute inset-0 flex items-center justify-center pointer-events-none"
+          aria-hidden="true"
+        >
+          <span class="w-4 h-4 rounded-full bg-black/55 flex items-center justify-center">
+            <SolarIcon name="play" class="w-2.5 h-2.5 text-white ms-px" />
+          </span>
+        </span>
+      </div>
+
+      <div class="min-w-0 flex-1 leading-tight">
         <div
           v-if="showTitleRow"
           class="flex items-center gap-1 min-w-0 font-bold text-[#3390ec] dark:text-[#6ab2f2]"
@@ -36,38 +68,6 @@
           >{{ bodyText }}</span>
         </div>
       </div>
-
-      <div
-        v-if="showThumb"
-        class="relative flex-shrink-0 w-9 h-9 overflow-hidden rounded-md bg-black/10 dark:bg-white/10"
-      >
-        <img
-          v-if="imageThumbSrc"
-          :src="imageThumbSrc"
-          alt=""
-          class="w-full h-full object-cover"
-          draggable="false"
-          @error="onThumbError"
-        />
-        <video
-          v-else-if="videoThumbSrc"
-          :src="videoThumbSrc"
-          muted
-          playsinline
-          preload="metadata"
-          class="w-full h-full object-cover pointer-events-none"
-          @error="onThumbError"
-        />
-        <span
-          v-if="kind === 'video'"
-          class="absolute inset-0 flex items-center justify-center pointer-events-none"
-          aria-hidden="true"
-        >
-          <span class="w-4 h-4 rounded-full bg-black/55 flex items-center justify-center">
-            <SolarIcon name="play" class="w-2.5 h-2.5 text-white ms-px" />
-          </span>
-        </span>
-      </div>
     </div>
   </div>
 </template>
@@ -79,6 +79,7 @@ import { formatDuration, isMediaType, mediaTypeLabelKey, parseAudioTitle } from 
 import { stripFormatMarkers } from './messageFormat';
 import { peerDisplayName } from '@/utils/messengerPeerName';
 import SolarIcon from './SolarIcon.vue';
+import { downloadMedia, getCachedBlobUrl, getCachedPosterUrl, requiresBlobPlayback } from './mediaCache';
 
 function parseMeta(raw) {
   if (!raw) return {};
@@ -123,7 +124,11 @@ export default {
     embedded: { type: Boolean, default: true },
   },
   data() {
-    return { thumbFailed: false };
+    return {
+      thumbFailed: false,
+      resolvedBlobThumb: null,
+      resolvedThumbKind: null,
+    };
   },
   watch: {
     message: {
@@ -131,6 +136,7 @@ export default {
       immediate: true,
       handler() {
         this.thumbFailed = false;
+        this.resolveProtectedThumb();
       },
     },
   },
@@ -172,7 +178,12 @@ export default {
       return 'text';
     },
     meta() {
-      return parseMeta(this.resolvedMessage?.meta);
+      const m = this.resolvedMessage;
+      const parsed = parseMeta(m?.meta);
+      if (m?.media && typeof m.media === 'object') {
+        return { ...m.media, ...parsed };
+      }
+      return parsed;
     },
     senderName() {
       const u = this.resolvedMessage?.user;
@@ -243,6 +254,22 @@ export default {
       }
       return this.caption;
     },
+    effectiveImageThumbSrc() {
+      if (this.thumbFailed) return null;
+      if (this.resolvedBlobThumb && this.resolvedThumbKind === 'image') return this.resolvedBlobThumb;
+      const raw = this.imageThumbSrc;
+      if (!raw) return null;
+      if (requiresBlobPlayback(raw, this.resolvedMessage)) return null;
+      return raw;
+    },
+    effectiveVideoThumbSrc() {
+      if (this.thumbFailed) return null;
+      if (this.resolvedBlobThumb && this.resolvedThumbKind === 'video') return this.resolvedBlobThumb;
+      const raw = this.videoThumbSrc;
+      if (!raw) return null;
+      if (requiresBlobPlayback(raw, this.resolvedMessage)) return null;
+      return raw;
+    },
     imageThumbSrc() {
       if (this.thumbFailed) return null;
       if (this.kind === 'photo') {
@@ -282,29 +309,65 @@ export default {
     onThumbError() {
       this.thumbFailed = true;
     },
+    async resolveProtectedThumb() {
+      this.resolvedBlobThumb = null;
+      this.resolvedThumbKind = null;
+      const m = this.resolvedMessage;
+      if (!m) return;
+      const imgRaw = this.imageThumbSrc;
+      if (imgRaw && requiresBlobPlayback(imgRaw, m)) {
+        try {
+          let url = await getCachedPosterUrl(imgRaw);
+          if (!url) url = await getCachedBlobUrl(imgRaw);
+          if (!url) {
+            const dl = await downloadMedia(imgRaw, { message: m, background: true });
+            url = dl?.blobUrl || dl?.remoteUrl || null;
+          }
+          if (url && this.resolvedMessage?.id === m.id) {
+            this.resolvedBlobThumb = url;
+            this.resolvedThumbKind = 'image';
+            return;
+          }
+        } catch (e) { /* fall through */ }
+      }
+      const vidRaw = this.videoThumbSrc;
+      if (vidRaw && requiresBlobPlayback(vidRaw, m)) {
+        try {
+          const cleanVid = String(vidRaw).split('#')[0];
+          let url = await getCachedBlobUrl(cleanVid);
+          if (!url) {
+            const dl = await downloadMedia(cleanVid, { message: m, background: true });
+            url = dl?.blobUrl || dl?.remoteUrl || null;
+          }
+          if (url && this.resolvedMessage?.id === m.id) {
+            this.resolvedBlobThumb = url;
+            this.resolvedThumbKind = 'video';
+          }
+        } catch (e) { /* noop */ }
+      }
+    },
   },
 };
 </script>
 
 <style scoped>
 .reply-quote--embedded {
-  padding-block: 2px;
-  padding-inline-end: 6px;
-  border-start-end-radius: 6px;
-  border-end-end-radius: 6px;
-  background: rgba(0, 0, 0, 0.05);
+  margin-inline: -4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(51, 144, 236, 0.08);
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 :global(html.dark) .reply-quote--embedded,
 :global(.dark) .reply-quote--embedded {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(106, 178, 242, 0.12);
 }
 .reply-quote--embedded:hover {
-  background: rgba(0, 0, 0, 0.1);
+  background: rgba(51, 144, 236, 0.14);
 }
 :global(html.dark) .reply-quote--embedded:hover,
 :global(.dark) .reply-quote--embedded:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(106, 178, 242, 0.18);
 }
 </style>

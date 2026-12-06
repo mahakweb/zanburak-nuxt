@@ -24,7 +24,7 @@
                                     leave-from-class="translate-y-0 opacity-100"
                                     leave-to-class="translate-y-1 opacity-0">
                                     <PopoverPanel
-                                        class="lg:hidden flex flex-col max-h-[80vh] z-30 mt-3 start-0 absolute p-2 bg-white rounded-lg shadow w-56 dark:bg-gray-900 dark:divide-gray-800">
+                                        class="lg:hidden flex flex-col max-h-[80vh] z-30 mt-3 start-0 absolute p-2 bg-white rounded-lg shadow w-64 dark:bg-gray-900 dark:divide-gray-800">
                                         <div class="">
                                             <div class="pb-5 border-b dark:border-opacity-10 border-zinc-200">
                                                 <div class="bg-gray-100 dark:bg-gray-800 dark:text-gray-200 rounded-xl">
@@ -286,7 +286,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="flex-1 px-2 overflow-y-auto custom-scrollbar">
+                <div class="flex-1 px-2 overflow-y-auto sidebar-hover-scroll">
                     <SidebarMenu />
                 </div>
             </div>
@@ -449,5 +449,33 @@ export default {
 .group:hover .user-details-container {
     max-width: 100px;
     opacity: 1;
+}
+
+.sidebar-hover-scroll {
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+.sidebar-hover-scroll:hover {
+    scrollbar-color: rgba(156, 163, 175, 0.55) transparent;
+}
+.dark .sidebar-hover-scroll:hover {
+    scrollbar-color: rgba(107, 114, 128, 0.65) transparent;
+}
+.sidebar-hover-scroll::-webkit-scrollbar {
+    width: 5px;
+}
+.sidebar-hover-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.sidebar-hover-scroll::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 9999px;
+}
+.sidebar-hover-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(156, 163, 175, 0.55);
+}
+.dark .sidebar-hover-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(107, 114, 128, 0.65);
 }
 </style>

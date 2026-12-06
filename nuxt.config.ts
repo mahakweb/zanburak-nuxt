@@ -34,6 +34,7 @@ export default defineNuxtConfig({
     '/what-is-certification': { ssr: true },
     '/about': { ssr: true },
     '/contact': { ssr: true },
+    '/@*': { ssr: true },
 
     // Discuss editor flows stay SPA under /discuss/**
     '/discuss/create': { ssr: false },
@@ -67,6 +68,7 @@ export default defineNuxtConfig({
       },
       link: [
         { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192x192.png' },
         { rel: 'apple-touch-icon', href: '/icon-192x192.png' },
       ],

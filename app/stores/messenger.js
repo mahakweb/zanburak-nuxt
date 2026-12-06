@@ -50,6 +50,7 @@ import { defineStore, getActivePinia } from "pinia";import { useAuthStore } from
   clearMessengerHttpCaches } from
 '@/services/messenger';
 import { nextRecoverDelay, shouldPingPresence } from '@/utils/requestGate';
+import { clearAllMessengerLocalData } from '@/utils/messengerLogoutCleanup';
 import {
   conversationNeedsE2e,
   decryptIncomingMessage,
@@ -627,7 +628,7 @@ function e2eEnabledFromState(st) {
 
 function listHasLegacyEncrypted(rows) {
   if (!Array.isArray(rows) || !rows.length) return false;
-  return rows.some((m) => !!m?.is_encrypted);
+  return rows.some((m) => !!(m?.is_encrypted || m?.reply_to?.is_encrypted));
 }
 
 function conversationsHaveLegacyEncrypted(convs) {
@@ -1631,6 +1632,7 @@ const state = {
   conversationsHasMore: false,
   conversationsLoadingMore: false,
   activeConversationId: null,
+  activeAtBottom: true,
   // A not-yet-created (draft) private chat. Lives only in the UI until the first
   // message is sent; never shown in the sidebar list and never hits the backend.
   draftConversation: null,
@@ -3075,6 +3077,10 @@ const actions = {
     this._apply_SET_REPLY(message);
   },
 
+  setActiveAtBottom(val) {
+    this._apply_SET_ACTIVE_AT_BOTTOM(!!val);
+  },
+
   setSelectionMode(enabled) {
     this._apply_SET_SELECTION_MODE(enabled);
   },
@@ -3321,9 +3327,11 @@ const actions = {
       ));
       let older = await decryptMessageList(olderRaw, conversationId);
       const olderLocked = older.some((m) =>
-        m?.is_encrypted && (
+        (m?.is_encrypted && (
           m._e2e_locked || m._decryptFailed || isLockedE2eBody(m.body) || looksLikeCiphertextBody(m.body)
-        )
+        )) || (m?.reply_to?.is_encrypted && (
+          m.reply_to._e2e_locked || m.reply_to._decryptFailed || isLockedE2eBody(m.reply_to.body) || looksLikeCiphertextBody(m.reply_to.body)
+        ))
       );
       if (olderLocked) {
         await pullAndConsumeKeyVault(conversationId, { force: true }).catch(() => 0);
@@ -5080,7 +5088,7 @@ const actions = {
             pendingMediaAborts.delete(clientId);
           }
           try {
-            if (message?.meta?.url && file instanceof Blob) await seedLocalMedia(message.meta.url, file);
+            if (message?.meta?.url && file instanceof Blob) await seedLocalMedia(message.meta.url, file, message);
           } catch (e) {/* noop */}
           // Keep the optimistic blob preview on the settled row so the bubble
           // never blanks while the CDN URL is first painted / cached.
@@ -5839,8 +5847,13 @@ const actions = {
 
     const findSource = (id, index) => {
       const byId = sources.find((m) => Number(m?.id) === Number(id));
-      if (byId) return byId;
-      return sources[index] || null;
+      if (byId && (byId._mediaKey || !byId.is_encrypted)) return byId;
+      for (const bucket of Object.values(st.messages || {})) {
+        if (!Array.isArray(bucket)) continue;
+        const found = bucket.find((m) => Number(m?.id) === Number(id));
+        if (found) return found;
+      }
+      return byId || sources[index] || null;
     };
 
     const targetConv = findConversation(st, toConversationId);
@@ -6008,7 +6021,7 @@ const actions = {
 
     const mediaUrlOf = (m) => m?.meta?.local_url || m?.meta?.url || null;
 
-    /** Same encryption mode + durable source id → reuse storage path (no re-upload). */
+    /** Reuse storage path (no download/re-upload) whenever we have a durable source id + media ref. */
     const canReuseMediaPath = (plain) => {
       const srcEnc = !!(plain.is_encrypted || plain.meta?.encrypted);
       if (!plain.id || !isServerId(plain.id)) return false;
@@ -6021,8 +6034,9 @@ const actions = {
       plain.meta?.url);
 
       if (!hasMediaRef) return false;
-      if (srcEnc && targetNeedsE2e) return !!(plain._mediaKey && plain._mediaIv);
-      if (!srcEnc && !targetNeedsE2e) return true;
+      const hasKeys = !!((plain._mediaKey || plain.meta?.media_key) && (plain._mediaIv || plain.meta?.media_iv));
+      if (srcEnc && (targetNeedsE2e || targetIsSaved)) return hasKeys;
+      if (!srcEnc) return true;
       return false;
     };
 
@@ -6072,16 +6086,17 @@ const actions = {
       if (['photo', 'video', 'voice', 'audio', 'file'].includes(type)) {
         const caption = plain.body && plain.body !== LOCKED_PLACEHOLDER ? plain.body : '';
 
-        // Recover media keys so same-mode forwards reuse storage (no re-upload).
+        // Recover media keys so E2E -> E2E and E2E -> Saved forwards reuse storage (no download/re-upload).
         if (
-        targetNeedsE2e && (
+        (targetNeedsE2e || targetIsSaved) && (
         plain.is_encrypted || plain.meta?.encrypted) &&
-        !(plain._mediaKey && plain._mediaIv) &&
+        !((plain._mediaKey || plain.meta?.media_key) && (plain._mediaIv || plain.meta?.media_iv)) &&
         plain.id &&
         isServerId(plain.id))
         {
           const again = await decryptIncomingMessage({
             ...plain,
+            conversation_id: plain.conversation_id || st.activeConversationId,
             _e2e_decrypted: false,
             _e2e_locked: false,
             _decryptFailed: false
@@ -6092,10 +6107,13 @@ const actions = {
         }
 
         if (canReuseMediaPath(plain)) {
+          const srcEnc = !!(plain.is_encrypted || plain.meta?.encrypted);
+          const mk = plain._mediaKey || plain.meta?.media_key || null;
+          const miv = plain._mediaIv || plain.meta?.media_iv || null;
           if (targetNeedsE2e) {
             const envelope = await encryptOutgoingMediaEnvelope(toConversationId, type, {
               caption,
-              fileKey: { mkB64: plain._mediaKey, mivB64: plain._mediaIv },
+              fileKey: srcEnc && mk && miv ? { mkB64: mk, mivB64: miv } : null,
               name: plain.meta?.name || `file.${type}`,
               mime: plain.meta?.mime || 'application/octet-stream',
               width: plain.meta?.width ?? null,
@@ -6123,19 +6141,29 @@ const actions = {
               _e2e_decrypted: true,
               _e2e_locked: false,
               _decryptFailed: false,
-              _mediaKey: plain._mediaKey,
-              _mediaIv: plain._mediaIv,
+              _mediaKey: srcEnc ? mk : null,
+              _mediaIv: srcEnc ? miv : null,
               meta: {
                 ...(message.meta || {}),
                 mime: plain.meta?.mime,
                 name: plain.meta?.name,
-                encrypted: true,
+                encrypted: srcEnc,
                 width: plain.meta?.width ?? message.meta?.width,
                 height: plain.meta?.height ?? message.meta?.height,
                 duration: plain.meta?.duration ?? message.meta?.duration
               }
             };
           } else {
+            const extraMeta = srcEnc && targetIsSaved && mk && miv
+              ? {
+                  ...(attr.meta || {}),
+                  encrypted: true,
+                  media_key: mk,
+                  media_iv: miv,
+                  name: plain.meta?.name || null,
+                  mime: plain.meta?.mime || null,
+                }
+              : attr.meta;
             message = await sendMessage(
               toConversationId,
               caption,
@@ -6143,10 +6171,16 @@ const actions = {
               {
                 type,
                 forward_from_message_id: plain.id,
-                ...attr
+                ...attr,
+                ...(extraMeta ? { meta: extraMeta } : {})
               }
             );
-            message = { ...message, body: caption, type };
+            message = {
+              ...message,
+              body: caption,
+              type,
+              ...(srcEnc && targetIsSaved && mk && miv ? { _mediaKey: mk, _mediaIv: miv } : {}),
+            };
           }
         } else {
           const file = await materializeForwardFile(plain);
@@ -6626,6 +6660,10 @@ const actions = {
   // Always refresh from the server so a swipe-hidden Saved chat is restored
   // with its history (Telegram-style durable self-chat).
   async openSavedMessages() {const piniaStore = this;
+    const existing = (piniaStore.$state.conversations || []).find((c) => c?.type === 'saved');
+    if (existing?.id) {
+      return existing;
+    }
     const conv = await openSavedConversation();
     piniaStore._apply_UPSERT_CONVERSATION(conv);
     return conv;
@@ -6644,13 +6682,8 @@ const actions = {
     }
   },
 
-  // Search a user across ALL users, add them as a contact, and open the chat.
-  // Used by forward / explicit open — first-message draft path uses promoteDraftConversation.
+  // Open a chat with a user without auto-adding them to Contacts.
   async startChatWithUser(user) {const piniaStore = this;
-    const name = user.first_name || user.last_name ?
-    `${user.first_name || ''} ${user.last_name || ''}`.trim() :
-    user.username;
-    piniaStore.addContactQuiet({ contactUserId: user.id, name }).catch(() => {});
     return piniaStore.startConversation(user.id);
   },
 
@@ -6734,12 +6767,6 @@ const actions = {
 
     draftPromotePromise = (async () => {
       try {
-        const name = partner.first_name || partner.last_name ?
-        `${partner.first_name || ''} ${partner.last_name || ''}`.trim() :
-        partner.username;
-        // Contacts must never block first message.
-        piniaStore.addContactQuiet({ contactUserId: userId, name }).catch(() => {});
-
         let conv = null;
         const prefetch = draftCreatePrefetch;
         if (prefetch && Number(prefetch.userId) === Number(userId)) {
@@ -7013,10 +7040,10 @@ const actions = {
   },
 
   async clearConversationAction(conversationId) {const piniaStore = this;
-    await clearConversation(conversationId);
     piniaStore._apply_SET_CONVERSATION_CLEARED({ conversationId, byMe: true });
     piniaStore._apply_MARK_CONVERSATION_LOADED(conversationId);
     piniaStore._apply_SYNC_CONVERSATION_PREVIEW(conversationId);
+    await clearConversation(conversationId);
   },
 
   async muteConversationAction(conversationId) {const piniaStore = this,st = piniaStore.$state;
@@ -7422,8 +7449,13 @@ const actions = {
             }
 
             if (!isMine && Number(cid) === Number(st.activeConversationId)) {
-              scheduleMarkRead(cid);
-              piniaStore._apply_RESET_CONVERSATION_UNREAD(cid);
+              const tabVisible = typeof document === 'undefined' || !document.hidden;
+              if (st.activeAtBottom && tabVisible) {
+                scheduleMarkRead(cid);
+                piniaStore._apply_RESET_CONVERSATION_UNREAD(cid);
+              } else {
+                piniaStore._apply_INCREMENT_UNREAD({ conversationId: cid, messageId: finalMsg.id });
+              }
             }
 
             const tabHidden = typeof document !== 'undefined' && document.hidden;
@@ -7693,12 +7725,14 @@ const actions = {
               isOnline: data.is_online,
               lastSeen: data.last_seen,
               profilePic: data.profile_pic,
+              coverPic: data.cover_pic,
               firstName: data.first_name,
               lastName: data.last_name,
               username: data.username,
               bio: data.bio,
               mobile: data.mobile,
               email: data.email,
+              isBlocked: data.is_blocked,
               showProfileChat: data.show_profile_chat
             });
             // Own profile change on another device → keep auth userInfo in sync.
@@ -8029,8 +8063,13 @@ const actions = {
         userId = authUserId(getRootState()) || auth.status?.userInfo?.id || null;
       } catch { /* noop */ }
     }
-    if (!import.meta.server && (userId || useAuthStore().status?.loggedIn)) {
-      connectionManager.setAuthenticated(true);
+    if (!import.meta.server) {
+      if (typeof navigator !== 'undefined') {
+        piniaStore._apply_SET_NETWORK_ONLINE(navigator.onLine !== false);
+      }
+      if (userId || useAuthStore().status?.loggedIn) {
+        connectionManager.setAuthenticated(true);
+      }
     }
     piniaStore._apply_SET_STREAM_CHANNEL(null);
     piniaStore._apply_SET_CONNECTION_GRACE(true);
@@ -8039,7 +8078,16 @@ const actions = {
       await piniaStore.startStream({ force: true }).catch(() => {});
       await piniaStore.recoverStream().catch(() => {});
     }
-    return getPusher()?.connection?.state === 'connected';
+    const isNowConnected = getPusher()?.connection?.state === 'connected';
+    if (isNowConnected) {
+      piniaStore._apply_SET_CONNECTION_STATE('connected');
+      piniaStore._apply_SET_CONNECTION_DISPLAY('connected');
+      piniaStore._apply_SET_CONNECTION_GRACE(false);
+      if (userId) {
+        piniaStore.fetchConversations({ silent: true }).catch(() => {});
+      }
+    }
+    return isNowConnected;
   },
 
   /** Drop user-scoped messenger state. Call on logout and account switch. */
@@ -8072,6 +8120,7 @@ const actions = {
     unreadBumpedAt.clear();
     unreadCountedMessageIds.clear();
     try { clearMessengerHttpCaches(); } catch (e) { /* noop */ }
+    clearAllMessengerLocalData().catch(() => {});
     try { piniaStore.$reset(); } catch (e) { /* noop */ }
   },
 
@@ -8134,18 +8183,18 @@ const actions = {
           last = pickSidebarTip(prev?.last_message, last);if (last) {last = applyCachedSidebarPreview(c.id, last);if (prev?.last_message && sameMessageId(prev.last_message.id, last.id)) {last = { ...last, delivered_at: last.delivered_at || prev.last_message.delivered_at || null, read_at: last.read_at || prev.last_message.read_at || null };}} else if (prev?.last_message?.system_kind === 'cleared') {last = prev.last_message;}}return { ...c, unread_count: unread, last_message: last, last_message_at: last?.created_at || c.last_message_at || prev?.last_message_at || null };}).filter((c) => {if (!c || c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}); // Keep navbar/global badge aligned with sidebar rows.
     // Prefer meta.total_unread (SET_UNREAD_COUNT right after) when the API provides it.
     state.unreadCount = state.conversations.reduce((sum, c) => sum + (Number(c.unread_count) || 0), 0);}, _apply_APPEND_CONVERSATIONS(list) {const state = this.$state;const existingIds = new Set(state.conversations.map((c) => c.id));const fresh = (list || []).filter((c) => {if (!c?.id || existingIds.has(c.id)) return false;if (c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;});state.conversations = [...state.conversations, ...fresh];}, _apply_SET_CONVERSATIONS_PAGINATION({ page, hasMore }) {const state = this.$state;if (page !== undefined) state.conversationsPage = page;if (hasMore !== undefined) state.conversationsHasMore = hasMore;}, _apply_SET_CONVERSATIONS_LOADING_MORE(val) {const state = this.$state;state.conversationsLoadingMore = val;}, _apply_SET_ACTIVE_CONVERSATION(id) {const state = this.$state;state.activeConversationId = id;if (!id || id === 'draft') state.messagesLoading = false;}, _apply_SET_DRAFT_CONVERSATION(conv) {const state = this.$state;if (!conv?.partner?.id || Number(draftCreatePrefetch?.userId) !== Number(conv.partner.id)) {draftCreatePrefetch = null;}state.draftConversation = conv;}, _apply_CLEAR_DRAFT_CONVERSATION() {const state = this.$state;state.draftConversation = null;draftCreatePrefetch = null;}, _apply_SET_OVERLAY_CONVERSATION(conv) {const state = this.$state;state.overlayConversation = conv || null;}, _apply_CLEAR_OVERLAY_CONVERSATION() {const state = this.$state;state.overlayConversation = null;}, _apply_SET_MESSAGES({ conversationId, messages }) {const state = this.$state;const prevList = readMessagesBucket(state, conversationId);state.messages = { ...state.messages, [conversationId]: sortMessages(settleMessagesForStore(prevList, messages)) };}, _apply_SET_MESSAGES_META({ conversationId, hasMore }) {const state = this.$state;state.messagesMeta = { ...state.messagesMeta, [conversationId]: { ...(state.messagesMeta[conversationId] || {}), hasMore: !!hasMore } };}, _apply_MARK_CONVERSATION_LOADED(conversationId) {const state = this.$state;const key = conversationCacheKey(conversationId);if (key == null) return;if (state.loadedConversationIds[key] || state.loadedConversationIds[conversationId] || state.loadedConversationIds[String(key)]) return;state.loadedConversationIds = { ...state.loadedConversationIds, [key]: true };}, _apply_SET_CONVERSATION_CLEARED(payload) {const state = this.$state;const conversationId = typeof payload === 'object' ? payload.conversationId : payload;const byMe = typeof payload === 'object' ? !!payload.byMe : true;const actorName = typeof payload === 'object' ? payload.actorName || '' : '';const note = { id: `sys_clear_${conversationId}_${Date.now()}`, type: 'system', system_kind: 'cleared', system_by_me: byMe, system_actor: actorName, created_at: new Date().toISOString() };state.messages = { ...state.messages, [conversationId]: [note] };state.messagesMeta = { ...state.messagesMeta, [conversationId]: { ...(state.messagesMeta[conversationId] || {}), hasMore: false } }; // Sidebar must drop the old tip immediately (not wait on a soft prefer).
-    clearSidebarPreview(conversationId);const idx = state.conversations.findIndex((c) => c.id === conversationId || Number(c.id) === Number(conversationId));if (idx !== -1) {const list = [...state.conversations];list[idx] = { ...list[idx], last_message: note, last_message_at: note.created_at };state.conversations = list;}if (state.overlayConversation && (state.overlayConversation.id === conversationId || Number(state.overlayConversation.id) === Number(conversationId))) {state.overlayConversation = { ...state.overlayConversation, last_message: note, last_message_at: note.created_at };}}, _apply_APPEND_MESSAGE({ conversationId, message: rawMessage }) {const state = this.$state;const message = normalizeMessagePayload(rawMessage);if (!message) return;const existing = state.messages[conversationId] || [];const settle = (prev) => {const incomingType = message.type || prev.type || 'text'; // Never let an incomplete echo demote a media bubble to plain text.
+    clearSidebarPreview(conversationId);const idx = state.conversations.findIndex((c) => c.id === conversationId || Number(c.id) === Number(conversationId));if (idx !== -1) {const list = [...state.conversations];list[idx] = { ...list[idx], last_message: note, last_message_at: note.created_at };state.conversations = list;}if (state.overlayConversation && (state.overlayConversation.id === conversationId || Number(state.overlayConversation.id) === Number(conversationId))) {state.overlayConversation = { ...state.overlayConversation, last_message: note, last_message_at: note.created_at };}}, _apply_APPEND_MESSAGE({ conversationId, message: rawMessage }) {const state = this.$state;const message = normalizeMessagePayload(rawMessage);if (!message) return;let existing = state.messages[conversationId] || [];if (message.type === 'system') {let sysEv = message.meta?.event;if (!sysEv && typeof message.body === 'string') {try {sysEv = JSON.parse(message.body)?.event;} catch (e) { /* noop */ }}if (sysEv === 'history_cleared') {existing = existing.filter((m) => m?.system_kind !== 'cleared');}}const settle = (prev) => {const incomingType = message.type || prev.type || 'text'; // Never let an incomplete echo demote a media bubble to plain text.
       const type = isMediaMessageType(prev.type) && !isMediaMessageType(incomingType) ? prev.type : incomingType;const prevId = prev?.id;const nextId = message.id; // Keep a real server id if the echo omits / sends a client id.
       let id = nextId;if (isServerId(prevId) && !isServerId(nextId)) id = prevId; // Preserve the optimistic client_id forever — Vue :key depends on it, and
       // a later collision must not steal another message's client_id onto media.
       const sameClient = !!(message.client_id && prev.client_id && message.client_id === prev.client_id);const clientId = sameClient ? prev.client_id : prev.client_id || message.client_id || null; // If types diverge and client_ids don't match, keep the previous body/meta
       // shape for media so a text echo with a colliding id cannot blank the photo.
-      const collidingType = isMediaMessageType(prev.type) && !isMediaMessageType(incomingType) && !sameClient && isServerId(prevId) && isServerId(nextId) && Number(prevId) === Number(nextId);if (collidingType) {return { ...prev, id: prevId, type: prev.type, client_id: prev.client_id || null, meta: mergeMessageMeta(prev, { meta: prev.meta }), pending: false, failed: false, awaiting_server: false, upload_progress: null, send_status: deriveSendStatus({ ...prev, pending: false, failed: false }), local_seq: prev.local_seq || null };}const settled = { ...prev, ...message, id, type, client_id: clientId, meta: mergeMessageMeta(prev, message), local_seq: prev.local_seq || message.local_seq || null, created_at: message.created_at || prev.created_at, pending: false, failed: false, awaiting_server: false, upload_progress: null, ...mergeReceiptFields(prev, message), ...mergeE2eDisplayFields(prev, message) };return withSettledSendStatus(settled);};let next = existing;if (message.client_id) {const idx = existing.findIndex((m) => m.client_id && m.client_id === message.client_id);if (idx !== -1) {next = existing.slice();next[idx] = settle(existing[idx]);const sid = message.id;if (sid != null) {for (let i = next.length - 1; i >= 0; i -= 1) {if (i !== idx && sameMessageId(next[i].id, sid)) next.splice(i, 1);}}state.messages = { ...state.messages, [conversationId]: sortMessages(next) };return;}}if (message.id != null) {const byId = existing.findIndex((m) => sameMessageId(m.id, message.id));if (byId !== -1) {const prev = existing[byId]; // Hard guard: never fold a different-type message onto a settled media
+      const collidingType = isMediaMessageType(prev.type) && !isMediaMessageType(incomingType) && !sameClient && isServerId(prevId) && isServerId(nextId) && Number(prevId) === Number(nextId);if (collidingType) {return { ...prev, id: prevId, type: prev.type, client_id: prev.client_id || null, meta: mergeMessageMeta(prev, { meta: prev.meta }), pending: false, failed: false, awaiting_server: false, upload_progress: null, send_status: deriveSendStatus({ ...prev, pending: false, failed: false }), local_seq: prev.local_seq || null };}const settled = { ...prev, ...message, id, type, client_id: clientId, meta: mergeMessageMeta(prev, message), local_seq: prev.local_seq || message.local_seq || null, created_at: message.created_at || prev.created_at, pending: false, failed: false, awaiting_server: false, upload_progress: null, ...mergeReceiptFields(prev, message), ...mergeE2eDisplayFields(prev, message) };return withSettledSendStatus(settled);};let next = existing;if (message.client_id) {const idx = existing.findIndex((m) => m.client_id && m.client_id === message.client_id);if (idx !== -1) {next = existing.slice();next[idx] = settle(existing[idx]);const sid = message.id;if (sid != null) {for (let i = next.length - 1; i >= 0; i -= 1) {if (i !== idx && sameMessageId(next[i].id, sid)) next.splice(i, 1);}}state.messages = { ...state.messages, [conversationId]: sortMessages(next) };syncLastTipFromMessages(state, conversationId);return;}}if (message.id != null) {const byId = existing.findIndex((m) => sameMessageId(m.id, message.id));if (byId !== -1) {const prev = existing[byId]; // Hard guard: never fold a different-type message onto a settled media
         // row unless client_id matches (Redis/Postgres id collision leftover).
         const typeClash = isMediaMessageType(prev.type) && !isMediaMessageType(message.type) && !(message.client_id && prev.client_id && message.client_id === prev.client_id);if (typeClash) {// Keep media; append the incoming as a distinct bubble with a synthetic
           // offset only if it is not already represented by client_id elsewhere.
-          if (message.client_id && existing.some((m) => m.client_id === message.client_id)) {return;}state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, message]) };return;}next = existing.slice();next[byId] = settle(prev);const uid = message.user_id;const body = message.body;const type = String(message.type || 'text'); // Never body-match media — empty captions collide across photos/videos.
-        const allowBodyMatch = !isMediaMessageType(type);next = next.filter((m, i) => {if (i === byId) return true;if (!(m.pending || m.failed)) return true;if (message.client_id && m.client_id === message.client_id) return false;if (!allowBodyMatch || isMediaMessageType(m.type)) return true;if (uid != null && Number(m.user_id) === Number(uid) && String(m.body || '') === String(body || '') && String(m.type || 'text') === type && typeof m.id === 'string') {return false;}return true;});state.messages = { ...state.messages, [conversationId]: sortMessages(next) };return;}}if (message.user_id != null && !message.pending && !isMediaMessageType(message.type) && !message.is_encrypted) {const body = String(message.body || '');const type = String(message.type || 'text');const idx = existing.findIndex((m) => (m.pending || m.failed) && typeof m.id === 'string' && !isMediaMessageType(m.type) && Number(m.user_id) === Number(message.user_id) && String(m.body || '') === body && String(m.type || 'text') === type && (!message.client_id || !m.client_id || m.client_id === message.client_id));if (idx !== -1) {next = existing.slice();next[idx] = settle(existing[idx]);state.messages = { ...state.messages, [conversationId]: sortMessages(next) };return;}}state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, message]) };}, _apply_ADD_OPTIMISTIC_MESSAGE({ conversationId, message }) {const state = this.$state;const existing = state.messages[conversationId] || [];const withSeq = { ...message, local_seq: message.local_seq || nextLocalSeq() };state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, withSeq]) };}, _apply_MARK_MESSAGE_FAILED({ conversationId, clientId }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.map((m) => m.client_id === clientId && (m.pending || m.awaiting_server || m.send_status === SEND_STATUS.SENDING || m.send_status === SEND_STATUS.QUEUED) && !isServerId(m.id) ? { ...m, pending: false, awaiting_server: false, failed: true, send_status: SEND_STATUS.FAILED, upload_progress: null } : m) };}, _apply_REMOVE_FAILED_MESSAGE({ conversationId, clientId }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.filter((m) => m.client_id !== clientId) };}, _apply_UPDATE_MESSAGE({ conversationId, message: rawMessage }) {const state = this.$state;const message = normalizeMessagePayload(rawMessage);if (!message) return;const existing = state.messages[conversationId] || [];const mid = message?.id;const cid = message?.client_id;state.messages = { ...state.messages, [conversationId]: existing.map((m) => {const match = mid != null && sameMessageId(m.id, mid) || cid != null && (m.client_id === cid || m.id === cid);if (!match) return m; // Ignore progress-only patches once the bubble already settled on a server id.
+          if (message.client_id && existing.some((m) => m.client_id === message.client_id)) {return;}state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, message]) };syncLastTipFromMessages(state, conversationId);return;}next = existing.slice();next[byId] = settle(prev);const uid = message.user_id;const body = message.body;const type = String(message.type || 'text'); // Never body-match media — empty captions collide across photos/videos.
+        const allowBodyMatch = !isMediaMessageType(type);next = next.filter((m, i) => {if (i === byId) return true;if (!(m.pending || m.failed)) return true;if (message.client_id && m.client_id === message.client_id) return false;if (!allowBodyMatch || isMediaMessageType(m.type)) return true;if (uid != null && Number(m.user_id) === Number(uid) && String(m.body || '') === String(body || '') && String(m.type || 'text') === type && typeof m.id === 'string') {return false;}return true;});state.messages = { ...state.messages, [conversationId]: sortMessages(next) };syncLastTipFromMessages(state, conversationId);return;}}if (message.user_id != null && !message.pending && !isMediaMessageType(message.type) && !message.is_encrypted) {const body = String(message.body || '');const type = String(message.type || 'text');const idx = existing.findIndex((m) => (m.pending || m.failed) && typeof m.id === 'string' && !isMediaMessageType(m.type) && Number(m.user_id) === Number(message.user_id) && String(m.body || '') === body && String(m.type || 'text') === type && (!message.client_id || !m.client_id || m.client_id === message.client_id));if (idx !== -1) {next = existing.slice();next[idx] = settle(existing[idx]);state.messages = { ...state.messages, [conversationId]: sortMessages(next) };syncLastTipFromMessages(state, conversationId);return;}}state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, message]) };syncLastTipFromMessages(state, conversationId);}, _apply_ADD_OPTIMISTIC_MESSAGE({ conversationId, message }) {const state = this.$state;const existing = state.messages[conversationId] || [];const withSeq = { ...message, local_seq: message.local_seq || nextLocalSeq() };state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, withSeq]) };syncLastTipFromMessages(state, conversationId);}, _apply_MARK_MESSAGE_FAILED({ conversationId, clientId }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.map((m) => m.client_id === clientId && (m.pending || m.awaiting_server || m.send_status === SEND_STATUS.SENDING || m.send_status === SEND_STATUS.QUEUED) && !isServerId(m.id) ? { ...m, pending: false, awaiting_server: false, failed: true, send_status: SEND_STATUS.FAILED, upload_progress: null } : m) };syncLastTipFromMessages(state, conversationId);}, _apply_REMOVE_FAILED_MESSAGE({ conversationId, clientId }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.filter((m) => m.client_id !== clientId) };syncLastTipFromMessages(state, conversationId);}, _apply_UPDATE_MESSAGE({ conversationId, message: rawMessage }) {const state = this.$state;const message = normalizeMessagePayload(rawMessage);if (!message) return;const existing = state.messages[conversationId] || [];const mid = message?.id;const cid = message?.client_id;state.messages = { ...state.messages, [conversationId]: existing.map((m) => {const match = mid != null && sameMessageId(m.id, mid) || cid != null && (m.client_id === cid || m.id === cid);if (!match) return m; // Ignore progress-only patches once the bubble already settled on a server id.
           // Late XHR progress after APPEND used to keep mutating the row and could race
           // the next send's reconciliation.
           const progressOnly = message && Object.keys(message).every((k) => k === 'client_id' || k === 'id' || k === 'upload_progress' || k === 'pending') && Object.prototype.hasOwnProperty.call(message, 'upload_progress');if (progressOnly && isServerId(m.id) && !m.pending) {return m;}const next = { ...m, ...message, client_id: message.client_id || m.client_id || null, ...mergeReceiptFields(m, message), ...mergeE2eDisplayFields(m, message) };if (message.type == null && m.type) next.type = m.type;if (isMediaMessageType(m.type) && message.type && !isMediaMessageType(message.type)) {next.type = m.type;}if (message.meta !== undefined) {next.meta = mergeMessageMeta(m, message);} // Stale upload-progress patches used to rewrite a settled server id
@@ -8167,7 +8216,7 @@ const actions = {
             }
           }
           // Keep send_status in sync with receipts / pending flags.
-          if (!next.pending && !next.failed && isServerId(next.id)) {next.send_status = deriveSendStatus(next);next.awaiting_server = false;} else if (next.failed) {next.send_status = SEND_STATUS.FAILED;} else if (next.pending && !next.send_status) {next.send_status = SEND_STATUS.QUEUED;}return next;}) };}, _apply_SET_MESSAGE_REACTIONS({ conversationId, messageId, reactions }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.map((m) => m.id === messageId ? { ...m, reactions } : m) };}, _apply_PREPEND_CONVERSATION(conv) {const state = this.$state;if (!conv?.id || state.conversations.some((c) => Number(c.id) === Number(conv.id))) return; // Never park join-previews or empty private chats in the sidebar list.
+          if (!next.pending && !next.failed && isServerId(next.id)) {next.send_status = deriveSendStatus(next);next.awaiting_server = false;} else if (next.failed) {next.send_status = SEND_STATUS.FAILED;} else if (next.pending && !next.send_status) {next.send_status = SEND_STATUS.QUEUED;}return next;}) };syncLastTipFromMessages(state, conversationId);}, _apply_SET_MESSAGE_REACTIONS({ conversationId, messageId, reactions }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.map((m) => m.id === messageId ? { ...m, reactions } : m) };}, _apply_PREPEND_CONVERSATION(conv) {const state = this.$state;if (!conv?.id || state.conversations.some((c) => Number(c.id) === Number(conv.id))) return; // Never park join-previews or empty private chats in the sidebar list.
     if (conv.is_preview) return;if (conv.type === 'private' && !conv.last_message && !conv.last_message_at) return;state.conversations = [conv, ...state.conversations];}, _apply_UPSERT_CONVERSATION(conversation) {const state = this.$state;if (!conversation?.id) return;const id = Number(conversation.id);const idx = state.conversations.findIndex((c) => Number(c.id) === id);if (idx >= 0) {const next = [...state.conversations];const prev = next[idx];const localKey = Object.prototype.hasOwnProperty.call(state.messages, id) ? id : Object.prototype.hasOwnProperty.call(state.messages, String(id)) ? String(id) : Object.keys(state.messages || {}).find((k) => Number(k) === id);const localMsgs = (localKey != null ? state.messages[localKey] : null) || [];const loaded = !!(state.loadedConversationIds[id] || state.loadedConversationIds[String(id)]);const incoming = conversation.last_message;const prevLast = prev.last_message;let mergedLast;if (loaded) {// Local history is authoritative after clear / delete / send.
         const nonSystem = localMsgs.filter((m) => m && m.type !== 'system');const tip = nonSystem.length ? nonSystem[nonSystem.length - 1] : localMsgs.length ? localMsgs[localMsgs.length - 1] : null;if (!tip) {mergedLast = null;clearSidebarPreview(id);} else {if (prevLast && !sameMessageId(prevLast.id, tip.id)) {clearSidebarPreview(id);}mergedLast = pickSidebarTip(prevLast, tip);mergedLast = applyCachedSidebarPreview(id, mergedLast);}} else if (!incoming) {// Server has no tip — keep fresher local / optimistic tip.
         mergedLast = prevLast || null;if (!mergedLast) clearSidebarPreview(id);} else {if (prevLast && !sameMessageId(prevLast.id, incoming.id) && isFresherMessage(incoming, prevLast)) {clearSidebarPreview(id);}mergedLast = pickSidebarTip(prevLast, incoming);mergedLast = applyCachedSidebarPreview(id, mergedLast) || mergedLast;} // Preserve delivery/read ticks on the same last message when the server
@@ -8175,7 +8224,7 @@ const actions = {
       if (prevLast && mergedLast && sameMessageId(prevLast.id, mergedLast.id)) {mergedLast = { ...mergedLast, delivered_at: mergedLast.delivered_at || prevLast.delivered_at || null, read_at: mergedLast.read_at || prevLast.read_at || null };}const unread = mergeSidebarUnread(state, id, conversation.unread_count, prev.unread_count);const merged = { ...prev, ...conversation, id: prev.id, unread_count: unread, last_message: mergedLast, last_message_at: mergedLast?.created_at || conversation.last_message_at || prev.last_message_at, // Never let a sparse WS/API payload wipe partner identity (causes "—" / "?" flash).
         partner: conversation.partner?.id != null ? conversation.partner : prev.partner || null, pivot: conversation.pivot || prev.pivot, my_role: conversation.my_role || conversation.pivot?.role || prev.my_role || prev.pivot?.role || null, users: Array.isArray(conversation.users) && conversation.users.length ? conversation.users : prev.users || [], member_count: conversation.member_count ?? prev.member_count }; // Drop leaked previews / empty privates from the list when refreshed as such.
       if (merged.is_preview || merged.type === 'private' && !merged.last_message && !merged.last_message_at) {next.splice(idx, 1);state.conversations = next;return;}next[idx] = merged;state.conversations = next;if (merged.last_message && merged.last_message.type !== 'system') {cacheSidebarPreview(id, merged.last_message);}return;} // New rows: only real chats that belong in the sidebar.
-    if (conversation.is_preview) return;if (conversation.type === 'private' && !conversation.last_message && !conversation.last_message_at) return;const last = applyCachedSidebarPreview(id, conversation.last_message);const unread = mergeSidebarUnread(state, id, conversation.unread_count ?? 0, 0);state.conversations = [{ ...conversation, unread_count: unread, last_message: last }, ...state.conversations];if (last && last.type !== 'system') cacheSidebarPreview(id, last);}, _apply_REMOVE_MESSAGE({ conversationId, messageId }) {const state = this.$state;const existing = state.messages[conversationId] || [];stopMediaPlayerIfMessage(messageId);state.messages = { ...state.messages, [conversationId]: existing.filter((m) => !sameMessageId(m.id, messageId) && !(m.client_id != null && String(m.client_id) === String(messageId))) };}, _apply_SET_PINNED({ conversationId, messages }) {const state = this.$state;state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: messages };}, _apply_ADD_PINNED({ conversationId, message }) {const state = this.$state;const existing = state.pinnedMessages[conversationId] || [];if (existing.some((m) => sameMessageId(m.id, message.id))) return;const list = [...existing, message].sort((a, b) => Number(a.id) - Number(b.id));state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: list };}, _apply_REMOVE_PINNED({ conversationId, messageId }) {const state = this.$state;const existing = state.pinnedMessages[conversationId];if (!existing) return;state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: existing.filter((m) => !sameMessageId(m.id, messageId)) };}, _apply_CLEAR_PINNED(conversationId) {const state = this.$state;state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: [] };}, _apply_SET_CONTACTS(list) {const state = this.$state;state.contacts = Array.isArray(list) ? list : [];}, _apply_SET_CONTACTS_SORT(sort) {const state = this.$state;const next = ['name_asc', 'name_desc', 'last_seen'].includes(sort) ? sort : 'name_asc';state.contactsSort = next;try {localStorage.setItem('messenger_contacts_sort', next);} catch (e) {/* noop */}}, _apply_PATCH_CONTACT(patch) {const state = this.$state;if (!patch?.id) return;const idx = state.contacts.findIndex((c) => Number(c.id) === Number(patch.id));if (idx === -1) return;const next = state.contacts.slice();next[idx] = { ...next[idx], ...patch };state.contacts = next;}, _apply_SET_UNREAD_COUNT(count) {const state = this.$state;state.unreadCount = count;}, _apply_SET_TYPING({ conversationId, user }) {const state = this.$state;if (!conversationId || user?.id == null) return;const uid = String(user.id);const prev = state.typingUsers[conversationId] || {};state.typingUsers = { ...state.typingUsers, [conversationId]: { ...prev, [uid]: { id: user.id, name: user.name || '', activity: user.activity || 'typing' } } };}, _apply_CLEAR_TYPING_USER({ conversationId, userId }) {const state = this.$state;if (!conversationId || userId == null) return;const prev = state.typingUsers[conversationId];if (!prev) return;const uid = String(userId);if (!prev[uid]) return;const next = { ...prev };delete next[uid];const copy = { ...state.typingUsers };if (Object.keys(next).length) copy[conversationId] = next;else delete copy[conversationId];state.typingUsers = copy;}, _apply_CLEAR_TYPING(conversationId) {const state = this.$state;const copy = { ...state.typingUsers };delete copy[conversationId];state.typingUsers = copy;}, _apply_SET_STREAM_CHANNEL(name) {const state = this.$state;state.streamChannel = name;}, _apply_SET_CONNECTED(val) {const state = this.$state;state.connected = val;}, _apply_SET_CONNECTION_STATE(val) {const state = this.$state;state.connectionState = val;state.connected = val === 'connected';if (val === 'connected') {state.connectionGrace = false;state.connectionDisplayStatus = 'connected';} else if (val === 'unavailable') {state.connectionDisplayStatus = state.networkOnline ? 'waiting_for_network' : 'offline';} else if (val === 'connecting') {if (state.connectionDisplayStatus === 'connected') {state.connectionDisplayStatus = 'reconnecting';} else if (state.connectionDisplayStatus !== 'reconnecting' && state.connectionDisplayStatus !== 'connecting') {state.connectionDisplayStatus = 'connecting';}}}, _apply_SET_CONNECTION_DISPLAY(val) {const state = this.$state;state.connectionDisplayStatus = val || 'connecting';if (val === 'connected') {state.connected = true;state.connectionGrace = false;} else if (val === 'offline') {state.networkOnline = false;}}, _apply_SET_E2E_RECOVERY(payload) {const state = this.$state;state.e2eRecovery = { ...state.e2eRecovery, ...(payload || {}) };}, _apply_SET_CONNECTION_GRACE(val) {const state = this.$state;state.connectionGrace = !!val;}, _apply_SET_SESSION_READY(val) {const state = this.$state;state.sessionReady = !!val;}, _apply_SET_NETWORK_ONLINE(val) {const state = this.$state;state.networkOnline = !!val;}, _apply_SET_DRAFT_TEXT({ conversationId, text }) {const state = this.$state;const id = String(conversationId);const trimmed = String(text || '');const next = { ...state.drafts };if (!trimmed.trim()) {delete next[id];} else {next[id] = { text: trimmed, updated_at: new Date().toISOString() };}state.drafts = next;saveDraft(conversationId, trimmed);}, _apply_CLEAR_DRAFT_TEXT(conversationId) {const state = this.$state;const id = String(conversationId);if (!state.drafts[id]) return;const next = { ...state.drafts };delete next[id];state.drafts = next;clearDraft(conversationId);}, _apply_MARK_CONVERSATION_READ(payload) {const state = this.$state;const conversationId = payload && typeof payload === 'object' ? payload.conversationId : payload;const myUserId = payload && typeof payload === 'object' ? payload.myUserId : null;const messageIds = payload && typeof payload === 'object' && Array.isArray(payload.messageIds) ? payload.messageIds.map((id) => Number(id)).filter((id) => Number.isFinite(id)) : null;const readAt = payload && typeof payload === 'object' && payload.readAt ? payload.readAt : null;if (conversationId == null) return;const cidKey = Object.keys(state.messages || {}).find((k) => Number(k) === Number(conversationId));const existing = cidKey != null ? state.messages[cidKey] : state.messages[conversationId];const now = readAt || new Date().toISOString();const idSet = messageIds?.length ? new Set(messageIds) : null; // Only stamp outbound messages (mine). Receipts are monotonic — never clear read_at.
+    if (conversation.is_preview) return;if (conversation.type === 'private' && !conversation.last_message && !conversation.last_message_at) return;const last = applyCachedSidebarPreview(id, conversation.last_message);const unread = mergeSidebarUnread(state, id, conversation.unread_count ?? 0, 0);state.conversations = [{ ...conversation, unread_count: unread, last_message: last }, ...state.conversations];if (last && last.type !== 'system') cacheSidebarPreview(id, last);}, _apply_REMOVE_MESSAGE({ conversationId, messageId }) {const state = this.$state;const existing = state.messages[conversationId] || [];stopMediaPlayerIfMessage(messageId);state.messages = { ...state.messages, [conversationId]: existing.filter((m) => !sameMessageId(m.id, messageId) && !(m.client_id != null && String(m.client_id) === String(messageId))) };syncLastTipFromMessages(state, conversationId);}, _apply_SET_PINNED({ conversationId, messages }) {const state = this.$state;state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: messages };}, _apply_ADD_PINNED({ conversationId, message }) {const state = this.$state;const existing = state.pinnedMessages[conversationId] || [];if (existing.some((m) => sameMessageId(m.id, message.id))) return;const list = [...existing, message].sort((a, b) => Number(a.id) - Number(b.id));state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: list };}, _apply_REMOVE_PINNED({ conversationId, messageId }) {const state = this.$state;const existing = state.pinnedMessages[conversationId];if (!existing) return;state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: existing.filter((m) => !sameMessageId(m.id, messageId)) };}, _apply_CLEAR_PINNED(conversationId) {const state = this.$state;state.pinnedMessages = { ...state.pinnedMessages, [conversationId]: [] };}, _apply_SET_CONTACTS(list) {const state = this.$state;state.contacts = Array.isArray(list) ? list : [];}, _apply_SET_CONTACTS_SORT(sort) {const state = this.$state;const next = ['name_asc', 'name_desc', 'last_seen'].includes(sort) ? sort : 'name_asc';state.contactsSort = next;try {localStorage.setItem('messenger_contacts_sort', next);} catch (e) {/* noop */}}, _apply_PATCH_CONTACT(patch) {const state = this.$state;if (!patch?.id) return;const idx = state.contacts.findIndex((c) => Number(c.id) === Number(patch.id));if (idx === -1) return;const next = state.contacts.slice();next[idx] = { ...next[idx], ...patch };state.contacts = next;}, _apply_SET_UNREAD_COUNT(count) {const state = this.$state;state.unreadCount = count;}, _apply_SET_TYPING({ conversationId, user }) {const state = this.$state;if (!conversationId || user?.id == null) return;const uid = String(user.id);const prev = state.typingUsers[conversationId] || {};state.typingUsers = { ...state.typingUsers, [conversationId]: { ...prev, [uid]: { id: user.id, name: user.name || '', activity: user.activity || 'typing' } } };}, _apply_CLEAR_TYPING_USER({ conversationId, userId }) {const state = this.$state;if (!conversationId || userId == null) return;const prev = state.typingUsers[conversationId];if (!prev) return;const uid = String(userId);if (!prev[uid]) return;const next = { ...prev };delete next[uid];const copy = { ...state.typingUsers };if (Object.keys(next).length) copy[conversationId] = next;else delete copy[conversationId];state.typingUsers = copy;}, _apply_CLEAR_TYPING(conversationId) {const state = this.$state;const copy = { ...state.typingUsers };delete copy[conversationId];state.typingUsers = copy;}, _apply_SET_STREAM_CHANNEL(name) {const state = this.$state;state.streamChannel = name;}, _apply_SET_CONNECTED(val) {const state = this.$state;state.connected = val;}, _apply_SET_CONNECTION_STATE(val) {const state = this.$state;state.connectionState = val;state.connected = val === 'connected';if (val === 'connected') {state.connectionGrace = false;state.connectionDisplayStatus = 'connected';} else if (val === 'unavailable') {state.connectionDisplayStatus = state.networkOnline ? 'waiting_for_network' : 'offline';} else if (val === 'connecting') {if (state.connectionDisplayStatus === 'connected') {state.connectionDisplayStatus = 'reconnecting';} else if (state.connectionDisplayStatus !== 'reconnecting' && state.connectionDisplayStatus !== 'connecting') {state.connectionDisplayStatus = 'connecting';}}}, _apply_SET_CONNECTION_DISPLAY(val) {const state = this.$state;state.connectionDisplayStatus = val || 'connecting';if (val === 'connected') {state.connected = true;state.connectionGrace = false;} else if (val === 'offline') {state.networkOnline = false;}}, _apply_SET_E2E_RECOVERY(payload) {const state = this.$state;state.e2eRecovery = { ...state.e2eRecovery, ...(payload || {}) };}, _apply_SET_CONNECTION_GRACE(val) {const state = this.$state;state.connectionGrace = !!val;}, _apply_SET_SESSION_READY(val) {const state = this.$state;state.sessionReady = !!val;}, _apply_SET_NETWORK_ONLINE(val) {const state = this.$state;state.networkOnline = !!val;}, _apply_SET_DRAFT_TEXT({ conversationId, text }) {const state = this.$state;const id = String(conversationId);const trimmed = String(text || '');const next = { ...state.drafts };if (!trimmed.trim()) {delete next[id];} else {next[id] = { text: trimmed, updated_at: new Date().toISOString() };}state.drafts = next;saveDraft(conversationId, trimmed);}, _apply_CLEAR_DRAFT_TEXT(conversationId) {const state = this.$state;const id = String(conversationId);if (!state.drafts[id]) return;const next = { ...state.drafts };delete next[id];state.drafts = next;clearDraft(conversationId);}, _apply_MARK_CONVERSATION_READ(payload) {const state = this.$state;const conversationId = payload && typeof payload === 'object' ? payload.conversationId : payload;const myUserId = payload && typeof payload === 'object' ? payload.myUserId : null;const messageIds = payload && typeof payload === 'object' && Array.isArray(payload.messageIds) ? payload.messageIds.map((id) => Number(id)).filter((id) => Number.isFinite(id)) : null;const readAt = payload && typeof payload === 'object' && payload.readAt ? payload.readAt : null;if (conversationId == null) return;const cidKey = Object.keys(state.messages || {}).find((k) => Number(k) === Number(conversationId));const existing = cidKey != null ? state.messages[cidKey] : state.messages[conversationId];const now = readAt || new Date().toISOString();const idSet = messageIds?.length ? new Set(messageIds) : null; // Only stamp outbound messages (mine). Receipts are monotonic — never clear read_at.
     const stampMine = (m) => {if (!m || m.read_at) return m;if (myUserId != null && m.user_id != null && Number(m.user_id) !== Number(myUserId)) {return m;}if (idSet && isServerId(m.id) && !idSet.has(Number(m.id))) {return m;}const next = { ...m, read_at: now, delivered_at: m.delivered_at || now };next.send_status = deriveSendStatus(next);return next;};if (existing) {const key = cidKey != null ? cidKey : conversationId;state.messages = { ...state.messages, [key]: existing.map(stampMine) };} // Keep sidebar ticks in sync with the last message status.
     const idx = state.conversations.findIndex((c) => Number(c.id) === Number(conversationId));if (idx === -1) return;const conv = state.conversations[idx];const lm = conv?.last_message;if (lm && !lm.read_at && (myUserId == null || Number(lm.user_id) === Number(myUserId))) {const list = [...state.conversations];list[idx] = { ...conv, last_message: { ...lm, read_at: now, delivered_at: lm.delivered_at || now } };state.conversations = list;}}, _apply_MARK_MESSAGES_DELIVERED({ conversationId, messageIds, deliveredAt }) {const state = this.$state;const cidKey = Object.keys(state.messages || {}).find((k) => Number(k) === Number(conversationId));const existing = cidKey != null ? state.messages[cidKey] : state.messages[conversationId];if (!existing || !messageIds?.length) return;const idSet = new Set(messageIds.map((id) => Number(id)));const at = deliveredAt || new Date().toISOString();const key = cidKey != null ? cidKey : conversationId;state.messages = { ...state.messages, [key]: existing.map((m) => {if (!idSet.has(Number(m.id))) return m; // Monotonic: never demote Read → Delivered; only fill missing delivered_at.
           if (m.read_at || m.delivered_at) return m;const next = { ...m, delivered_at: at };next.send_status = deriveSendStatus(next);return next;}) };const idx = state.conversations.findIndex((c) => Number(c.id) === Number(conversationId));if (idx === -1) return;const conv = state.conversations[idx];const lm = conv?.last_message;if (lm && idSet.has(Number(lm.id)) && !lm.delivered_at && !lm.read_at) {const list = [...state.conversations];list[idx] = { ...conv, last_message: { ...lm, delivered_at: at } };state.conversations = list;}}, _apply_SET_LOADING(val) {const state = this.$state;state.loading = val;}, _apply_SET_CONTACTS_LOADING(val) {const state = this.$state;state.contactsLoading = !!val;}, _apply_SET_BLOCKED_LOADING(val) {const state = this.$state;state.blockedLoading = !!val;}, _apply_SET_MESSAGES_LOADING(val) {const state = this.$state;state.messagesLoading = !!val;}, _apply_SET_SENDING(val) {const state = this.$state;state.sending = val;}, _apply_REMAP_DRAFT_TO_CONVERSATION({ conversation }) {const state = this.$state;if (!conversation?.id) return;const fromId = 'draft';const toId = conversation.id;const draftMsgs = (state.messages[fromId] || []).map((m) => ({ ...m, conversation_id: toId }));const existing = state.messages[toId] || [];const nextMsgs = { ...state.messages };delete nextMsgs[fromId];nextMsgs[toId] = mergeMessageLists(existing, draftMsgs);state.messages = nextMsgs;const nextMeta = { ...state.messagesMeta };const fromMeta = nextMeta[fromId];delete nextMeta[fromId];nextMeta[toId] = { hasMore: false, ...(fromMeta || {}), ...(nextMeta[toId] || {}) };state.messagesMeta = nextMeta;state.loadedConversationIds = { ...state.loadedConversationIds, [toId]: true };state.messagesLoading = false;const list = nextMsgs[toId] || [];const lastMsg = list.length ? list[list.length - 1] : null;const partner = state.draftConversation?.partner || conversation.partner || null;state.overlayConversation = { ...conversation, partner: partner || conversation.partner, users: conversation.users || (partner ? [partner] : []), last_message: lastMsg || conversation.last_message || null, last_message_at: lastMsg?.created_at || conversation.last_message_at || null, is_preview: false };state.draftConversation = null; // Don't steal focus if the user already left the draft chat.
@@ -8191,8 +8240,8 @@ const actions = {
       last = preferPreviewMessage(current, tip);last = applyCachedSidebarPreview(conversationId, last);} else {// Tip changed (delete / new message / clear) — trust messages list.
       // Drop cache for the previous tip so it cannot resurrect old text.
       clearSidebarPreview(conversationId);last = pickSidebarTip(current, tip);last = applyCachedSidebarPreview(conversationId, last) || last;}if (idx === -1) {if (state.overlayConversation && Number(state.overlayConversation.id) === Number(conversationId)) {state.overlayConversation = { ...state.overlayConversation, last_message: last, last_message_at: last?.created_at || state.overlayConversation.last_message_at };}return;}const conv = { ...state.conversations[idx] };conv.last_message = last;if (last) {conv.last_message_at = last.created_at || conv.last_message_at;} else if (!all.length || all.length === 1 && all[0]?.type === 'system' && all[0]?.system_kind === 'cleared') {// Cleared / empty: bump activity time so sort stays sensible, or keep.
-      conv.last_message_at = last?.created_at || conv.last_message_at;}const list = [...state.conversations];list.splice(idx, 1);list.unshift(conv);state.conversations = list;if (last && last.type !== 'system') {cacheSidebarPreview(conversationId, last);} else if (!last) {clearSidebarPreview(conversationId);}}, _apply_SET_SELECTION_MODE(val) {const state = this.$state;state.selectionMode = val;if (!val) state.selectedIds = [];}, _apply_TOGGLE_SELECT(messageId) {const state = this.$state;state.selectedIds = state.selectedIds.includes(messageId) ? state.selectedIds.filter((id) => id !== messageId) : [...state.selectedIds, messageId];}, _apply_SELECT_ALL(ids) {const state = this.$state;const list = Array.isArray(ids) ? ids.filter((id) => id != null) : [];state.selectionMode = true;state.selectedIds = [...new Set(list)];}, _apply_CLEAR_SELECTION() {const state = this.$state;state.selectedIds = [];state.selectionMode = false;}, _apply_SET_REPLY(message) {const state = this.$state;state.replyTo = message;}, _apply_SET_FORWARD_PICK(payload) {const state = this.$state;state.forwardPick = payload || null;}, _apply_CLEAR_FORWARD_PICK() {const state = this.$state;state.forwardPick = null;}, _apply_SET_PENDING_FORWARD(payload) {const state = this.$state;state.pendingForward = payload || null;}, _apply_CLEAR_PENDING_FORWARD() {const state = this.$state;state.pendingForward = null;}, _apply_SET_PENDING_FORWARD_DROP_AUTHOR(dropAuthor) {const state = this.$state;if (!state.pendingForward) return;state.pendingForward = { ...state.pendingForward, dropAuthor: !!dropAuthor };}, _apply_SET_SETTINGS(settings) {const state = this.$state;const merged = { ...state.settings, ...(settings || {}) };merged.auto_download = normalizeAutoDownload(settings?.auto_download ?? merged.auto_download, merged);merged.auto_play = normalizeAutoPlay(settings?.auto_play ?? merged.auto_play);const priv = merged.auto_download.private || {};merged.auto_download_photos = !!priv.photos;merged.auto_download_videos = !!priv.videos;merged.auto_download_files = !!priv.files;merged.auto_download_voice = !!priv.voice;merged.auto_download_audio = !!priv.audio;state.settings = merged;}, _apply_SET_SYSTEM_CONFIG(cfg) {const state = this.$state;state.systemConfig = cfg || null;const allowed = cfg?.access_allowed !== false && cfg?.enabled !== false;state.accessBlocked = !allowed;state.accessBlockedMessage = !cfg?.enabled ? cfg?.disabled_message || null : cfg?.access_denied_message || cfg?.access_reason || null;}, _apply_SET_BLOCKED(list) {const state = this.$state;state.blockedContacts = list;}, _apply_SET_SYNCED_CONTACTS(payload) {const state = this.$state;state.syncedContacts = { registered: Array.isArray(payload?.registered) ? payload.registered : [], inviteable: Array.isArray(payload?.inviteable) ? payload.inviteable : [], last_synced_at: payload?.last_synced_at || null };}, _apply_SET_SYNCED_CONTACTS_LOADING(v) {const state = this.$state;state.syncedContactsLoading = !!v;}, _apply_SET_PRESENCE_TIMER(id) {const state = this.$state;state.presenceTimer = id;}, _apply_APPLY_PRESENCE({ userId, isOnline, lastSeen, profilePic, firstName, lastName, username, bio, mobile, email, showProfileChat }) {const state = this.$state;const uid = Number(userId);if (!Number.isFinite(uid)) return;state.presence = { ...state.presence, [uid]: { ...(state.presence[uid] || {}), ...(isOnline !== undefined ? { is_online: isOnline } : {}), ...(lastSeen !== undefined ? { last_seen: lastSeen } : {}) } };const profilePatch = {};if (isOnline !== undefined) profilePatch.is_online = isOnline;if (lastSeen !== undefined) profilePatch.last_seen = lastSeen;if (profilePic !== undefined) profilePatch.profile_pic = profilePic;if (firstName !== undefined) profilePatch.first_name = firstName;if (lastName !== undefined) profilePatch.last_name = lastName;if (username !== undefined) profilePatch.username = username;if (bio !== undefined) profilePatch.bio = bio;if (mobile !== undefined) profilePatch.mobile = mobile;if (email !== undefined) profilePatch.email = email;if (showProfileChat !== undefined) profilePatch.show_profile_chat = showProfileChat;if (Object.keys(profilePatch).length) {state.liveUserProfiles = { ...state.liveUserProfiles, [uid]: { ...(state.liveUserProfiles[uid] || {}), ...profilePatch } };} // Replace user objects (not mutate-in-place) so avatar/name/privacy bindings refresh.
-    const patchUser = (u) => {if (!u || Number(u.id) !== uid) return u;const next = { ...u };if (isOnline !== undefined) next.is_online = isOnline;if (lastSeen !== undefined) next.last_seen = lastSeen;if (profilePic !== undefined) next.profile_pic = profilePic;if (firstName !== undefined) next.first_name = firstName;if (lastName !== undefined) next.last_name = lastName;if (username !== undefined) next.username = username;if (bio !== undefined) next.bio = bio;if (mobile !== undefined) next.mobile = mobile;if (email !== undefined) next.email = email;if (showProfileChat !== undefined) next.show_profile_chat = showProfileChat;return next;};state.conversations = (state.conversations || []).map((c) => {const partner = patchUser(c.partner);const owner = patchUser(c.owner);const users = Array.isArray(c.users) ? c.users.map(patchUser) : c.users;if (partner === c.partner && owner === c.owner && users === c.users) return c;return { ...c, partner, owner, users };});if (state.overlayConversation) {const oc = state.overlayConversation;state.overlayConversation = { ...oc, partner: patchUser(oc.partner), owner: patchUser(oc.owner), users: Array.isArray(oc.users) ? oc.users.map(patchUser) : oc.users };}state.contacts = (state.contacts || []).map((ct) => {if (!ct?.contact_user || Number(ct.contact_user.id) !== uid) return ct;return { ...ct, contact_user: patchUser(ct.contact_user) };});if (state.syncedContacts?.registered?.length) {let syncedChanged = false;const registered = state.syncedContacts.registered.map((row) => {if (!row?.user || Number(row.user.id) !== uid) return row;syncedChanged = true;return { ...row, user: patchUser(row.user) };});if (syncedChanged) {state.syncedContacts = { ...state.syncedContacts, registered };}}const msgs = { ...(state.messages || {}) };Object.keys(msgs).forEach((cid) => {msgs[cid] = (msgs[cid] || []).map((m) => {const user = patchUser(m.user);const forwarded_from = patchUser(m.forwarded_from);if (user === m.user && forwarded_from === m.forwarded_from) return m;return { ...m, user, forwarded_from };});});state.messages = msgs;} };const getters = { /** Effective wallpaper for the active chat (per-chat override → global). */effectiveWallpaper: function (state) {const cid = state.activeConversationId;if (cid != null && cid !== 'draft') {const key = String(cid);if (Object.prototype.hasOwnProperty.call(state.conversationWallpapers, key)) {const override = state.conversationWallpapers[key];if (override) return override;}}return state.wallpaper;}, activeConversation: function (state) {if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.draftConversation;}if (state.overlayConversation && Number(state.activeConversationId) === Number(state.overlayConversation.id)) {return state.overlayConversation;}return state.conversations.find((c) => Number(c.id) === Number(state.activeConversationId)) || null;}, activeMessages: function (state) {// Draft chats keep a local message list so first sends paint instantly.
+      conv.last_message_at = last?.created_at || conv.last_message_at;}const list = [...state.conversations];list.splice(idx, 1);list.unshift(conv);state.conversations = list;if (last && last.type !== 'system') {cacheSidebarPreview(conversationId, last);} else if (!last) {clearSidebarPreview(conversationId);}}, _apply_SET_ACTIVE_AT_BOTTOM(val) {const state = this.$state;state.activeAtBottom = !!val;}, _apply_SET_SELECTION_MODE(val) {const state = this.$state;state.selectionMode = val;if (!val) state.selectedIds = [];}, _apply_TOGGLE_SELECT(messageId) {const state = this.$state;state.selectedIds = state.selectedIds.includes(messageId) ? state.selectedIds.filter((id) => id !== messageId) : [...state.selectedIds, messageId];}, _apply_SELECT_ALL(ids) {const state = this.$state;const list = Array.isArray(ids) ? ids.filter((id) => id != null) : [];state.selectionMode = true;state.selectedIds = [...new Set(list)];}, _apply_CLEAR_SELECTION() {const state = this.$state;state.selectedIds = [];state.selectionMode = false;}, _apply_SET_REPLY(message) {const state = this.$state;state.replyTo = message;}, _apply_SET_FORWARD_PICK(payload) {const state = this.$state;state.forwardPick = payload || null;}, _apply_CLEAR_FORWARD_PICK() {const state = this.$state;state.forwardPick = null;}, _apply_SET_PENDING_FORWARD(payload) {const state = this.$state;state.pendingForward = payload || null;}, _apply_CLEAR_PENDING_FORWARD() {const state = this.$state;state.pendingForward = null;}, _apply_SET_PENDING_FORWARD_DROP_AUTHOR(dropAuthor) {const state = this.$state;if (!state.pendingForward) return;state.pendingForward = { ...state.pendingForward, dropAuthor: !!dropAuthor };}, _apply_SET_SETTINGS(settings) {const state = this.$state;const merged = { ...state.settings, ...(settings || {}) };merged.auto_download = normalizeAutoDownload(settings?.auto_download ?? merged.auto_download, merged);merged.auto_play = normalizeAutoPlay(settings?.auto_play ?? merged.auto_play);const priv = merged.auto_download.private || {};merged.auto_download_photos = !!priv.photos;merged.auto_download_videos = !!priv.videos;merged.auto_download_files = !!priv.files;merged.auto_download_voice = !!priv.voice;merged.auto_download_audio = !!priv.audio;state.settings = merged;}, _apply_SET_SYSTEM_CONFIG(cfg) {const state = this.$state;state.systemConfig = cfg || null;const allowed = cfg?.access_allowed !== false && cfg?.enabled !== false;state.accessBlocked = !allowed;state.accessBlockedMessage = !cfg?.enabled ? cfg?.disabled_message || null : cfg?.access_denied_message || cfg?.access_reason || null;}, _apply_SET_BLOCKED(list) {const state = this.$state;state.blockedContacts = list;}, _apply_SET_SYNCED_CONTACTS(payload) {const state = this.$state;state.syncedContacts = { registered: Array.isArray(payload?.registered) ? payload.registered : [], inviteable: Array.isArray(payload?.inviteable) ? payload.inviteable : [], last_synced_at: payload?.last_synced_at || null };}, _apply_SET_SYNCED_CONTACTS_LOADING(v) {const state = this.$state;state.syncedContactsLoading = !!v;}, _apply_SET_PRESENCE_TIMER(id) {const state = this.$state;state.presenceTimer = id;}, _apply_APPLY_PRESENCE({ userId, isOnline, lastSeen, profilePic, coverPic, firstName, lastName, username, bio, mobile, email, isBlocked, showProfileChat }) {const state = this.$state;const uid = Number(userId);if (!Number.isFinite(uid)) return;state.presence = { ...state.presence, [uid]: { ...(state.presence[uid] || {}), ...(isOnline !== undefined ? { is_online: isOnline } : {}), ...(lastSeen !== undefined ? { last_seen: lastSeen } : {}) } };const profilePatch = {};if (isOnline !== undefined) profilePatch.is_online = isOnline;if (lastSeen !== undefined) profilePatch.last_seen = lastSeen;if (profilePic !== undefined) profilePatch.profile_pic = profilePic;if (coverPic !== undefined) profilePatch.cover_pic = coverPic;if (firstName !== undefined) profilePatch.first_name = firstName;if (lastName !== undefined) profilePatch.last_name = lastName;if (username !== undefined) profilePatch.username = username;if (bio !== undefined) profilePatch.bio = bio;if (mobile !== undefined) profilePatch.mobile = mobile;if (email !== undefined) profilePatch.email = email;if (isBlocked !== undefined) profilePatch.is_blocked = isBlocked;if (showProfileChat !== undefined) profilePatch.show_profile_chat = showProfileChat;if (Object.keys(profilePatch).length) {state.liveUserProfiles = { ...state.liveUserProfiles, [uid]: { ...(state.liveUserProfiles[uid] || {}), ...profilePatch } };} // Replace user objects (not mutate-in-place) so avatar/name/privacy bindings refresh.
+    const patchUser = (u) => {if (!u || Number(u.id) !== uid) return u;const next = { ...u };if (isOnline !== undefined) next.is_online = isOnline;if (lastSeen !== undefined) next.last_seen = lastSeen;if (profilePic !== undefined) next.profile_pic = profilePic;if (coverPic !== undefined) next.cover_pic = coverPic;if (firstName !== undefined) next.first_name = firstName;if (lastName !== undefined) next.last_name = lastName;if (username !== undefined) next.username = username;if (bio !== undefined) next.bio = bio;if (mobile !== undefined) next.mobile = mobile;if (email !== undefined) next.email = email;if (isBlocked !== undefined) next.is_blocked = isBlocked;if (showProfileChat !== undefined) next.show_profile_chat = showProfileChat;return next;};state.conversations = (state.conversations || []).map((c) => {const partner = patchUser(c.partner);const owner = patchUser(c.owner);const users = Array.isArray(c.users) ? c.users.map(patchUser) : c.users;if (partner === c.partner && owner === c.owner && users === c.users) return c;return { ...c, partner, owner, users };});if (state.overlayConversation) {const oc = state.overlayConversation;state.overlayConversation = { ...oc, partner: patchUser(oc.partner), owner: patchUser(oc.owner), users: Array.isArray(oc.users) ? oc.users.map(patchUser) : oc.users };}state.contacts = (state.contacts || []).map((ct) => {if (!ct?.contact_user || Number(ct.contact_user.id) !== uid) return ct;return { ...ct, contact_user: patchUser(ct.contact_user) };});if (state.syncedContacts?.registered?.length) {let syncedChanged = false;const registered = state.syncedContacts.registered.map((row) => {if (!row?.user || Number(row.user.id) !== uid) return row;syncedChanged = true;return { ...row, user: patchUser(row.user) };});if (syncedChanged) {state.syncedContacts = { ...state.syncedContacts, registered };}}const msgs = { ...(state.messages || {}) };Object.keys(msgs).forEach((cid) => {msgs[cid] = (msgs[cid] || []).map((m) => {const user = patchUser(m.user);const forwarded_from = patchUser(m.forwarded_from);if (user === m.user && forwarded_from === m.forwarded_from) return m;return { ...m, user, forwarded_from };});});state.messages = msgs;} };const getters = { /** Effective wallpaper for the active chat (per-chat override → global). */effectiveWallpaper: function (state) {const cid = state.activeConversationId;if (cid != null && cid !== 'draft') {const key = String(cid);if (Object.prototype.hasOwnProperty.call(state.conversationWallpapers, key)) {const override = state.conversationWallpapers[key];if (override) return override;}}return state.wallpaper;}, activeConversation: function (state) {if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.draftConversation;}if (state.overlayConversation && Number(state.activeConversationId) === Number(state.overlayConversation.id)) {return state.overlayConversation;}return state.conversations.find((c) => Number(c.id) === Number(state.activeConversationId)) || null;}, activeMessages: function (state) {// Draft chats keep a local message list so first sends paint instantly.
     if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.messages.draft || state.messages[state.activeConversationId] || [];}const aid = state.activeConversationId;if (aid == null) return [];if (state.messages[aid]) return state.messages[aid];const key = Object.keys(state.messages || {}).find((k) => Number(k) === Number(aid));return key != null ? state.messages[key] : [];}, /** Conversations visible in the sidebar (no drafts/previews/empty privates). */sidebarConversations: function (state) {const list = (state.conversations || []).filter((c) => {if (!c || c.id === 'draft') return false;if (c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}); // Always newest-activity first so last message / sort stay live.
     return list.slice().sort((a, b) => {const ta = Date.parse(a.last_message_at || a.last_message?.created_at || '') || 0;const tb = Date.parse(b.last_message_at || b.last_message?.created_at || '') || 0;if (tb !== ta) return tb - ta;return Number(b.id || 0) - Number(a.id || 0);
       });
@@ -8302,4 +8351,30 @@ const actions = {
       if (!flag) return true;
       return uploads?.[flag] !== false;
     };}
-};function getRootState() {if (!getActivePinia()) return { auth: { user: null } };try {const auth = useAuthStore();return { auth: { ...auth.$state, user: auth.status?.userInfo } };} catch { return { auth: { user: null } }; }}function getRootGetters() {return {};}export const useMessengerStore = defineStore("messenger", { state: () => JSON.parse(JSON.stringify(state)), getters: Object.fromEntries(Object.entries(getters || {}).filter(([name]) => !Object.prototype.hasOwnProperty.call(state, name))), actions });
+};function getRootState() {if (!getActivePinia()) return { auth: { user: null } };try {const auth = useAuthStore();return { auth: { ...auth.$state, user: auth.status?.userInfo } };} catch { return { auth: { user: null } }; }}function getRootGetters() {return {};}function syncLastTipFromMessages(state, conversationId) {
+  if (conversationId == null || isDraftConversationId(conversationId)) return;
+  const idx = state.conversations.findIndex((c) => Number(c.id) === Number(conversationId));
+  if (idx === -1) return;
+  const listKey = Object.prototype.hasOwnProperty.call(state.messages, conversationId)
+    ? conversationId
+    : Object.keys(state.messages || {}).find((k) => Number(k) === Number(conversationId));
+  const list = (listKey != null ? state.messages[listKey] : null) || [];
+  const nonSystem = list.filter((m) => m && m.type !== 'system');
+  const tip = nonSystem.length ? nonSystem[nonSystem.length - 1] : (list.length ? list[list.length - 1] : null);
+  const conv = state.conversations[idx];
+  const nextConv = {
+    ...conv,
+    last_message: tip || null,
+    last_message_at: tip?.created_at || conv.last_message_at,
+  };
+  const nextList = [...state.conversations];
+  nextList[idx] = nextConv;
+  state.conversations = nextList;
+  if (tip && tip.type !== 'system') {
+    cacheSidebarPreview(conversationId, tip);
+  } else if (!tip) {
+    clearSidebarPreview(conversationId);
+  }
+}
+
+export const useMessengerStore = defineStore("messenger", { state: () => JSON.parse(JSON.stringify(state)), getters: Object.fromEntries(Object.entries(getters || {}).filter(([name]) => !Object.prototype.hasOwnProperty.call(state, name))), actions });

@@ -361,6 +361,12 @@ export default {
             this.paths = payload;
             this.loading = false;
         }
+        useSEO({
+            title: this.$t("path.list.seo.title"),
+            description: this.$t("path.list.seo.description"),
+            url: "/paths",
+            keywords: this.$t("path.list.seo.keywords").split("|")
+        });
     },
 };
 </script>

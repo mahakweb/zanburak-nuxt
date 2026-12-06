@@ -53,18 +53,44 @@
             <div v-if="profile?.username" class="text-[12px] text-[#a2acb4] truncate" dir="ltr">@{{ profile.username }}</div>
           </div>
         </div>
-        <div class="px-3 py-3">
-          <label class="block text-[12px] font-medium text-[#707579] mb-1.5">{{ $t('messenger.renameContact') }}</label>
-          <input
-            ref="contactNameInput"
-            v-model="contactForm.name"
-            v-no-autofill="'strong'"
-            type="text"
-            name="messenger-contact-name"
-            class="w-full px-3 py-2.5 rounded-xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30"
-            :placeholder="fullName || profile?.username || ''"
-            @keydown.enter.prevent="saveContactForm"
-          />
+        <div class="px-3 py-3 space-y-2.5">
+          <div>
+            <label class="block text-[12px] font-medium text-[#707579] mb-1">
+              {{ contactForm.mode === 'add' ? ($t('messenger.firstName') || 'نام') : $t('messenger.renameContact') }}
+            </label>
+            <input
+              ref="contactNameInput"
+              v-model="contactForm.firstName"
+              v-no-autofill="'strong'"
+              type="text"
+              name="messenger-contact-first-name"
+              class="w-full px-3 py-2.5 rounded-xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30"
+              :placeholder="profile?.first_name || fullName || profile?.username || ''"
+              @keydown.enter.prevent="saveContactForm"
+            />
+          </div>
+          <div v-if="contactForm.mode === 'add'">
+            <label class="block text-[12px] font-medium text-[#707579] mb-1">
+              {{ $t('messenger.lastName') || 'نام خانوادگی' }}
+            </label>
+            <input
+              v-model="contactForm.lastName"
+              v-no-autofill="'strong'"
+              type="text"
+              name="messenger-contact-last-name"
+              class="w-full px-3 py-2.5 rounded-xl bg-[#f4f4f5] dark:bg-[#0e1621] border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[#3390ec]/30"
+              :placeholder="profile?.last_name || ''"
+              @keydown.enter.prevent="saveContactForm"
+            />
+          </div>
+          <div v-if="contactForm.mode === 'add' && profile?.mobile" class="pt-1 border-t border-black/[0.06] dark:border-white/[0.06]">
+            <div class="text-[11px] text-[#a2acb4]">{{ $t('messenger.mobile') }}</div>
+            <div class="text-[14px] text-gray-900 dark:text-gray-100 mt-0.5" dir="ltr">{{ displayMobile }}</div>
+          </div>
+          <div v-if="contactForm.mode === 'add' && profile?.email" class="pt-1 border-t border-black/[0.06] dark:border-white/[0.06]">
+            <div class="text-[11px] text-[#a2acb4]">{{ $t('messenger.email') }}</div>
+            <div class="text-[14px] text-gray-900 dark:text-gray-100 mt-0.5 truncate" dir="ltr">{{ profile.email }}</div>
+          </div>
         </div>
       </div>
       <p class="px-5 text-[12.5px] text-[#a2acb4] mb-3">{{ $t('messenger.renameContactHint') }}</p>
@@ -324,7 +350,7 @@ export default {
     contact: { type: Object, default: null },
     conversationId: { type: [Number, String], default: null },
   },
-  emits: ['close', 'message', 'block', 'unblock', 'go-to-message', 'open-link', 'rename-contact', 'delete-contact', 'add-contact', 'save-contact', 'search-in-chat', 'mute'],
+  emits: ['close', 'message', 'block', 'unblock', 'go-to-message', 'open-link', 'rename-contact', 'delete-contact', 'add-contact', 'save-contact', 'search-in-chat', 'mute', 'clear-conversation', 'delete-conversation'],
   data() {
     return {
       avatarViewer: { open: false, src: '' },
@@ -336,7 +362,7 @@ export default {
       usernameCopiedTimer: null,
       bioCopiedTimer: null,
       unbindCopy: [],
-      contactForm: { mode: '', name: '', saving: false },
+      contactForm: { mode: '', firstName: '', lastName: '', saving: false },
     };
   },
   computed: {
@@ -389,6 +415,11 @@ export default {
       } else {
         items.push({ id: 'block', label: this.$t('messenger.block'), icon: 'block', danger: true });
       }
+      if (this.conversationId != null && !this.isSaved) {
+        items.push({ divider: true });
+        items.push({ id: 'clear-conversation', label: this.$t('messenger.clearConversation'), icon: 'eraser' });
+        items.push({ id: 'delete-conversation', label: this.$t('messenger.deleteConversation'), icon: 'trash', danger: true });
+      }
       return items;
     },
     /** Photo viewer: save to gallery + OS share only (Telegram-like). */
@@ -399,9 +430,12 @@ export default {
     },
   },
   watch: {
+    'profile.id'() {
+      this.closeContactForm();
+      this.$nextTick(() => this.setupCopyBindings());
+    },
     profile: {
       handler() {
-        this.closeContactForm();
         this.$nextTick(() => this.setupCopyBindings());
       },
       deep: true,
@@ -560,17 +594,23 @@ export default {
       this.moreMenuOpen = false;
       this.contactForm = {
         mode,
-        name: mode === 'edit' ? (this.contact?.name || this.fullName || '') : (this.fullName || ''),
+        firstName: mode === 'edit'
+          ? (this.contact?.name || this.fullName || '')
+          : (this.profile?.first_name || this.fullName || ''),
+        lastName: mode === 'edit' ? '' : (this.profile?.last_name || ''),
         saving: false,
       };
       this.$nextTick(() => this.$refs.contactNameInput?.focus?.());
     },
     closeContactForm() {
-      this.contactForm = { mode: '', name: '', saving: false };
+      this.contactForm = { mode: '', firstName: '', lastName: '', saving: false };
     },
     async saveContactForm() {
       if (this.contactForm.saving) return;
-      const name = String(this.contactForm.name || '').trim() || null;
+      const combined = this.contactForm.mode === 'add'
+        ? [this.contactForm.firstName, this.contactForm.lastName].map((v) => String(v || '').trim()).filter(Boolean).join(' ')
+        : String(this.contactForm.firstName || '').trim();
+      const name = combined || null;
       this.contactForm.saving = true;
       try {
         if (this.contactForm.mode === 'edit' && this.contact?.id) {
@@ -593,6 +633,8 @@ export default {
       else if (type === 'copy-link' && this.profile?.username) {
         copyText(userProfileUrl(this.profile.username));
       }
+      else if (type === 'clear-conversation') this.$emit('clear-conversation');
+      else if (type === 'delete-conversation') this.$emit('delete-conversation');
     },
     onDocClick(e) {
       if (!this.moreMenuOpen) return;

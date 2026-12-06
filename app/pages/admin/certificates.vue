@@ -245,7 +245,9 @@ definePageMeta({
                         :item="item"
                         v-model:selected-ids="selectedIds"
                         @details="viewCertificateDetails"
+                        @preview="openPreviewSheet"
                         @issue="issueCertificate"
+                        @revoke="revokeCertificate"
                         @edit="openEditModal"
                         @delete="openDeleteCertificateModal"
                     />
@@ -273,7 +275,7 @@ definePageMeta({
                                 class="bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
                                 <td class="relative ps-3 pe-1 py-2 whitespace-nowrap text-start w-10">
                                     <div class="absolute w-1 start-0 top-[25%] h-[50%] rounded-e-lg"
-                                        :class="[item.issued_at ? 'bg-green-400' : 'bg-yellow-400']"></div>
+                                        :class="[item.status === 'revoked' ? 'bg-rose-500' : (item.issued_at ? 'bg-emerald-500' : 'bg-orange-500')]"></div>
                                     <div class="flex items-center justify-center">
                                         <AdminBulkCheckbox v-model="selectedIds" :value="item.id" />
                                     </div>
@@ -328,12 +330,21 @@ definePageMeta({
                                     </div>
                                 </td>
                                 <td class="px-1 py-5 whitespace-nowrap text-start">
-                                    <div v-if="item.issued_at" dir="ltr"
-                                        class="text-xs font-medium text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">
-                                        {{ formatDate(item.issued_at) }}
-                                    </div>
-                                    <div v-else class="text-xs text-gray-500 dark:text-gray-400">
-                                        -
+                                    <div class="flex flex-col items-start gap-1">
+                                        <span
+                                            class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold"
+                                            :class="item.status === 'revoked'
+                                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                                : (item.issued_at
+                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                                    : 'bg-orange-500/15 text-orange-700 dark:text-orange-400')"
+                                        >
+                                            {{ item.status === 'revoked' ? 'رد شده' : (item.issued_at ? 'صادر شده' : 'در حال انتظار') }}
+                                        </span>
+                                        <div v-if="item.issued_at" dir="ltr"
+                                            class="text-[11px] font-medium text-gray-700 dark:text-gray-200 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-0.5 rounded-md">
+                                            {{ formatDate(item.issued_at) }}
+                                        </div>
                                     </div>
                                 </td>
                                 <td class="px-1 py-5 whitespace-nowrap text-start">
@@ -344,7 +355,6 @@ definePageMeta({
                                 </td>
                                 <td class="px-1 py-5 whitespace-nowrap text-center">
                                     <Popover class="group relative flex items-center justify-center">
-                                        <PopoverOverlay class="fixed inset-0 z-20 bg-black opacity-50" />
                                         <PopoverButton
                                             class="text-gray-900 dark:text-white me-2 relative  group-focus-within:z-30 focus:outline-none  flex items-center justify-center">
                                             <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none"
@@ -367,16 +377,23 @@ definePageMeta({
                                             leave-from-class="translate-y-0 opacity-100"
                                             leave-to-class="translate-y-1 opacity-0">
                                             <PopoverPanel
-                                                class="text-start flex flex-col z-30 end-10 absolute p-2 bg-white rounded-lg shadow w-max min-w-[8rem] dark:bg-gray-900 dark:divide-gray-800">
+                                                class="text-start flex flex-col z-50 end-10 absolute p-2 bg-white border border-gray-200/80 dark:border-gray-700/80 rounded-xl shadow-xl w-max min-w-[8.5rem] dark:bg-gray-900">
                                                 <ul class="text-xs font-semibold text-gray-700 dark:text-gray-200">
                                                     <li>
                                                         <button @click="viewCertificateDetails(item.uuid)"
-                                                            class="block w-full text-start px-4 py-2 hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white">جزئیات</button>
+                                                            class="block w-full text-start px-4 py-2 hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white">جزئیات</button>
                                                     </li>
-                                                    <li v-if="!item.issued_at">
+                                                    <li v-if="item.issued_at && item.status !== 'revoked'">
+                                                        <button type="button" @click="openPreviewSheet(item)"
+                                                            class="block w-full text-start px-4 py-2 hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white">نمایش و دانلود</button>
+                                                    </li>
+                                                    <li v-if="!item.issued_at || item.status === 'revoked'">
                                                         <button @click="issueCertificate(item.uuid)"
-                                                            class="block w-full text-start px-4 py-2 hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white">صدور
-                                                            گواهینامه</button>
+                                                            class="block w-full text-start px-4 py-2 hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white">{{ item.status === 'revoked' ? 'صدور مجدد' : 'تایید و صدور' }}</button>
+                                                    </li>
+                                                    <li v-if="item.status !== 'revoked'">
+                                                        <button @click="revokeCertificate(item.uuid)"
+                                                            class="block w-full text-start px-4 py-2 hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white">لغو گواهینامه</button>
                                                     </li>
                                                     <li>
                                                         <button @click="openEditModal(item)"
@@ -817,19 +834,39 @@ definePageMeta({
                     </div>
                 </section>
 
-                <div class="flex justify-end gap-2 pt-2 sticky bottom-0 -mx-4 px-4 py-3 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border-t border-gray-100 dark:border-gray-800">
-                    <button type="button" @click="closeCreateEditModal"
-                        class="px-5 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
-                        انصراف
-                    </button>
-                    <button type="submit" :disabled="certificateFormLoading"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-gray-900 bg-yellow-400 rounded-xl hover:bg-yellow-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm shadow-amber-500/20">
-                        <svg v-if="certificateFormLoading" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        {{ certificateFormMode === 'create' ? 'صدور گواهینامه' : 'ذخیره تغییرات' }}
-                    </button>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 sticky bottom-0 -mx-4 px-4 py-3 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm border-t border-gray-100 dark:border-gray-800">
+                    <div v-if="certificateFormMode === 'edit' && editingCertificate" class="flex items-center gap-2">
+                        <button
+                            v-if="!editingCertificate.issued_at || editingCertificate.status === 'revoked'"
+                            type="button"
+                            @click="issueCertificate(editingCertificate.uuid); closeCreateEditModal()"
+                            class="px-3.5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-colors"
+                        >
+                            {{ editingCertificate.status === 'revoked' ? 'صدور مجدد' : 'تایید و صدور' }}
+                        </button>
+                        <button
+                            v-if="editingCertificate.status !== 'revoked'"
+                            type="button"
+                            @click="revokeCertificate(editingCertificate.uuid); closeCreateEditModal()"
+                            class="px-3.5 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-100 rounded-xl transition-colors"
+                        >
+                            لغو گواهینامه
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 ms-auto">
+                        <button type="button" @click="closeCreateEditModal"
+                            class="px-5 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                            انصراف
+                        </button>
+                        <button type="submit" :disabled="certificateFormLoading"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-gray-900 bg-yellow-400 rounded-xl hover:bg-yellow-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm shadow-amber-500/20">
+                            <svg v-if="certificateFormLoading" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            {{ certificateFormMode === 'create' ? 'صدور گواهینامه' : 'ذخیره تغییرات' }}
+                        </button>
+                    </div>
                 </div>
             </form>
         </BottomSheetDrawer>
@@ -875,6 +912,96 @@ definePageMeta({
             </div>
         </BottomSheetDrawer>
 
+        <!-- Glassmorphic Certificate Preview & Download BottomSheet -->
+        <BottomSheetDrawer
+            v-model="showPreviewSheet"
+            :initialHeight="0.92"
+            :maxHeight="0.96"
+            :minHeight="0.55"
+            :autoCloseOnMin="true"
+            :closeOnBackdrop="true"
+            :lockScroll="true"
+            backdropZClass="z-[2000000010]"
+            panelZClass="z-[2000000020]"
+            :panelClass="'bg-white/75 dark:bg-gray-900/75 backdrop-blur-2xl border border-white/40 dark:border-gray-700/60 rounded-t-3xl lg:rounded-3xl lg:w-[68rem] lg:max-w-[95vw] shadow-2xl'"
+            :contentClass="'px-2 pb-2 pt-0 overflow-auto custom-scrollbar flex flex-col'"
+            :backdropClass="'bg-gray-950/65 backdrop-blur-md'"
+        >
+            <div v-if="previewCertificateItem" class="relative w-full flex-1 min-h-0 flex items-center justify-center">
+                <!-- Top-Start Badge: Course & Recipient Info -->
+                <div class="fixed lg:absolute top-2 start-2 z-40 max-w-[78%] inline-flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-900/45 dark:bg-gray-950/50 text-white backdrop-blur-xl border border-white/25 shadow-lg text-xs">
+                    <span class="font-bold truncate max-w-[16rem]">
+                        {{ previewCertificateItem.course_title || previewCertificateItem.course?.title || 'گواهینامه' }}
+                    </span>
+                    <span class="text-white/60">·</span>
+                    <span class="text-white/95 font-medium truncate max-w-[12rem]">
+                        {{ previewCertificateItem.user_name || previewCertificateItem.user?.first_name }}
+                    </span>
+                </div>
+
+                <!-- Top-End Badge: Rounded-Square Close Button -->
+                <button
+                    type="button"
+                    @click="showPreviewSheet = false"
+                    class="fixed lg:absolute top-2 end-2 z-40 w-8 h-8 rounded-xl bg-gray-900/45 hover:bg-gray-900/65 text-white backdrop-blur-xl border border-white/25 shadow-lg flex items-center justify-center text-base leading-none cursor-pointer transition"
+                    title="بستن"
+                >
+                    ×
+                </button>
+
+                <!-- Certificate Image / Loader / Error -->
+                <div v-if="previewPngLoading" class="flex flex-col items-center gap-3 py-16 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                    <div class="w-9 h-9 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin"></div>
+                    <span>در حال آماده‌سازی تصویر گواهینامه...</span>
+                </div>
+                <div v-else-if="previewPngError" class="text-xs font-semibold text-rose-600 dark:text-rose-400 py-12">
+                    {{ previewPngError }}
+                </div>
+                <div v-else-if="previewPngDataUrl" class="w-full h-full flex items-center justify-center overflow-auto custom-scrollbar">
+                    <img
+                        :src="previewPngDataUrl"
+                        :alt="previewCertificateItem.course_title || 'گواهینامه'"
+                        class="min-w-[680px] sm:min-w-0 w-full h-full max-h-[82vh] rounded-[1.25rem] shadow-2xl object-contain"
+                    />
+                </div>
+
+                <!-- Bottom Floating Badges: Download, Print, Copy Link (glassy, tight to bottom) -->
+                <div v-if="previewPngDataUrl && !previewPngLoading" class="fixed lg:absolute bottom-1.5 lg:bottom-0.5 inset-x-2 z-30 flex flex-wrap items-center justify-center gap-2 pointer-events-none">
+                    <button
+                        type="button"
+                        @click="downloadPreviewPng"
+                        class="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gray-900/50 hover:bg-gray-900/75 text-white backdrop-blur-xl border border-white/25 text-xs font-semibold shadow-lg transition cursor-pointer"
+                    >
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                        </svg>
+                        <span>دانلود PNG</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="printPreviewPng"
+                        class="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/55 hover:bg-white/80 text-gray-900 backdrop-blur-xl border border-white/40 text-xs font-semibold shadow-lg transition cursor-pointer"
+                    >
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z" />
+                        </svg>
+                        <span>پرینت</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="copyPreviewLink"
+                        class="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400/70 hover:bg-amber-400/90 text-gray-950 backdrop-blur-xl border border-amber-300/60 text-xs font-bold shadow-lg transition cursor-pointer"
+                    >
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                        </svg>
+                        <span>کپی لینک</span>
+                    </button>
+                </div>
+            </div>
+        </BottomSheetDrawer>
+
+        <CertificatePngGenerator ref="sheetPngGenerator" />
         <LoadingComponent v-if="loading" class="" />
     </AdminMasterPage>
 </template>
@@ -891,6 +1018,7 @@ import BottomSheetDrawer from "@/views/components/common/BottomSheetDrawer.vue";
 import CopyTextButton from "@/views/components/common/CopyTextButton.vue";
 import CertificateTemplatePicker from "@/views/components/certificate/CertificateTemplatePicker.vue";
 import CertificateGridCard from "@/views/components/certificate/CertificateGridCard.vue";
+import CertificatePngGenerator from "@/views/components/certificate/CertificatePngGenerator.vue";
 import { listCertificateTemplates } from "@/services/certificate.service";
 import { formatCertificateDuration } from "@/utils/certificateDisplay";
 import debounce from "lodash/debounce";
@@ -907,7 +1035,8 @@ export default {
         BottomSheetDrawer,
         CopyTextButton,
         CertificateTemplatePicker,
-        CertificateGridCard
+        CertificateGridCard,
+        CertificatePngGenerator
     },
     data() {
         const urlParams = new URLSearchParams(window.location.search);
@@ -924,8 +1053,12 @@ export default {
                 slug: "yes"
             },
             no: {
-                title: "در انتظار",
+                title: "در حال انتظار",
                 slug: "no"
+            },
+            revoked: {
+                title: "رد شده",
+                slug: "revoked"
             }
         };
 
@@ -987,6 +1120,13 @@ export default {
             showCertificateDetailsModal: false,
             showCreateEditModal: false,
             showDeleteCertificateModal: false,
+            showPreviewSheet: false,
+            previewCertificateItem: null,
+            previewPngLoading: false,
+            previewPngDataUrl: null,
+            previewPngCache: {},
+            previewPngError: '',
+            editingCertificate: null,
             selectedCertificate: null,
             certificateIdForDelete: null,
             deleteCertificateLoading: false,
@@ -1214,6 +1354,7 @@ export default {
 
         async openCreateModal() {
             this.certificateFormMode = 'create';
+            this.editingCertificate = null;
             if (!this.certificateTemplates.length) {
                 await this.loadCertificateTemplates();
             }
@@ -1237,6 +1378,7 @@ export default {
 
         openEditModal(item) {
             this.certificateFormMode = 'edit';
+            this.editingCertificate = item;
             this.certificateForm = {
                 user_id: item.user?.id || null,
                 course_id: item.course?.id || null,
@@ -1431,6 +1573,98 @@ export default {
                     transition: toast.TRANSITIONS.BOUNCE,
                     position: toast.POSITION.BOTTOM_RIGHT,
                 });
+            }
+        },
+
+        async revokeCertificate(uuid) {
+            try {
+                const response = await axiosInstance.post(`/admin/certificates/${uuid}/revoke`);
+                if (response.data?.message) {
+                    const idx = this.items.findIndex((i) => i.uuid === uuid);
+                    if (idx >= 0) {
+                        this.items[idx] = { ...this.items[idx], status: 'revoked' };
+                    }
+                    toast.success(response.data.message || 'گواهینامه لغو شد', {
+                        theme: "colored",
+                        hideProgressBar: false,
+                        rtl: localStorage.getItem("direction") == "rtl" ? true : false,
+                        bodyClassName: "font-YekanBakh",
+                        toastClassName: "rounded-xl text-sm font-semibold mb-4 mx-3 md:mx-0",
+                        transition: toast.TRANSITIONS.BOUNCE,
+                        position: toast.POSITION.BOTTOM_RIGHT,
+                    });
+                    await Promise.all([this.fetchData(), this.getCertificateStats()]);
+                }
+            } catch (error) {
+                toast.error(error.response?.data?.message || 'خطا در لغو گواهینامه', {
+                    theme: "colored",
+                    hideProgressBar: false,
+                    rtl: localStorage.getItem("direction") == "rtl" ? true : false,
+                    bodyClassName: "font-YekanBakh",
+                    toastClassName: "rounded-xl text-sm font-semibold mb-4 mx-3 md:mx-0",
+                    transition: toast.TRANSITIONS.BOUNCE,
+                    position: toast.POSITION.BOTTOM_RIGHT,
+                });
+            }
+        },
+
+        async openPreviewSheet(item) {
+            this.previewCertificateItem = item;
+            this.previewPngError = '';
+            const cacheKey = `${item.uuid}:${item.template?.id || 'default'}`;
+            if (this.previewPngCache?.[cacheKey]) {
+                this.previewPngDataUrl = this.previewPngCache[cacheKey];
+                this.previewPngLoading = false;
+                this.showPreviewSheet = true;
+                return;
+            }
+            this.previewPngDataUrl = null;
+            this.previewPngLoading = true;
+            this.showPreviewSheet = true;
+            await new Promise((r) => setTimeout(r, 160));
+            try {
+                if (!this.$refs.sheetPngGenerator) {
+                    throw new Error('Generator not ready');
+                }
+                const dataUrl = await this.$refs.sheetPngGenerator.generate(item.uuid, {
+                    templateId: item.template?.id || null,
+                });
+                this.previewPngDataUrl = dataUrl;
+                if (!this.previewPngCache) this.previewPngCache = {};
+                this.previewPngCache[cacheKey] = dataUrl;
+            } catch (e) {
+                this.previewPngError = e?.message || 'خطا در تولید پیش‌نمایش گواهینامه';
+            } finally {
+                this.previewPngLoading = false;
+            }
+        },
+
+        downloadPreviewPng() {
+            if (!this.previewPngDataUrl || !this.previewCertificateItem) return;
+            const link = document.createElement('a');
+            link.href = this.previewPngDataUrl;
+            link.download = `certificate-${this.previewCertificateItem.serial_number || this.previewCertificateItem.uuid}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        },
+
+        printPreviewPng() {
+            if (!this.previewPngDataUrl) return;
+            const win = window.open('', '_blank', 'width=1000,height=720');
+            if (!win) return;
+            win.document.write(`<!doctype html><html><head><title>Print Certificate</title><style>body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#fff}img{max-width:100%;max-height:100vh;object-fit:contain}@media print{body{margin:0}}</style></head><body><img src="${this.previewPngDataUrl}" onload="window.print();"/></body></html>`);
+            win.document.close();
+        },
+
+        async copyPreviewLink() {
+            if (!this.previewCertificateItem) return;
+            const url = `${window.location.origin}/certificate/${this.previewCertificateItem.uuid}`;
+            try {
+                await navigator.clipboard.writeText(url);
+                toast.success('لینک گواهینامه کپی شد', { theme: 'colored' });
+            } catch {
+                /* ignore */
             }
         },
 

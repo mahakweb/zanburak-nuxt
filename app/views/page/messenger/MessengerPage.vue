@@ -181,8 +181,21 @@
       </main>
 
       <Teleport v-if="playerTeleportReady" :to="mediaPlayerTeleportTo">
-        <MediaMiniPlayer :overlay="mediaPlayerOverlay" />
+        <MediaMiniPlayer
+          :overlay="mediaPlayerOverlay"
+          @jump-to-message="onMiniPlayerJump"
+          @open-playlist="onOpenMediaPlaylist"
+        />
       </Teleport>
+
+      <MediaPlaylistSheet
+        :open="playlistSheet.open"
+        :conversation-id="playlistSheet.conversationId"
+        @close="playlistSheet.open = false"
+        @jump-to-message="onMiniPlayerJump"
+        @forward="onPlaylistForward"
+        @save-to-saved="onPlaylistSaveToSaved"
+      />
 
       <ResizeHandle v-if="profileOpen || emojiSidebarOpen" @start="(e) => startResize('profile', e)" />
 
@@ -193,20 +206,35 @@
           class="messenger-col messenger-col--profile fixed inset-0 z-[70] bg-[#f4f4f5] dark:bg-[#0e1621] lg:static lg:inset-auto lg:z-auto lg:h-full lg:flex-shrink-0 lg:flex lg:flex-col overflow-hidden w-full min-h-0"
           :style="profileStyle"
         >
-          <MessengerEmojiPicker
-            v-if="emojiSidebarOpen"
-            ref="emojiSidebarPicker"
-            variant="sidebar"
-            class="h-full min-h-0"
-            :initial-mode="emojiSidebarMode"
-            @mode-change="onEmojiSidebarModeChange"
-            @select="onEmojiSidebarSelect"
-            @backspace="onEmojiSidebarBackspace"
-            @send-gif="onEmojiSidebarSendGif"
-            @send-sticker="onEmojiSidebarSendSticker"
-            @compose-stickers="onEmojiSidebarComposeStickers"
-            @edit-sticker="onEmojiSidebarEditSticker"
-          />
+          <div v-if="emojiSidebarOpen" class="flex flex-col h-full min-h-0">
+            <header class="flex items-center justify-between gap-2 px-3 h-14 flex-shrink-0 bg-[#f4f4f5] dark:bg-[#0e1621] border-b border-black/[0.06] dark:border-white/[0.06]">
+              <h2 class="text-[15px] font-semibold text-gray-900 dark:text-gray-100 truncate">
+                {{ emojiSidebarMode === 'gif' ? $t('messenger.mediaGif') : (emojiSidebarMode === 'stickers' ? $t('messenger.mediaSticker') : $t('messenger.emoji')) }}
+              </h2>
+              <button
+                type="button"
+                class="p-2 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/10 text-[#707579] dark:text-[#8b98a5] transition"
+                :title="$t('messenger.cancel')"
+                :aria-label="$t('messenger.cancel')"
+                @click="onCloseProfilePanels"
+              >
+                <SolarIcon name="close" class="w-5 h-5" />
+              </button>
+            </header>
+            <MessengerEmojiPicker
+              ref="emojiSidebarPicker"
+              variant="sidebar"
+              class="flex-1 min-h-0"
+              :initial-mode="emojiSidebarMode"
+              @mode-change="onEmojiSidebarModeChange"
+              @select="onEmojiSidebarSelect"
+              @backspace="onEmojiSidebarBackspace"
+              @send-gif="onEmojiSidebarSendGif"
+              @send-sticker="onEmojiSidebarSendSticker"
+              @compose-stickers="onEmojiSidebarComposeStickers"
+              @edit-sticker="onEmojiSidebarEditSticker"
+            />
+          </div>
           <GroupInfoPanel
             v-else-if="groupInfoOpen && activeConversation && (activeConversation.type === 'group' || activeConversation.type === 'channel')"
             ref="groupInfoPanel"
@@ -243,6 +271,8 @@
             @open-link="onOpenMessageLink"
             @search-in-chat="onProfileSearchInChat"
             @mute="onMute"
+            @clear-conversation="onRequestClear(activeConversation?.id)"
+            @delete-conversation="onRequestDeleteConversation(activeConversation?.id)"
           />
         </aside>
       </transition>
@@ -288,9 +318,11 @@
     <JoinPreviewSheet
       :open="!appLocked && joinPreview.open"
       :conversation="joinPreview.conversation"
+      :can-preview="!!joinPreview.canPreview"
       :busy="joinPreview.busy"
       @close="closeJoinPreview"
       @join="confirmJoinPreview"
+      @preview-chat="previewChatFromJoinSheet"
     />
 
     <!-- Glass toast for multi-recipient forward (stays on list, no navigation) -->
@@ -325,11 +357,13 @@ import { mapState, mapActions } from 'pinia'
 import MessengerSidebar from '@/views/components/messenger/MessengerSidebar.vue';
 import ChatArea from '@/views/components/messenger/ChatArea.vue';
 import MediaMiniPlayer from '@/views/components/messenger/MediaMiniPlayer.vue';
+import MediaPlaylistSheet from '@/views/components/messenger/MediaPlaylistSheet.vue';
 import ProfilePanel from '@/views/components/messenger/ProfilePanel.vue';
 import GroupInfoPanel from '@/views/components/messenger/GroupInfoPanel.vue';
 import MessengerEmojiPicker from '@/views/components/messenger/MessengerEmojiPicker.vue';
 import JoinPreviewSheet from '@/views/components/messenger/JoinPreviewSheet.vue';
 import ResizeHandle from '@/views/components/messenger/ResizeHandle.vue';
+import SolarIcon from '@/views/components/messenger/SolarIcon.vue';
 import {
   buildWallpaperStyle,
   buildWallpaperImageStyle,
@@ -384,8 +418,8 @@ function loadPanelWidths() {
 export default {
 		setup() { return { authStore: useAuthStore(), messengerStore: useMessengerStore() } },
   components: {
-    MessengerSidebar, ChatArea, MediaMiniPlayer, ProfilePanel, GroupInfoPanel,
-    MessengerEmojiPicker, JoinPreviewSheet, ResizeHandle, ActionSheet, DeleteMessageSheet,
+    MessengerSidebar, ChatArea, MediaMiniPlayer, MediaPlaylistSheet, ProfilePanel, GroupInfoPanel,
+    MessengerEmojiPicker, JoinPreviewSheet, ResizeHandle, SolarIcon, ActionSheet, DeleteMessageSheet,
     WallpaperPicker, WallpaperApplySheet, InputSheet, AppLockOverlay, E2eRecoveryDialog,
   },
   data() {
@@ -396,6 +430,10 @@ export default {
       profileOpen: false,
       emojiSidebarOpen: false,
       emojiSidebarMode: 'emoji',
+      playlistSheet: {
+        open: false,
+        conversationId: null,
+      },
       groupInfoOpen: false,
       profileSavedOpen: false,
       profileData: null,
@@ -429,7 +467,7 @@ export default {
       // Must start false so SSR and client hydration match; mounted() syncs isAppLocked().
       appLocked: false,
       unsubAppLock: null,
-      joinPreview: { open: false, conversation: null, inviteCode: null, busy: false },
+      joinPreview: { open: false, conversation: null, inviteCode: null, canPreview: false, busy: false },
       pendingInviteCode: null,
       playerTeleportReady: false,
       isDesktopLayout: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
@@ -482,13 +520,12 @@ export default {
       if (this.activeConversationId && !this.paintConversation) return true;
       return false;
     },
-    /** Desktop: dock above conversation tiles. Mobile chat: overlay under chat header. */
+    /** Dock full-width under active chat header (+ pinned bar), or sidebar dock when no chat is open. */
     mediaPlayerTeleportTo() {
-      const mobileChat = !this.isDesktopLayout && !!this.paintConversation;
-      return mobileChat ? '#zb-media-player-overlay' : '#zb-media-player-dock';
+      return this.paintConversation ? '#zb-chat-media-player-slot' : '#zb-media-player-dock';
     },
     mediaPlayerOverlay() {
-      return this.mediaPlayerTeleportTo === '#zb-media-player-overlay';
+      return false;
     },
     /** Live picker draft while editing a chat wallpaper; else resolved effective. */
     displayWallpaper() {
@@ -2120,9 +2157,11 @@ export default {
 
     onProfileGoToMessage(messageId) {
       if (messageId == null) return;
-      this.profileOpen = false;
-      this.groupInfoOpen = false;
-      this.profileSavedOpen = false;
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        this.profileOpen = false;
+        this.groupInfoOpen = false;
+        this.profileSavedOpen = false;
+      }
       this.$nextTick(() => this.onRevealMessage({ id: messageId, duration: 5000 }));
     },
 
@@ -2184,17 +2223,11 @@ export default {
           return;
         }
 
-        if ((preview.can_preview && conv.is_public) || conv.join_approval_required) {
-          // Public or approval-gated: open chat in preview mode with Join / Request bar.
-          await this.openCommunityPreview(conv, preview.invite_code || null);
-          return;
-        }
-
-        // Private invite: ask first.
         this.joinPreview = {
           open: true,
           conversation: conv,
           inviteCode: preview.invite_code || code || null,
+          canPreview: Boolean(preview.can_preview && conv.is_public && !conv.join_approval_required),
           busy: false,
         };
       } catch (e) {
@@ -2289,21 +2322,26 @@ export default {
     async onOpenJoinPreviewFromMenu(payload) {
       const conv = payload?.conversation;
       if (!conv?.id) return;
-      if (payload.canPreview || conv.is_public || conv.join_approval_required) {
-        await this.openCommunityPreview(conv, payload.inviteCode || null);
-        return;
-      }
       this.joinPreview = {
         open: true,
         conversation: conv,
         inviteCode: payload.inviteCode || null,
+        canPreview: Boolean((payload.canPreview || conv.is_public) && !conv.join_approval_required),
         busy: false,
       };
     },
 
     closeJoinPreview() {
-      this.joinPreview = { open: false, conversation: null, inviteCode: null, busy: false };
+      this.joinPreview = { open: false, conversation: null, inviteCode: null, canPreview: false, busy: false };
       this.normalizeMessengerUrl();
+    },
+
+    async previewChatFromJoinSheet() {
+      const conv = this.joinPreview?.conversation;
+      const inviteCode = this.joinPreview?.inviteCode || null;
+      if (!conv?.id) return;
+      this.closeJoinPreview();
+      await this.openCommunityPreview(conv, inviteCode);
     },
 
     async confirmJoinPreview() {
@@ -2320,6 +2358,15 @@ export default {
         }
         conv = conv?.id ? conv : (conv?.conversation || conv?.data || null);
         if (conv?.id) {
+          if (conv.join_request_pending) {
+            this.joinPreview.conversation = {
+              ...this.joinPreview.conversation,
+              ...conv,
+              join_request_pending: true,
+            };
+            this.joinPreview.busy = false;
+            return;
+          }
           this.messengerStore.clearOverlayConversation();
           this.messengerStore.upsertConversation({ ...conv, is_preview: false });
           await this.selectConversation(conv.id);
@@ -2356,6 +2403,49 @@ export default {
       } catch (e) { /* noop */ }
     },
 
+    onOpenMediaPlaylist(payload) {
+      const cid = payload?.conversationId ?? this.activeConversationId;
+      if (!cid) return;
+      this.playlistSheet = { open: true, conversationId: cid };
+    },
+    onPlaylistForward(message) {
+      if (!message?.id) return;
+      this.playlistSheet.open = false;
+      this.onOpenForward({ messageIds: [message.id], messages: [message], dropAuthor: false });
+    },
+    async onPlaylistSaveToSaved(message) {
+      const mid = Number(message?.id);
+      if (!Number.isFinite(mid) || mid <= 0) return;
+      try {
+        const existingSaved = (this.conversations || []).find((c) => c?.type === 'saved');
+        const conv = existingSaved?.id ? existingSaved : await this.messengerStore.openSavedMessages();
+        if (!conv?.id) throw new Error('saved_unavailable');
+        const cid = message.conversation_id ?? this.playlistSheet.conversationId;
+        const list = this.messengerStore?.messages?.[cid]
+          || this.messengerStore?.messages?.[String(cid)]
+          || [];
+        const storeMsg = list.find((m) => Number(m?.id) === mid);
+        this.onSavedToSavedToast();
+        this.messengerStore.forwardMessagesAction({
+          messageIds: [mid],
+          toConversationId: conv.id,
+          dropAuthor: false,
+          sourceMessages: [storeMsg || message],
+        }).catch((e) => {
+          const detail = e?.response?.data?.message || e?.message;
+          this.onMessengerActionError(detail);
+        });
+      } catch (e) {
+        const detail = e?.response?.data?.message || e?.message;
+        this.onMessengerActionError(detail);
+      }
+    },
+    async onMiniPlayerJump(payload) {
+      const cid = payload?.conversationId;
+      const mid = payload?.messageId;
+      if (!cid || !mid) return;
+      await this.openConversationAt({ conversationId: cid, messageId: mid });
+    },
     async onOpenCommunityFromForward(chat) {
       if (!chat?.id) return;
       const existing = (this.conversations || []).find((c) => c.id === chat.id);
@@ -2374,14 +2464,11 @@ export default {
             await this.selectConversation(conv.id);
             return;
           }
-          if (preview.can_preview || conv.join_approval_required || conv.is_public) {
-            await this.openCommunityPreview(conv, preview.invite_code || null);
-            return;
-          }
           this.joinPreview = {
             open: true,
             conversation: conv,
-            inviteCode: null,
+            inviteCode: preview.invite_code || null,
+            canPreview: Boolean(preview.can_preview && conv.is_public && !conv.join_approval_required),
             busy: false,
           };
         } else {
@@ -2821,8 +2908,8 @@ body.messenger-no-refresh {
 
 /* Multi-forward success: small glass toast at the bottom of the shell */
 .fwd-glass-toast {
-  position: absolute;
-  z-index: 90;
+  position: fixed;
+  z-index: 2000000600;
   left: 50%;
   bottom: max(18px, env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);

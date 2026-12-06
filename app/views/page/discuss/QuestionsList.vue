@@ -367,6 +367,26 @@ export default {
     },
     created() {
         const query = this.$route.query;
+        useSEO({
+            title: this.$t('discuss.list.seoTitle'),
+            description: this.$t('discuss.list.seoDescription'),
+            url: "/discuss",
+            keywords: [
+                this.$t('discuss.list.seoTitle'),
+                this.$t('discuss.list.seoKeyword.programmingQuestions'),
+                this.$t('discuss.list.seoKeyword.programmingForum'),
+                'Q&A',
+                this.$t('discuss.list.seoKeyword.debugging'),
+                this.$t('discuss.list.seoKeyword.laravelErrors'),
+                this.$t('discuss.list.seoKeyword.vueErrors'),
+                this.$t('discuss.list.seoKeyword.reactErrors'),
+                this.$t('discuss.list.seoKeyword.phpQuestions'),
+                this.$t('discuss.list.seoKeyword.jsQuestions'),
+                this.$t('discuss.list.seoKeyword.pythonQuestions'),
+                this.$t('discuss.list.seoKeyword.programmingHelp'),
+                this.$t('discuss.list.seoKeyword.codingGuidance')
+            ]
+        });
         this.selectedCategories = Object.keys(query)
             .filter((key) => key.startsWith("cat["))
             .map((key) => query[key]);

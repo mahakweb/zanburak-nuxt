@@ -1,8 +1,11 @@
 import { defineStore } from "pinia"; 
 import axiosInstance from "@/store/axiosInstance";
 
+const COUNT_TTL_MS = 2 * 60 * 1000;
+
 const state = {
-  unapprovedCommentsCount: 0
+  unapprovedCommentsCount: 0,
+  lastFetchedAt: 0
 };
 
 
@@ -20,11 +23,15 @@ const state = {
 
 
 const actions = {
-  async fetchUnapprovedCommentsCount() {const piniaStore = this;
+  async fetchUnapprovedCommentsCount(force = false) {const piniaStore = this;
+    if (!force && piniaStore.lastFetchedAt && Date.now() - piniaStore.lastFetchedAt < COUNT_TTL_MS) {
+      return;
+    }
     try {
       const response = await axiosInstance.get("/admin/dashboard/unapproved-comments-count");
       if (response.data && response.data.message === "Success") {
         piniaStore._apply_SET_UNAPPROVED_COMMENTS_COUNT(response.data.count || 0);
+        piniaStore.$state.lastFetchedAt = Date.now();
       }
     } catch (error) {
       console.error("Error fetching unapproved comments count:", error);

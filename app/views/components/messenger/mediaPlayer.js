@@ -81,24 +81,32 @@ function ensureAudio() {
   });
   audioEl.addEventListener('pause', () => {
     state.playing = false;
+    state.buffering = false;
     releaseWakeLock();
     emit();
   });
   audioEl.addEventListener('play', () => {
     state.playing = true;
     state.active = true;
+    if (audioEl.readyState >= 3) state.buffering = false;
     requestWakeLock();
     emit();
   });
   audioEl.addEventListener('waiting', () => {
-    state.buffering = true;
-    emit();
+    if (!audioEl.paused && audioEl.readyState < 3) {
+      state.buffering = true;
+      emit();
+    }
   });
   audioEl.addEventListener('playing', () => {
     state.buffering = false;
     emit();
   });
   audioEl.addEventListener('canplay', () => {
+    state.buffering = false;
+    emit();
+  });
+  audioEl.addEventListener('canplaythrough', () => {
     state.buffering = false;
     emit();
   });
@@ -183,7 +191,9 @@ export function playMediaTrack({
   if (!same || el.src !== src) {
     el.src = src;
     state.current = 0;
-    state.buffering = true;
+    state.buffering = el.readyState < 3;
+  } else {
+    state.buffering = false;
   }
   el.playbackRate = state.playbackRate || 1;
   syncMediaSession();
@@ -194,8 +204,9 @@ export function playMediaTrack({
     syncMediaSession();
     emit();
   }).catch((err) => {
-    // Autoplay / decode race while still buffering — keep active for retry.
-    state.buffering = true;
+    state.playing = false;
+    state.buffering = false;
+    syncMediaSession();
     emit();
     throw err;
   });
@@ -234,17 +245,37 @@ export function setMediaPlayerBuffering(buffering) {
   emit();
 }
 
+export function updateMediaPlayerCover(messageId, coverUrl) {
+  if (!coverUrl || !state.active) return;
+  if (messageId != null && String(state.messageId) !== String(messageId)) return;
+  state.coverUrl = coverUrl;
+  syncMediaSession();
+  emit();
+}
+
 export function toggleMediaPlayer() {
   const el = ensureAudio();
   if (!state.src) return Promise.resolve();
   if (el.paused) {
+    state.buffering = el.readyState < 3;
+    emit();
     return el.play().then(() => {
       state.playing = true;
+      state.buffering = false;
+      syncMediaSession();
       emit();
+    }).catch((err) => {
+      state.playing = false;
+      state.buffering = false;
+      syncMediaSession();
+      emit();
+      throw err;
     });
   }
   el.pause();
   state.playing = false;
+  state.buffering = false;
+  syncMediaSession();
   emit();
   return Promise.resolve();
 }
@@ -253,6 +284,8 @@ export function pauseMediaPlayer() {
   if (!audioEl) return;
   audioEl.pause();
   state.playing = false;
+  state.buffering = false;
+  syncMediaSession();
   emit();
 }
 

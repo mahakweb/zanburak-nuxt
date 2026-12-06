@@ -323,55 +323,70 @@
         </transition>
       </div>
 
-      <!-- Pinned messages bar (below the header) -->
-      <div v-if="pinnedCount && !selectionMode && !searchMode"
-        :class="['flex items-center gap-2 px-2 py-1.5 chat-chrome bg-[#f4f4f5] dark:bg-[#0e1621] flex-shrink-0', chromeEdgeClass]">
-        <!-- Stacked slide-style indicators (one per pin, capped) -->
-        <div class="flex flex-col gap-0.5 self-stretch justify-center py-0.5 ps-1">
-          <span
-            v-for="i in pinnedIndicatorCount"
-            :key="i"
-            class="pin-bar-tick w-[3px] flex-1 min-h-[4px] rounded-full"
-            :class="(i - 1) === activeIndicatorIndex ? 'is-active' : ''"
+      <!-- Overlaid chrome stack (pinned bar + mini-player) — zero layout height, never shifts messages -->
+      <div class="relative z-20 flex-shrink-0">
+        <div
+          :class="['chat-chrome-overlay-stack absolute top-0 inset-x-0 flex flex-col pointer-events-none', messagesShellClass]"
+        >
+          <!-- Pinned messages bar (below the header) -->
+          <div
+            v-if="pinnedCount && !selectionMode && !searchMode"
+            class="chat-pinned-bar relative flex items-center gap-2 px-2 py-1.5 chat-chrome bg-[#f4f4f5] dark:bg-[#0e1621] flex-shrink-0 pointer-events-auto"
+          >
+            <!-- Stacked slide-style indicators (one per pin, capped) -->
+            <div class="flex flex-col gap-0.5 self-stretch justify-center py-0.5 ps-1">
+              <span
+                v-for="i in pinnedIndicatorCount"
+                :key="i"
+                class="pin-bar-tick w-[3px] flex-1 min-h-[4px] rounded-full"
+                :class="(i - 1) === activeIndicatorIndex ? 'is-active' : ''"
+              />
+            </div>
+            <button type="button" class="flex-1 min-w-0 text-start overflow-hidden" @click="onPinnedBarClick">
+              <div class="text-[11px] font-bold text-[#3390ec] dark:text-[#6ab2f2]">
+                {{ $t('messenger.pinnedMessage') }}
+                <span v-if="pinnedCount > 1" class="opacity-70 font-semibold">({{ pinnedCount }})</span>
+              </div>
+              <transition name="pin-preview" mode="out-in">
+                <div
+                  :key="activePin?.id || pinCursor"
+                  class="pin-bar-preview text-xs text-gray-600 dark:text-gray-300 truncate flex items-center gap-1 min-w-0"
+                >
+                  <SolarIcon
+                    v-if="activePinIsSticker"
+                    name="stickers"
+                    class="pin-bar-preview-ico flex-shrink-0"
+                  />
+                  <span
+                    v-if="activePinIsSticker"
+                    class="pin-bar-preview-label flex-shrink-0"
+                  >{{ $t('messenger.mediaSticker') }}</span>
+                  <span
+                    v-else
+                    class="truncate min-w-0"
+                  >{{ formatPinBarPreview(activePin) }}</span>
+                </div>
+              </transition>
+            </button>
+            <!-- Single pin → unpin (X); multiple → open the pinned list panel -->
+            <button v-if="pinnedCount === 1" @click="unpinOne(activePin)"
+              class="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
+              :title="$t('messenger.unpin')">
+              <SolarIcon name="close" class="w-4 h-4" />
+            </button>
+            <button v-else @click="openPinnedSheet"
+              class="flex items-center gap-1 p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
+              :title="$t('messenger.pinnedMessages')">
+              <SolarIcon name="pinList" class="w-5 h-5" />
+            </button>
+          </div>
+
+          <!-- Telegram-style docked mini audio/voice player slot (under header & pinned bar) -->
+          <div
+            id="zb-chat-media-player-slot"
+            class="chat-media-player-slot relative pointer-events-none"
           />
         </div>
-        <button type="button" class="flex-1 min-w-0 text-start overflow-hidden" @click="onPinnedBarClick">
-          <div class="text-[11px] font-bold text-[#3390ec] dark:text-[#6ab2f2]">
-            {{ $t('messenger.pinnedMessage') }}
-            <span v-if="pinnedCount > 1" class="opacity-70 font-semibold">({{ pinnedCount }})</span>
-          </div>
-          <transition name="pin-preview" mode="out-in">
-            <div
-              :key="activePin?.id || pinCursor"
-              class="pin-bar-preview text-xs text-gray-600 dark:text-gray-300 truncate flex items-center gap-1 min-w-0"
-            >
-              <SolarIcon
-                v-if="activePinIsSticker"
-                name="stickers"
-                class="pin-bar-preview-ico flex-shrink-0"
-              />
-              <span
-                v-if="activePinIsSticker"
-                class="pin-bar-preview-label flex-shrink-0"
-              >{{ $t('messenger.mediaSticker') }}</span>
-              <span
-                v-else
-                class="truncate min-w-0"
-              >{{ formatPinBarPreview(activePin) }}</span>
-            </div>
-          </transition>
-        </button>
-        <!-- Single pin → unpin (X); multiple → open the pinned list panel -->
-        <button v-if="pinnedCount === 1" @click="unpinOne(activePin)"
-          class="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
-          :title="$t('messenger.unpin')">
-          <SolarIcon name="close" class="w-4 h-4" />
-        </button>
-        <button v-else @click="openPinnedSheet"
-          class="flex items-center gap-1 p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
-          :title="$t('messenger.pinnedMessages')">
-          <SolarIcon name="pinList" class="w-5 h-5" />
-        </button>
       </div>
 
       <!-- Messages: shell paints chrome in the corner crescents; scroll has concave radii. -->
@@ -466,7 +481,24 @@
           <div v-else-if="item.type === 'system'" class="flex justify-center my-3">
             <span
               class="text-[11px] font-semibold text-gray-600 dark:text-gray-300 bg-white/80 dark:bg-black/30 rounded-full px-3 py-1 shadow-sm inline-flex items-center gap-1 flex-wrap justify-center max-w-[90%]">
-              <template v-if="systemParts(item.message).clickable">
+              <template v-if="systemParts(item.message).segments">
+                <template v-for="(seg, si) in systemParts(item.message).segments" :key="si">
+                  <button
+                    v-if="seg.type === 'user'"
+                    type="button"
+                    class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                    @click="$emit('open-profile', seg.user)"
+                  >{{ seg.text }}</button>
+                  <button
+                    v-else-if="seg.type === 'message'"
+                    type="button"
+                    class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                    @click="onScrollToReply(seg.messageId)"
+                  >{{ seg.text }}</button>
+                  <span v-else>{{ seg.text }}</span>
+                </template>
+              </template>
+              <template v-else-if="systemParts(item.message).clickable">
                 <span>{{ systemParts(item.message).before }}</span>
                 <button type="button"
                   class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
@@ -522,33 +554,26 @@
       </div>
       </div>
 
-      <!-- New-messages bar (stays put; only scrolls when the arrow is tapped) -->
-      <transition name="newbar-fade">
-        <button v-if="showNewBadge && !searchMode"
-          type="button"
-          @pointerdown.prevent
-          @click="jumpToLatest"
-          :class="[
-            'absolute inset-x-3 sm:inset-x-6 z-20 flex items-center justify-center gap-2 py-2 rounded-xl bg-[#3390ec]/95 hover:bg-[#4ea4f5] text-white shadow-lg active:scale-[0.99] transition backdrop-blur',
-            voiceLocked ? 'bottom-36' : 'bottom-24',
-          ]">
-          <SolarIcon name="arrowDown" class="w-4 h-4" />
-          <span class="text-xs font-bold">{{ newCount > 99 ? '99+' : newCount }} {{ $t('messenger.newMessages')
-          }}</span>
-        </button>
-      </transition>
-
-      <!-- Smooth scroll-to-bottom button -->
+      <!-- Telegram-style floating scroll-to-bottom & unread badge FAB -->
       <transition name="scrolldown-fade">
-        <button v-if="scrolledUp && !showNewBadge && !searchMode"
+        <button
+          v-if="(scrolledUp || showNewBadge) && !searchMode"
           type="button"
           @pointerdown.prevent
           @click="jumpToLatest"
           :class="[
-            'absolute ltr:right-4 rtl:left-4 z-20 w-11 h-11 flex items-center justify-center rounded-full bg-white dark:bg-[#1e2c3a] text-gray-600 dark:text-gray-200 shadow-lg ring-1 ring-black/5 dark:ring-white/10 hover:bg-gray-50 dark:hover:bg-white/10 active:scale-90 transition',
+            'chat-scroll-fab absolute ltr:right-4 rtl:left-4 z-20 w-11 h-11 flex items-center justify-center rounded-full bg-white/95 dark:bg-[#1e2c3a]/95 backdrop-blur-md text-[#707579] dark:text-[#8b98a5] shadow-lg ring-1 ring-black/[0.07] dark:ring-white/[0.1] hover:bg-white dark:hover:bg-[#253647] active:scale-90 transition',
             voiceLocked ? 'bottom-36' : 'bottom-24',
           ]"
-          :title="$t('messenger.scrollToBottom')">
+          :title="showNewBadge ? $t('messenger.newMessages') : $t('messenger.scrollToBottom')"
+          :aria-label="showNewBadge ? $t('messenger.newMessages') : $t('messenger.scrollToBottom')"
+        >
+          <span
+            v-if="showNewBadge && newCount > 0"
+            class="absolute -top-2.5 left-1/2 -translate-x-1/2 min-w-[20px] h-5 px-1.5 rounded-full bg-[#3390ec] text-white text-[11px] font-bold leading-none flex items-center justify-center tabular-nums shadow-md ring-2 ring-white dark:ring-[#0e1621]"
+          >
+            {{ newCount > 99 ? '99+' : newCount }}
+          </span>
           <SolarIcon name="arrowDown" class="w-5 h-5" />
         </button>
       </transition>
@@ -798,7 +823,7 @@
             <button
               v-if="voiceRecording && voicePaused"
               type="button"
-              class="voice-rec-trash flex-shrink-0 w-10 h-10 mb-0.5 flex items-center justify-center rounded-full text-red-500 hover:bg-red-500/10"
+              class="voice-rec-trash flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-red-500 hover:bg-red-500/10"
               :title="$t('messenger.cancel')"
               :aria-label="$t('messenger.cancel')"
               @click="cancelVoiceRecord"
@@ -807,7 +832,7 @@
             </button>
             <div
               v-else-if="voiceRecording"
-              class="voice-rec-led flex-shrink-0 flex items-center gap-2 h-10 mb-0.5 ps-1.5 pe-1"
+              class="voice-rec-led flex-shrink-0 flex items-center gap-2 h-10 ps-1.5 pe-1"
               aria-live="polite"
             >
               <span class="voice-rec-dot" aria-hidden="true" />
@@ -894,25 +919,32 @@
                 </button>
               </div>
 
-              <!-- Locked recording: tappable Cancel in the center -->
-              <button
+              <!-- Locked recording: sleek centered Cancel pill with SolarIcon -->
+              <div
                 v-else-if="voiceRecording && voiceLocked"
-                type="button"
-                class="voice-rec-cancel-mid flex-1 h-10 mb-0.5 min-w-0"
-                @click="cancelVoiceRecord"
+                class="flex-1 h-10 min-w-0 flex items-center justify-center"
               >
-                {{ $t('messenger.cancel') }}
-              </button>
+                <button
+                  type="button"
+                  class="voice-rec-cancel-mid"
+                  @click="cancelVoiceRecord"
+                >
+                  <SolarIcon name="trash" class="w-[15px] h-[15px]" />
+                  <span>{{ $t('messenger.cancel') }}</span>
+                </button>
+              </div>
 
-              <!-- Hold (finger still down): slide-to-cancel hint -->
+              <!-- Hold (finger still down): slide-to-cancel pill with SolarIcon arrow & nudge animation -->
               <div
                 v-else-if="voiceRecording"
-                class="voice-slide-cancel flex-1 h-10 mb-0.5 min-w-0"
+                class="voice-slide-cancel flex-1 h-10 min-w-0 flex items-center justify-center"
                 :class="{ 'is-armed': voiceCancelHint, 'is-cancel-end': isRtlDoc }"
                 aria-hidden="true"
               >
-                <span class="voice-slide-cancel-chev" aria-hidden="true">{{ isRtlDoc ? '››' : '‹‹' }}</span>
-                <span class="voice-slide-cancel-text">{{ $t('messenger.voiceSlideToCancel') }}</span>
+                <span class="voice-slide-cancel-pill">
+                  <SolarIcon :name="isRtlDoc ? 'arrowRight' : 'arrowLeft'" class="w-[15px] h-[15px] flex-shrink-0" />
+                  <span class="voice-slide-cancel-text">{{ $t('messenger.voiceSlideToCancel') }}</span>
+                </span>
               </div>
             </div>
 
@@ -1043,13 +1075,18 @@
                   :class="{ 'is-silent': voicePaused }"
                   :style="{ '--voice-level': String(Math.max(0.45, voiceHoldLevel)) }"
                 >
-                  <template v-if="!voicePaused">
+                  <span
+                    v-if="!voicePaused"
+                    class="voice-hold-waves"
+                    :style="{ transform: `scale(${(0.96 + Math.max(0.35, voiceHoldLevel) * 0.16).toFixed(3)})` }"
+                    aria-hidden="true"
+                  >
                     <span class="voice-hold-ring voice-hold-ring--a" />
                     <span class="voice-hold-ring voice-hold-ring--b" />
                     <span class="voice-hold-ring voice-hold-ring--c" />
                     <span class="voice-hold-ring voice-hold-ring--d" />
                     <span class="voice-hold-ring voice-hold-ring--e" />
-                  </template>
+                  </span>
                   <button
                     type="button"
                     class="voice-hold-core voice-hold-core--send"
@@ -1074,11 +1111,17 @@
                   }"
                   aria-hidden="true"
                 >
-                  <span class="voice-hold-ring voice-hold-ring--a" />
-                  <span class="voice-hold-ring voice-hold-ring--b" />
-                  <span class="voice-hold-ring voice-hold-ring--c" />
-                  <span class="voice-hold-ring voice-hold-ring--d" />
-                  <span class="voice-hold-ring voice-hold-ring--e" />
+                  <span
+                    class="voice-hold-waves"
+                    :style="{ transform: `scale(${(0.96 + voiceHoldLevel * 0.16).toFixed(3)})` }"
+                    aria-hidden="true"
+                  >
+                    <span class="voice-hold-ring voice-hold-ring--a" />
+                    <span class="voice-hold-ring voice-hold-ring--b" />
+                    <span class="voice-hold-ring voice-hold-ring--c" />
+                    <span class="voice-hold-ring voice-hold-ring--d" />
+                    <span class="voice-hold-ring voice-hold-ring--e" />
+                  </span>
                   <span class="voice-hold-core">
                     <SolarIcon name="mic" class="w-6 h-6" />
                   </span>
@@ -1231,7 +1274,24 @@
               <div v-else-if="item.type === 'system'" class="flex justify-center my-3">
                 <span
                   class="text-[11px] font-semibold text-gray-600 dark:text-gray-300 bg-white/80 dark:bg-black/30 rounded-full px-3 py-1 shadow-sm inline-flex items-center gap-1 flex-wrap justify-center max-w-[90%]">
-                  <template v-if="systemParts(item.message).clickable">
+                  <template v-if="systemParts(item.message).segments">
+                    <template v-for="(seg, si) in systemParts(item.message).segments" :key="si">
+                      <button
+                        v-if="seg.type === 'user'"
+                        type="button"
+                        class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                        @click="$emit('open-profile', seg.user)"
+                      >{{ seg.text }}</button>
+                      <button
+                        v-else-if="seg.type === 'message'"
+                        type="button"
+                        class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
+                        @click="onScrollToReply(seg.messageId)"
+                      >{{ seg.text }}</button>
+                      <span v-else>{{ seg.text }}</span>
+                    </template>
+                  </template>
+                  <template v-else-if="systemParts(item.message).clickable">
                     <span>{{ systemParts(item.message).before }}</span>
                     <button type="button"
                       class="text-[#3390ec] dark:text-[#6ab2f2] font-bold hover:underline"
@@ -2255,11 +2315,29 @@ export default {
       if (!p) return '';
       return peerDisplayName(p, this.contactNameByUserId?.[Number(p.id)]);
     },
+    communityOnlineCount() {
+      if (!this.isCommunity || this.isChannel) return 0;
+      if (this.conversation?.online_count != null) {
+        return Number(this.conversation.online_count) || 0;
+      }
+      if (this.conversation?.preview_online_count != null) {
+        return Number(this.conversation.preview_online_count) || 0;
+      }
+      const users = Array.isArray(this.conversation?.users) ? this.conversation.users : [];
+      return users.filter((u) => u?.is_online).length;
+    },
     communitySubtitle() {
       if (!this.isCommunity) return null;
-      const count = this.conversation.member_count || 0;
+      const count = this.formatCompactCount(this.conversation.member_count || 0);
       if (this.isChannel) return this.$t('messenger.subscribersCount', { count });
-      return this.$t('messenger.membersCount', { count });
+      const base = this.$t('messenger.membersCount', { count });
+      const online = this.communityOnlineCount;
+      if (online > 0) {
+        const onlineStr = this.formatCompactCount(online);
+        const isEn = this.$i18n && this.$i18n.locale === 'en';
+        return isEn ? `${base}, ${onlineStr} online` : `${base}، ${onlineStr} آنلاین`;
+      }
+      return base;
     },
     searchHighlightQuery() {
       return this.searchMode ? (this.searchActiveQuery || '').trim() : '';
@@ -2279,7 +2357,35 @@ export default {
     },
     grouped() {
       // Store already keeps chronological order; re-sort as a safety net.
-      const list = [...(this.messages || [])].sort(compareMessages);
+      let list = [...(this.messages || [])];
+      if (this.isChannel) {
+        const hiddenChannelEvents = new Set([
+          'user_joined',
+          'user_left',
+          'user_added',
+          'user_removed',
+        ]);
+        list = list.filter((m) => {
+          if (m?.type !== 'system') return true;
+          const meta = this.parseSystemMeta(m);
+          let rawMeta = m?.meta;
+          if (typeof rawMeta === 'string') {
+            try { rawMeta = JSON.parse(rawMeta); } catch { rawMeta = null; }
+          }
+          const ev = meta?.event || rawMeta?.event || m?.system_event;
+          if (ev === 'user_joined') {
+            const targetId = meta?.target_id ?? meta?.actor_id ?? m?.user_id;
+            return this.meId != null && Number(targetId) === Number(this.meId);
+          }
+          if (ev && hiddenChannelEvents.has(ev)) return false;
+          if (!ev) {
+            const txt = String(m?.system_text || m?.body || '');
+            if (/عضو|پیوست|ترک کرد|خارج شد|joined|left/i.test(txt)) return false;
+          }
+          return true;
+        });
+      }
+      list.sort(compareMessages);
       return this.groupMessages(list, true);
     },
     msgMenuItems() {
@@ -2315,8 +2421,8 @@ export default {
       // Stickers never download; other media/files/voice can when a URL exists.
       const mediaUrl = m.meta?.url || m.meta?.local_url || m.meta?.cdn_url;
       const canDownload = !sticker && media && !!mediaUrl;
-      // Caption edit only for non-sticker photo/video/file (not voice/audio/location).
-      const canEditCaption = media && !sticker && !voiceOrAudio;
+      // Caption edit for all non-sticker media (photo/video/file/audio/voice).
+      const canEditCaption = media && !sticker;
       const canEditText = m.type === 'text';
 
       const items = [];
@@ -2538,6 +2644,9 @@ export default {
         return;
       }
       this.stopActivityPulse();
+      if (this.voiceRecording || this.voicePointerActive || this.voiceRecorder || this.voiceStream) {
+        this.teardownVoice(false);
+      }
       if (oldConv?.id && oldConv.id !== 'draft') {
         this.persistDraft(oldConv.id, this.text);
       }
@@ -2697,6 +2806,9 @@ export default {
     if (this.lockClockTimer) clearInterval(this.lockClockTimer);
     if (this.searchTimer) clearTimeout(this.searchTimer);
     this.stopActivityPulse();
+    if (this.voiceRecording || this.voicePointerActive || this.voiceRecorder || this.voiceStream) {
+      this.teardownVoice(false);
+    }
     this.clearTypingIdleTimer();
     if (this.typingTimer) {
       clearTimeout(this.typingTimer);
@@ -2707,6 +2819,16 @@ export default {
     this.closeMediaCompose();
   },
   methods: {
+    formatCompactCount(value) {
+      const n = Number(value) || 0;
+      if (n >= 1000000) {
+        return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+      }
+      if (n >= 1000) {
+        return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+      }
+      return String(n);
+    },
     ...mapActions(useMessengerStore, ['setDraftText', 'clearDraftText']),
     /** Match backend: edit_window_minutes <= 0 means unlimited. */
     isWithinEditWindow(message) {
@@ -6228,9 +6350,48 @@ export default {
         }
       });
     },
-    onEmptyChatGreet(variant) {
-      if (!variant?.emoji) return;
-      this.$emit('send', variant.emoji);
+    async onEmptyChatGreet(variant) {
+      if (!variant?.stickerId && !variant?.emoji) return;
+      let src = null;
+      if (variant.svgEl && typeof XMLSerializer !== 'undefined') {
+        try {
+          const clone = variant.svgEl.cloneNode(true);
+          clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+          clone.setAttribute('width', '512');
+          clone.setAttribute('height', '512');
+          const svgStr = new XMLSerializer().serializeToString(clone);
+          const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+          const svgUrl = URL.createObjectURL(svgBlob);
+          const pngBlob = await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, 512, 512);
+                canvas.toBlob((b) => resolve(b), 'image/png');
+              } catch { resolve(null); }
+            };
+            img.onerror = () => resolve(null);
+            img.src = svgUrl;
+          });
+          URL.revokeObjectURL(svgUrl);
+          if (pngBlob) src = URL.createObjectURL(pngBlob);
+        } catch {
+          src = null;
+        }
+      }
+      await this.onSendStickerFromPanel({
+        id: variant.stickerId,
+        packId: 'greetings',
+        emoji: variant.emoji || '👋',
+        kind: src ? 'image' : 'emoji',
+        src,
+        width: 512,
+        height: 512,
+      });
     },
     async onSendStickerFromPanel(payload) {
       if (!payload) return;
@@ -6628,15 +6789,20 @@ export default {
       if (!list.length) return;
       const sources = (messages || []).filter((m) => list.some((id) => Number(id) === Number(m?.id)));
       try {
-        const conv = await this.messengerStore.openSavedMessages();
+        const existingSaved = (this.messengerStore?.conversations || []).find((c) => c?.type === 'saved');
+        const conv = existingSaved?.id ? existingSaved : await this.messengerStore.openSavedMessages();
         if (!conv?.id) throw new Error('saved_unavailable');
-        await this.messengerStore.forwardMessagesAction({
+        this.$emit('saved-to-saved', { conversationId: conv.id, count: list.length });
+        this.messengerStore.forwardMessagesAction({
           messageIds: list,
           toConversationId: conv.id,
           dropAuthor: false,
           sourceMessages: sources.length ? sources : messages || [],
+        }).catch((e) => {
+          const detail = e?.response?.data?.message || e?.message || e;
+          console.warn('[messenger] save to Saved Messages failed', detail, e?.response?.status);
+          this.$emit('action-error', detail);
         });
-        this.$emit('saved-to-saved', { conversationId: conv.id, count: list.length });
       } catch (e) {
         const detail = e?.response?.data?.message || e?.message || e;
         console.warn('[messenger] save to Saved Messages failed', detail, e?.response?.status);
@@ -6823,7 +6989,7 @@ export default {
       );
     },
     isComposerAccessoryOpen() {
-      if (this.emojiOpen || this.emojiSidebarOpen || this.emojiHoverOpen) return true;
+      if (this.emojiOpen || this.emojiHoverOpen) return true;
       if (this.pendingKeyboardInset) return true;
       if (this.keyboardOpen) return true;
       return this.isSoftKeyboardOpen();
@@ -6837,9 +7003,6 @@ export default {
       // spacer and let the 1s fallback reopen the wrong panel).
       if (this.emojiOpen || this.pendingKeyboardInset || this.surfaceTransition) {
         this.closeEmojiPanel();
-      }
-      if (this.emojiSidebarOpen) {
-        this.$emit('emoji-sidebar-change', { open: false, mode: this.lastEmojiPanelMode });
       }
       this.dismissSoftKeyboard();
       this.suppressComposerUiClick(450);
@@ -6889,9 +7052,14 @@ export default {
     },
     jumpToLatest() {
       // Do not touch composer focus — avoids soft-keyboard open/close jump.
+      const hadUnread = this.showNewBadge || this.newCount > 0 || (this.conversation?.unread_count || 0) > 0;
       this.atBottom = true;
       this.scrolledUp = false;
+      this.messengerStore?.setActiveAtBottom?.(true);
       this.clearNewBadge();
+      if (hadUnread && this.conversation?.id) {
+        this.messengerStore?.markConversationReadAction?.(this.conversation.id).catch(() => {});
+      }
       this.$nextTick(() => this.scrollToBottom(true));
     },
     onLoadMoreClick() {
@@ -6911,9 +7079,19 @@ export default {
       const el = this.$refs.scrollBox;
       if (!el) return;
       const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      const wasAtBottom = this.atBottom;
       this.atBottom = distanceFromBottom < 80;
       this.scrolledUp = distanceFromBottom > 300;
-      if (this.atBottom) this.clearNewBadge();
+      if (this.atBottom !== wasAtBottom) {
+        this.messengerStore?.setActiveAtBottom?.(this.atBottom);
+      }
+      if (this.atBottom) {
+        const hadUnread = this.showNewBadge || this.newCount > 0 || (this.conversation?.unread_count || 0) > 0;
+        this.clearNewBadge();
+        if (!wasAtBottom && hadUnread && this.conversation?.id) {
+          this.messengerStore?.markConversationReadAction?.(this.conversation.id).catch(() => {});
+        }
+      }
       if (el.scrollTop < 120) this.maybeLoadOlder();
     },
     onMessagesChange(newMsgs) {
@@ -6940,11 +7118,17 @@ export default {
         this.loadingMore = false;
         this.pendingPrependHeight = null;
         this.atBottom = true;
+        this.scrolledUp = false;
+        this.messengerStore?.setActiveAtBottom?.(true);
         this.lastFirstId = newFirstId;
         this.lastRealFirstId = newMsgs.find((m) => Number(m?.id) > 0)?.id ?? newFirstId;
         this.lastLastId = newLastId;
         this.lastLen = newLen;
-        this.$nextTick(() => { this.scrollToBottom(); this.focusInput(); });
+        this.$nextTick(() => {
+          this.scrollToBottom();
+          this.scrolledUp = false;
+          this.focusInput();
+        });
         return;
       }
 
@@ -6985,7 +7169,13 @@ export default {
 
         if (firstLoad || this.atBottom || isMine) {
           this.clearNewBadge();
-          this.$nextTick(() => this.scrollToBottom());
+          this.scrolledUp = false;
+          this.atBottom = true;
+          this.messengerStore?.setActiveAtBottom?.(true);
+          this.$nextTick(() => {
+            this.scrollToBottom();
+            this.scrolledUp = false;
+          });
         } else {
           const incoming = added.filter((m) => m.type !== 'system' && m.user_id !== this.meId);
           if (incoming.length) {
@@ -7011,6 +7201,24 @@ export default {
         return null;
       }
     },
+    pinWordsSnippet(msg) {
+      if (!msg) return this.$t('messenger.pinnedMessage');
+      const raw = String(this.formatPinBarPreview(msg) || '').trim();
+      if (!raw) return this.$t('messenger.pinnedMessage');
+      const words = raw.split(/\s+/).filter(Boolean);
+      if (words.length <= 3) return words.join(' ');
+      return `${words.slice(0, 3).join(' ')}...`;
+    },
+    buildSystemSegments(template, tokenMap) {
+      const keys = Object.keys(tokenMap);
+      if (!keys.length) return [{ type: 'text', text: template }];
+      const regex = new RegExp(`(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g');
+      const parts = String(template).split(regex);
+      return parts.filter((p) => p !== '').map((p) => {
+        if (tokenMap[p]) return tokenMap[p];
+        return { type: 'text', text: p };
+      });
+    },
     systemParts(message) {
       if (message?.system_kind === 'cleared') {
         const text = (!message.system_by_me && message.system_actor)
@@ -7024,8 +7232,99 @@ export default {
       }
 
       const event = meta.event || message.meta?.event;
-      const name = meta.target_name || meta.actor_name || '';
-      const userId = meta.target_id || meta.actor_id || null;
+      const actorId = meta.actor_id || message.user_id || null;
+      const actorName = meta.actor_name
+        || (message.user ? `${message.user.first_name || ''} ${message.user.last_name || ''}`.trim() || message.user.username : '')
+        || '';
+      const actorUser = actorId ? {
+        id: actorId,
+        first_name: actorName,
+        username: meta.actor_username || message.user?.username || null,
+      } : null;
+
+      if (event === 'history_cleared') {
+        if (actorId && Number(actorId) === Number(this.meId)) {
+          return { clickable: false, text: this.$t('messenger.historyCleared') };
+        }
+        if (actorName) {
+          const tpl = this.$t('messenger.historyClearedBy', { name: '__ACTOR__' });
+          return {
+            clickable: true,
+            segments: this.buildSystemSegments(tpl, {
+              __ACTOR__: { type: 'user', text: actorName, user: actorUser },
+            }),
+          };
+        }
+        return { clickable: false, text: this.$t('messenger.historyCleared') };
+      }
+
+      if (event === 'pinned_message') {
+        const mid = meta.message_id || null;
+        const targetMsg = mid != null
+          ? ((this.messages || []).find((m) => Number(m?.id) === Number(mid))
+            || (this.pinnedMessages || []).find((m) => Number(m?.id) === Number(mid))
+            || null)
+          : null;
+        const preview = this.pinWordsSnippet(targetMsg);
+        const tpl = this.$t('messenger.sys_pinned_by', { actor: '__ACTOR__', preview: '__PREVIEW__' });
+        if (tpl !== 'messenger.sys_pinned_by' && actorName) {
+          const tokenMap = {
+            __ACTOR__: actorUser && !this.isChannel
+              ? { type: 'user', text: actorName, user: actorUser }
+              : { type: 'text', text: actorName },
+            __PREVIEW__: mid != null
+              ? { type: 'message', text: preview, messageId: mid }
+              : { type: 'text', text: preview },
+          };
+          return { clickable: false, segments: this.buildSystemSegments(tpl, tokenMap) };
+        }
+      }
+
+      if (event === 'user_added') {
+        const actor = actorName || this.$t('messenger.admin');
+        const target = meta.target_name || '…';
+        const targetId = meta.target_id || null;
+        const count = Number(meta.added_count || 1);
+        const key = count > 1 ? 'messenger.sys_user_added_others_by' : 'messenger.sys_user_added_by';
+        const tpl = this.$t(key, { actor: '__ACTOR__', target: '__TARGET__', count: count - 1 });
+        const targetUser = targetId ? {
+          id: targetId,
+          first_name: target,
+          username: meta.target_username || null,
+        } : null;
+        const tokenMap = {
+          __ACTOR__: actorUser && !this.isChannel
+            ? { type: 'user', text: actor, user: actorUser }
+            : { type: 'text', text: actor },
+          __TARGET__: targetUser && !this.isChannel
+            ? { type: 'user', text: target, user: targetUser }
+            : { type: 'text', text: target },
+        };
+        return { clickable: false, segments: this.buildSystemSegments(tpl, tokenMap) };
+      }
+
+      if (event === 'user_removed' && actorName && meta.target_name) {
+        const target = meta.target_name;
+        const targetId = meta.target_id || null;
+        const tpl = this.$t('messenger.sys_user_removed_by', { actor: '__ACTOR__', target: '__TARGET__' });
+        const targetUser = targetId ? {
+          id: targetId,
+          first_name: target,
+          username: meta.target_username || null,
+        } : null;
+        const tokenMap = {
+          __ACTOR__: actorUser && !this.isChannel
+            ? { type: 'user', text: actorName, user: actorUser }
+            : { type: 'text', text: actorName },
+          __TARGET__: targetUser && !this.isChannel
+            ? { type: 'user', text: target, user: targetUser }
+            : { type: 'text', text: target },
+        };
+        return { clickable: false, segments: this.buildSystemSegments(tpl, tokenMap) };
+      }
+
+      const name = meta.target_name || actorName || '';
+      const userId = meta.target_id || actorId || null;
       let key = `messenger.sys_${event}`;
       if (event === 'created') {
         key = this.isChannel ? 'messenger.sys_channel_created' : 'messenger.sys_group_created';
@@ -7039,8 +7338,8 @@ export default {
         key = 'messenger.sys_channel_user_left';
       }
       const template = this.$t(key, { name: name || '…' });
-      // Groups: clickable member name. Channels: plain text (event is private to that user).
-      if (name && userId && this.isCommunity && !this.isChannel && String(template).includes(name)) {
+      // Groups & private chats: clickable member name. Channels: plain text.
+      if (name && userId && !this.isChannel && String(template).includes(name)) {
         const idx = template.indexOf(name);
         return {
           clickable: true,
@@ -7059,6 +7358,7 @@ export default {
     },
     systemText(message) {
       const parts = this.systemParts(message);
+      if (parts.segments) return parts.segments.map((s) => s.text).join('');
       if (parts.text) return parts.text;
       if (parts.clickable) return `${parts.before}${parts.name}${parts.after}`;
       return message?.system_text || '';
@@ -7190,6 +7490,67 @@ export default {
 .chat-messages-shell--scoop.chat-messages-shell--right .chat-messages-scroll {
   border-top-right-radius: var(--scoop-r);
   border-bottom-right-radius: var(--scoop-r);
+}
+
+/* Centered 3/4-width (desktop) / full-width (mobile) divider above pinned bar & mini-player. */
+.chat-pinned-bar::before,
+.chat-media-player-slot:not(:empty)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 1px;
+  z-index: 25;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.06);
+}
+:global(.dark) .chat-pinned-bar::before,
+.dark .chat-pinned-bar::before,
+:global(.dark) .chat-media-player-slot:not(:empty)::before,
+.dark .chat-media-player-slot:not(:empty)::before {
+  background: rgba(255, 255, 255, 0.08);
+}
+@media (min-width: 1024px) {
+  .chat-pinned-bar::before,
+  .chat-media-player-slot:not(:empty)::before {
+    inset-inline: 12.5%;
+  }
+}
+
+/* Mirror the top concave corner crescents below the overlaid chrome stack (pinned bar / mini-player). */
+.chat-chrome-overlay-stack:not(:empty) {
+  --scoop-r: 16px;
+  --scoop-chrome: #f4f4f5;
+}
+:global(.dark) .chat-chrome-overlay-stack:not(:empty),
+.dark .chat-chrome-overlay-stack:not(:empty) {
+  --scoop-chrome: #0e1621;
+}
+.chat-chrome-overlay-stack:not(:empty).chat-messages-shell--scoop::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--scoop-r);
+  z-index: 5;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: var(--scoop-r) var(--scoop-r);
+}
+.chat-chrome-overlay-stack:not(:empty).chat-messages-shell--scoop.chat-messages-shell--left:not(.chat-messages-shell--right)::after {
+  background-image: radial-gradient(circle at 100% 100%, transparent calc(var(--scoop-r) - 0.5px), var(--scoop-chrome) var(--scoop-r));
+  background-position: left top;
+}
+.chat-chrome-overlay-stack:not(:empty).chat-messages-shell--scoop.chat-messages-shell--right:not(.chat-messages-shell--left)::after {
+  background-image: radial-gradient(circle at 0% 100%, transparent calc(var(--scoop-r) - 0.5px), var(--scoop-chrome) var(--scoop-r));
+  background-position: right top;
+}
+.chat-chrome-overlay-stack:not(:empty).chat-messages-shell--scoop.chat-messages-shell--left.chat-messages-shell--right::after {
+  background-image:
+    radial-gradient(circle at 100% 100%, transparent calc(var(--scoop-r) - 0.5px), var(--scoop-chrome) var(--scoop-r)),
+    radial-gradient(circle at 0% 100%, transparent calc(var(--scoop-r) - 0.5px), var(--scoop-chrome) var(--scoop-r));
+  background-position: left top, right top;
 }
 
 /* Slim, auto-hiding scrollbar that thickens slightly on hover.
@@ -7949,7 +8310,6 @@ export default {
 }
 .composer-row--voice {
   overflow: visible;
-  min-height: 44px;
   align-items: center;
 }
 
@@ -7984,17 +8344,20 @@ export default {
 .voice-hold-mic--locked .voice-hold-core--send {
   width: 36px;
   height: 36px;
-  transform: scale(1);
+  transform: scale(calc(1 + (var(--voice-level) * 0.14)));
   box-shadow: 0 1px 4px rgba(51, 144, 236, 0.35);
+}
+.voice-hold-mic--locked.is-silent .voice-hold-core--send {
+  transform: scale(1);
 }
 .voice-hold-mic--locked .voice-hold-core svg {
   width: 20px;
   height: 20px;
 }
 .voice-hold-mic--locked .voice-hold-ring {
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
 }
 .voice-hold-mic--locked.is-silent .voice-hold-ring {
   display: none;
@@ -8053,6 +8416,14 @@ export default {
 .voice-hold-mic.is-cancel .voice-hold-core {
   box-shadow: 0 3px 14px rgba(229, 57, 53, 0.5);
 }
+.voice-hold-waves {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: transform 0.08s linear;
+  will-change: transform;
+}
 .voice-hold-ring {
   position: absolute;
   left: 50%;
@@ -8061,100 +8432,97 @@ export default {
   height: 56px;
   margin: -28px 0 0 -28px;
   border-radius: 42% 58% 48% 52% / 48% 42% 58% 52%;
-  background: var(--hold-color);
+  background: var(--hold-color, #3390ec);
   pointer-events: none;
   z-index: 1;
-  opacity: 0;
+  opacity: 0.16;
   will-change: transform, opacity, border-radius;
 }
-/* Irregular blobs: each ring has different ellipse + phase + larger reach */
+/* Asynchronous, lively, compact non-circular waves with distinct angles, shapes, and shades */
 .voice-hold-ring--a {
-  animation: voice-hold-pulse-a 1.05s ease-in-out infinite;
+  background: var(--hold-color, #3390ec);
+  background: color-mix(in srgb, var(--hold-color, #3390ec) 88%, #ffffff);
+  animation: voice-hold-pulse-a 1.25s ease-in-out -0.2s infinite alternate;
 }
 .voice-hold-ring--b {
-  animation: voice-hold-pulse-b 1.28s ease-in-out infinite 0.1s;
+  background: var(--hold-color, #3390ec);
+  background: color-mix(in srgb, var(--hold-color, #3390ec) 72%, #64d2ff);
+  animation: voice-hold-pulse-b 1.45s ease-in-out -0.6s infinite alternate;
 }
 .voice-hold-ring--c {
-  animation: voice-hold-pulse-c 0.92s ease-in-out infinite 0.22s;
+  background: var(--hold-color, #3390ec);
+  background: color-mix(in srgb, var(--hold-color, #3390ec) 85%, #1d4ed8);
+  animation: voice-hold-pulse-c 1.15s ease-in-out -0.9s infinite alternate;
 }
 .voice-hold-ring--d {
-  animation: voice-hold-pulse-d 1.42s ease-in-out infinite 0.36s;
+  background: var(--hold-color, #3390ec);
+  background: color-mix(in srgb, var(--hold-color, #3390ec) 68%, #93c5fd);
+  animation: voice-hold-pulse-d 1.6s ease-in-out -0.35s infinite alternate;
 }
 .voice-hold-ring--e {
-  animation: voice-hold-pulse-e 1.18s ease-in-out infinite 0.48s;
-  border-radius: 58% 42% 55% 45% / 45% 55% 42% 58%;
+  background: var(--hold-color, #3390ec);
+  background: color-mix(in srgb, var(--hold-color, #3390ec) 78%, #38bdf8);
+  animation: voice-hold-pulse-e 1.35s ease-in-out -0.75s infinite alternate;
 }
 
 @keyframes voice-hold-pulse-a {
-  0%, 100% {
-    opacity: 0.42;
-    border-radius: 42% 58% 48% 52% / 48% 42% 58% 52%;
-    transform: scale(calc(1.08 + var(--voice-level) * 0.12), calc(1.12 + var(--voice-level) * 0.1));
+  0% {
+    opacity: 0.2;
+    border-radius: 32% 68% 58% 42% / 62% 36% 64% 38%;
+    transform: translate(-1px, 0px) scale(1.08, 1.16) rotate(-14deg);
   }
-  40% {
-    opacity: 0.22;
-    border-radius: 55% 45% 60% 40% / 40% 60% 45% 55%;
-    transform: scale(calc(1.55 + var(--voice-level) * 0.35), calc(1.4 + var(--voice-level) * 0.28));
-  }
-  70% {
-    opacity: 0.08;
-    border-radius: 48% 52% 42% 58% / 55% 48% 52% 45%;
-    transform: scale(calc(1.95 + var(--voice-level) * 0.45), calc(1.85 + var(--voice-level) * 0.4));
+  100% {
+    opacity: 0.13;
+    border-radius: 64% 36% 42% 58% / 38% 64% 36% 62%;
+    transform: translate(-7px, -4px) scale(1.48, 1.18) rotate(26deg);
   }
 }
 @keyframes voice-hold-pulse-b {
-  0%, 100% {
-    opacity: 0.35;
-    border-radius: 58% 42% 50% 50% / 50% 55% 45% 50%;
-    transform: scale(calc(1.1 + var(--voice-level) * 0.08), calc(1.05 + var(--voice-level) * 0.14)) rotate(12deg);
-  }
-  50% {
+  0% {
     opacity: 0.12;
-    border-radius: 40% 60% 55% 45% / 60% 40% 55% 45%;
-    transform: scale(calc(1.7 + var(--voice-level) * 0.4), calc(2.05 + var(--voice-level) * 0.3)) rotate(-14deg);
+    border-radius: 66% 34% 40% 60% / 44% 60% 40% 56%;
+    transform: translate(7px, 4px) scale(1.18, 1.5) rotate(38deg);
+  }
+  100% {
+    opacity: 0.2;
+    border-radius: 36% 64% 58% 42% / 60% 34% 66% 40%;
+    transform: translate(1px, 0px) scale(1.12, 1.08) rotate(-18deg);
   }
 }
 @keyframes voice-hold-pulse-c {
-  0%, 100% {
-    opacity: 0.3;
-    border-radius: 45% 55% 42% 58% / 58% 45% 55% 42%;
-    transform: scale(calc(1.05 + var(--voice-level) * 0.1), calc(1.15 + var(--voice-level) * 0.08)) rotate(-16deg);
+  0% {
+    opacity: 0.18;
+    border-radius: 42% 58% 30% 70% / 68% 38% 62% 32%;
+    transform: translate(1px, -1px) scale(1.06, 1.18) rotate(-32deg);
   }
-  55% {
-    opacity: 0.1;
-    border-radius: 60% 40% 48% 52% / 42% 58% 40% 60%;
-    transform: scale(calc(2.1 + var(--voice-level) * 0.28), calc(1.55 + var(--voice-level) * 0.42)) rotate(8deg);
+  100% {
+    opacity: 0.11;
+    border-radius: 68% 32% 58% 42% / 34% 66% 34% 66%;
+    transform: translate(6px, -7px) scale(1.44, 1.2) rotate(18deg);
   }
 }
 @keyframes voice-hold-pulse-d {
-  0%, 100% {
-    opacity: 0.26;
-    border-radius: 50% 50% 55% 45% / 45% 55% 50% 50%;
-    transform: scale(calc(1.15 + var(--voice-level) * 0.06));
+  0% {
+    opacity: 0.11;
+    border-radius: 56% 44% 68% 32% / 36% 64% 42% 58%;
+    transform: translate(-6px, 6px) scale(1.22, 1.48) rotate(52deg);
   }
-  35% {
-    opacity: 0.16;
-    border-radius: 42% 58% 60% 40% / 55% 42% 58% 45%;
-    transform: scale(calc(1.45 + var(--voice-level) * 0.25), calc(1.75 + var(--voice-level) * 0.2));
-  }
-  75% {
-    opacity: 0.06;
-    border-radius: 55% 45% 40% 60% / 48% 52% 45% 55%;
-    transform: scale(calc(2.0 + var(--voice-level) * 0.38), calc(1.8 + var(--voice-level) * 0.32));
+  100% {
+    opacity: 0.18;
+    border-radius: 34% 66% 40% 60% / 64% 36% 60% 40%;
+    transform: translate(-1px, 1px) scale(1.14, 1.06) rotate(-12deg);
   }
 }
 @keyframes voice-hold-pulse-e {
-  0%, 100% {
-    opacity: 0.2;
-    transform: scale(calc(1.2 + var(--voice-level) * 0.05), calc(1.08 + var(--voice-level) * 0.1)) rotate(5deg);
+  0% {
+    opacity: 0.17;
+    border-radius: 62% 38% 34% 66% / 46% 54% 66% 34%;
+    transform: translate(0px, 1px) scale(1.16, 1.06) rotate(16deg);
   }
-  45% {
-    opacity: 0.14;
-    transform: scale(calc(1.65 + var(--voice-level) * 0.22), calc(1.9 + var(--voice-level) * 0.35)) rotate(-20deg);
-  }
-  80% {
-    opacity: 0.04;
-    transform: scale(calc(2.25 + var(--voice-level) * 0.4), calc(2.1 + var(--voice-level) * 0.35)) rotate(15deg);
+  100% {
+    opacity: 0.1;
+    border-radius: 38% 62% 64% 36% / 56% 44% 34% 66%;
+    transform: translate(2px, 7px) scale(1.52, 1.22) rotate(-42deg);
   }
 }
 
@@ -8368,7 +8736,7 @@ export default {
   height: 40px;
   min-height: 40px;
   max-height: 40px;
-  margin-bottom: 2px;
+  margin-bottom: 0;
   flex-shrink: 0;
   align-self: flex-end;
   z-index: 6;
@@ -8472,56 +8840,67 @@ export default {
 }
 
 .voice-rec-cancel-mid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
   border: 0;
-  padding: 0 8px;
-  background: transparent;
-  color: rgba(229, 57, 53, 0.72);
-  font-size: 13px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.09);
+  color: #e53935;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: opacity 0.15s ease, transform 0.12s ease, color 0.15s ease;
+  transition: opacity 0.15s ease, transform 0.12s ease, background 0.15s ease;
+}
+.voice-rec-cancel-mid:hover {
+  background: rgba(239, 68, 68, 0.15);
 }
 .voice-rec-cancel-mid:active {
-  opacity: 0.7;
-  transform: scale(0.98);
-  color: rgba(229, 57, 53, 0.9);
+  opacity: 0.8;
+  transform: scale(0.96);
 }
 
 .voice-slide-cancel {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  color: #8b98a5;
   overflow: hidden;
   pointer-events: none;
   user-select: none;
 }
-.voice-slide-cancel-chev {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.12em;
-  opacity: 0.75;
+.voice-slide-cancel-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(139, 152, 165, 0.12);
+  color: #707579;
   animation: voice-slide-nudge 1.15s ease-in-out infinite;
 }
+.dark .voice-slide-cancel-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: #9aa8b8;
+}
 .voice-slide-cancel-text {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
-  animation: voice-slide-nudge 1.15s ease-in-out infinite;
 }
-.voice-slide-cancel.is-cancel-end .voice-slide-cancel-chev,
-.voice-slide-cancel.is-cancel-end .voice-slide-cancel-text {
+.voice-slide-cancel.is-cancel-end .voice-slide-cancel-pill {
   animation-name: voice-slide-nudge-ltr;
 }
-.voice-slide-cancel.is-armed {
+.voice-slide-cancel.is-armed .voice-slide-cancel-pill {
+  background: rgba(239, 68, 68, 0.12);
   color: #e53935;
-}
-.voice-slide-cancel.is-armed .voice-slide-cancel-text,
-.voice-slide-cancel.is-armed .voice-slide-cancel-chev {
   animation-duration: 0.7s;
 }
 @keyframes voice-slide-nudge {

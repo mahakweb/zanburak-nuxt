@@ -96,16 +96,23 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   if (to.path.startsWith('/admin')) {
-    try {
-      await auth.refreshUser()
-    } catch (error) {
-      console.error('[auth] Failed to refresh user before admin access', error)
-      if (!auth.status.loggedIn) {
-        return navigateTo({
-          name: 'login',
-          query: { redirect: to.fullPath },
-        })
+    if (!auth.status.userInfo) {
+      try {
+        await auth.refreshUser()
+      } catch (error) {
+        console.error('[auth] Failed to refresh user before admin access', error)
+        if (!auth.status.loggedIn) {
+          return navigateTo({
+            name: 'login',
+            query: { redirect: to.fullPath },
+          })
+        }
       }
+    } else {
+      // Non-blocking background refresh (respects 2-minute TTL inside authStore)
+      auth.refreshUser().catch((error) => {
+        console.error('[auth] Background user refresh failed', error)
+      })
     }
 
     if (

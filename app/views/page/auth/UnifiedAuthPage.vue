@@ -629,7 +629,7 @@
                         {{ $t("auth.unified.edit") }}
                       </button>
                     </div>
-                    <div :class="{ 'border border-red-500' : errors && errors['password'] }" class="rounded-lg overflow-hidden">
+                    <div :class="{ 'ring-2 ring-red-500 ring-offset-2 ring-offset-white dark:ring-offset-gray-900' : errors && errors['password'] }" class="rounded-lg overflow-hidden transition-shadow duration-200">
                     <div class="space-y-1">
                       
                       <input

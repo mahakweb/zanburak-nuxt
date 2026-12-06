@@ -7,41 +7,24 @@
       <button
         type="button"
         class="empty-greet__sticker"
-        :class="`is-${variant.motion}`"
         :aria-label="$t('messenger.emptyChatSendGreeting')"
-        @click="$emit('greet', variant)"
+        @click="onClickGreet"
       >
-        <span class="empty-greet__emoji" aria-hidden="true">{{ variant.emoji }}</span>
+        <GreetingStickerArt ref="art" :id="variant.stickerId" />
       </button>
     </div>
   </div>
 </template>
 
 <script>
-/** Stable greeting variants — one pick per conversation id (Telegram-style). */
-export const EMPTY_CHAT_GREETINGS = [
-  { id: 0, emoji: '👋', stickerId: 'greet_wave', motion: 'wave' },
-  { id: 1, emoji: '🦇', stickerId: 'greet_bat', motion: 'bob' },
-  { id: 2, emoji: '🥳', stickerId: 'greet_party', motion: 'spin' },
-  { id: 3, emoji: '💖', stickerId: 'greet_heart', motion: 'pulse' },
-  { id: 4, emoji: '👍', stickerId: 'greet_thumb', motion: 'nod' },
-  { id: 5, emoji: '✨', stickerId: 'greet_sparkle', motion: 'twinkle' },
-  { id: 6, emoji: '🐰', stickerId: 'greet_bunny', motion: 'bob' },
-];
+import GreetingStickerArt, { GREETING_STICKERS, greetingVariantForChat } from './GreetingStickerArt.vue';
 
-export function greetingVariantForChat(conversationId) {
-  const raw = String(conversationId ?? '0');
-  let h = 2166136261;
-  for (let i = 0; i < raw.length; i += 1) {
-    h ^= raw.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const idx = Math.abs(h) % EMPTY_CHAT_GREETINGS.length;
-  return EMPTY_CHAT_GREETINGS[idx];
-}
+export const EMPTY_CHAT_GREETINGS = GREETING_STICKERS;
+export { greetingVariantForChat };
 
 export default {
   name: 'EmptyChatGreeting',
+  components: { GreetingStickerArt },
   props: {
     conversationId: { type: [Number, String], default: null },
   },
@@ -49,6 +32,14 @@ export default {
   computed: {
     variant() {
       return greetingVariantForChat(this.conversationId);
+    },
+  },
+  methods: {
+    onClickGreet() {
+      this.$emit('greet', {
+        ...this.variant,
+        svgEl: this.$refs.art?.$el || null,
+      });
     },
   },
 };

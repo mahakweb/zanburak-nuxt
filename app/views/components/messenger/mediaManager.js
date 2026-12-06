@@ -277,8 +277,8 @@ export async function startMediaDownload(url, {
   if (!url) throw new Error('Missing media url');
 
   // Instant cache hit
-  if (isMediaDownloaded(url)) {
-    const cached = await getCachedBlobUrl(url);
+  if (isMediaDownloaded(url, message)) {
+    const cached = await getCachedBlobUrl(url, message);
     if (cached) {
       const task = ensureTask(url, message);
       task.state = 'complete';
@@ -306,8 +306,8 @@ export async function startMediaDownload(url, {
     if (cachedRes) {
       const blob = await cachedRes.blob();
       if (blob?.size) {
-        await putCachedBlob(url, blob);
-        markMediaDownloaded(url);
+        await putCachedBlob(url, blob, message);
+        markMediaDownloaded(url, message);
         const objectUrl = URL.createObjectURL(blob);
         const task = ensureTask(url, message);
         task.state = 'complete';
@@ -488,8 +488,10 @@ async function runDownload(task, generation, opts) {
     onComplete: async ({ objectUrl, blob, cachedOnly }) => {
       if (task.generation !== generation) return;
       if (blob instanceof Blob) {
+        try { await putCachedBlob(url, blob, task.message); } catch (e) { /* noop */ }
         try { await putMediaResponse(url, blob); } catch (e) { /* noop */ }
       }
+      markMediaDownloaded(url, task.message);
       task.complete = true;
       task.progress = 1;
       task.buffering = false;
@@ -559,10 +561,10 @@ async function runFullFetch(task, generation, { reportProgress, reportBuffering,
       blob = result?.blob || null;
       const objectUrl = result?.objectUrl || String(result);
       if (blob instanceof Blob) {
-        await putCachedBlob(url, blob);
+        await putCachedBlob(url, blob, message);
         try { await putMediaResponse(url, blob); } catch (e) { /* noop */ }
       }
-      markMediaDownloaded(url);
+      markMediaDownloaded(url, message);
       if (!stillActive()) return;
       task.playSrc = objectUrl;
       task.complete = true;
@@ -654,9 +656,9 @@ async function runFullFetch(task, generation, { reportProgress, reportBuffering,
 
     if (!stillActive()) return;
     await clearPartialDownload(url);
-    await putCachedBlob(url, blob);
+    await putCachedBlob(url, blob, message);
     try { await putMediaResponse(url, blob); } catch (e) { /* noop */ }
-    markMediaDownloaded(url);
+    markMediaDownloaded(url, message);
     const objectUrl = URL.createObjectURL(blob);
     if (!stillActive()) return;
     task.playSrc = objectUrl;

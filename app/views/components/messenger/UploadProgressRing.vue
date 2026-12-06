@@ -27,12 +27,14 @@
       />
     </svg>
     <span v-if="stopIcon" class="up-ring-stop" aria-hidden="true" />
-    <span v-else-if="!indeterminate" class="up-ring-label">{{ percentLabel }}</span>
-    <span v-else class="up-ring-x" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
-      </svg>
-    </span>
+    <template v-else>
+      <span v-if="!indeterminate" class="up-ring-label">{{ percentLabel }}</span>
+      <span class="up-ring-x" :class="{ 'is-always': indeterminate }" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </span>
+    </template>
   </button>
   <div
     v-else
@@ -86,8 +88,7 @@ export default {
       return this.safePercent <= 0;
     },
     percentLabel() {
-      const raw = this.size === 'xs' ? String(this.safePercent) : `${this.safePercent}%`;
-      return shapeUiDigits(raw, 'meta');
+      return this.size === 'xs' ? String(this.safePercent) : `${this.safePercent}%`;
     },
     radius() {
       if (this.size === 'xs') return 14.2;
@@ -142,6 +143,12 @@ export default {
 }
 .up-ring.is-cancelable {
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.up-ring.is-cancelable:hover,
+.up-ring.is-cancelable:focus-visible {
+  background: rgba(220, 38, 38, 0.72);
+  border-color: rgba(254, 202, 202, 0.45);
 }
 .up-ring.is-cancelable:hover .up-ring-prog,
 .up-ring.is-cancelable:focus-visible .up-ring-prog {
@@ -168,13 +175,18 @@ export default {
 .up-ring-label {
   position: relative;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 9px;
   font-weight: 700;
   color: #fff;
   line-height: 1;
   direction: ltr;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  font-family: var(--msg-font-meta);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 .up-ring--md .up-ring-label {
   font-size: 10px;
@@ -185,10 +197,29 @@ export default {
 .up-ring-x {
   position: relative;
   z-index: 1;
-  display: flex;
+  display: none;
   color: #fff;
-  width: 38%;
-  height: 38%;
+  width: 40%;
+  height: 40%;
+}
+.up-ring-x.is-always {
+  display: flex;
+}
+.up-ring.is-cancelable:hover .up-ring-label,
+.up-ring.is-cancelable:focus-visible .up-ring-label {
+  display: none;
+}
+.up-ring.is-cancelable:hover .up-ring-x,
+.up-ring.is-cancelable:focus-visible .up-ring-x {
+  display: flex;
+}
+@media (max-width: 1023.98px), (hover: none) {
+  .up-ring.is-cancelable .up-ring-label {
+    display: none;
+  }
+  .up-ring.is-cancelable .up-ring-x {
+    display: flex;
+  }
 }
 .up-ring-x svg {
   width: 100%;

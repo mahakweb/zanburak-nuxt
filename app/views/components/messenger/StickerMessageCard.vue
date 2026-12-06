@@ -2,24 +2,31 @@
   <button
     type="button"
     class="sticker-msg"
-    :class="{ 'is-mine': isMine, 'is-loading': !ready }"
+    :class="{ 'is-mine': isMine, 'is-loading': !isGreetingSticker && !ready }"
     :aria-label="$t('messenger.panelStickers')"
     @click.stop="onTap"
     @contextmenu.prevent="onContextMenu"
   >
-    <div v-if="!ready" class="sticker-msg__skel" aria-hidden="true" />
-    <img
-      v-if="displaySrc"
-      v-show="ready"
-      :src="displaySrc"
-      alt=""
+    <GreetingStickerArt
+      v-if="isGreetingSticker"
+      :id="meta.sticker_id"
       class="sticker-msg__img"
-      loading="eager"
-      decoding="async"
-      draggable="false"
-      @load="onImgLoad"
-      @error="onImgError"
-    >
+    />
+    <template v-else>
+      <div v-if="!ready" class="sticker-msg__skel" aria-hidden="true" />
+      <img
+        v-if="displaySrc"
+        v-show="ready"
+        :src="displaySrc"
+        alt=""
+        class="sticker-msg__img"
+        loading="eager"
+        decoding="async"
+        draggable="false"
+        @load="onImgLoad"
+        @error="onImgError"
+      >
+    </template>
     <div v-if="isUploading" class="sticker-msg__upload">
       <UploadProgressRing size="sm" :percent="uploadPercent" />
     </div>
@@ -29,6 +36,7 @@
 
 <script>
 import UploadProgressRing from './UploadProgressRing.vue';
+import GreetingStickerArt, { GREETING_STICKER_IDS } from './GreetingStickerArt.vue';
 import {
   resolveStickerDisplaySrc,
   putCachedStickerBlob,
@@ -51,7 +59,7 @@ export default {
   inject: {
     consumeChatAccessoryTap: { default: null },
   },
-  components: { UploadProgressRing },
+  components: { UploadProgressRing, GreetingStickerArt },
   props: {
     message: { type: Object, required: true },
     isMine: { type: Boolean, default: false },
@@ -69,6 +77,9 @@ export default {
   computed: {
     meta() {
       return this.message?.meta || {};
+    },
+    isGreetingSticker() {
+      return !!(this.meta?.sticker_id && GREETING_STICKER_IDS.has(this.meta.sticker_id));
     },
     isUploading() {
       if (!this.message?.pending || this.message?.failed) return false;

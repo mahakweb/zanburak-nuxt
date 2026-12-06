@@ -399,7 +399,7 @@ export default {
             selectedDiscussType: discussTypes.includes(queryDiscussType) ? queryDiscussType : defaultDiscussType,
             loading: false,
             followLoading: false,
-            user: ref(null),
+            user: null,
             isFollowSheetOpen: false,
             followSheetTab: "followers",
             avatarError: false,
@@ -594,11 +594,18 @@ export default {
     inject: {
         ssrProfileData: { default: null },
     },
-    mounted() {
-        if (this.ssrProfileData?.value) {
-            this.user = this.ssrProfileData.value;
+    created() {
+        const ssr = this.ssrProfileData;
+        const payload = ssr && typeof ssr === 'object' && 'value' in ssr ? ssr.value : ssr;
+        if (payload) {
+            this.user = payload;
             this.loading = false;
             this.avatarError = false;
+            this.updateProfileSEO();
+        }
+    },
+    mounted() {
+        if (this.user) {
             this.updateProfileSEO();
         } else {
             this.getUserDetails();

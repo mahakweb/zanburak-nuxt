@@ -341,12 +341,12 @@ export function saveChatAppearance(patch) {
 }
 
 export const TELEGRAM_CHAT_THEMES = [
-  { id: 'classic', label: 'کلاسیک', accentColor: '#4fae4e', bubbleOut: '#eeffde', bubbleOutDark: '#3e6b41', bubbleIn: '#ffffff', bubbleInDark: '#1e2c3a', bubbleRadius: 16, wpColor: '#a8cf9e', wpGlow: '#eef7cf', wpIntensity: 48, wpLight: 'sun', wpRotation: 0 },
-  { id: 'day', label: 'آبی روز', accentColor: '#3390ec', bubbleOut: '#dbeafe', bubbleOutDark: '#1e3a5f', bubbleIn: '#f8fbff', bubbleInDark: '#182536', bubbleRadius: 16, wpColor: '#98c7ea', wpGlow: '#e1f2ff', wpIntensity: 48, wpLight: 'diagonal', wpRotation: 0 },
-  { id: 'purple', label: 'بنفش', accentColor: '#8b6fe8', bubbleOut: '#ede9fe', bubbleOutDark: '#4c1d95', bubbleIn: '#faf8ff', bubbleInDark: '#231b38', bubbleRadius: 18, wpColor: '#b7a6e8', wpGlow: '#f0e6ff', wpIntensity: 50, wpLight: 'corner', wpRotation: 45 },
-  { id: 'gold', label: 'طلایی', accentColor: '#e68a3e', bubbleOut: '#fef3c7', bubbleOutDark: '#78350f', bubbleIn: '#fffdf7', bubbleInDark: '#292018', bubbleRadius: 14, wpColor: '#e5be78', wpGlow: '#fff4cc', wpIntensity: 50, wpLight: 'sun', wpRotation: 315 },
-  { id: 'rose', label: 'صورتی', accentColor: '#e05a9a', bubbleOut: '#fce7f3', bubbleOutDark: '#831843', bubbleIn: '#fff9fc', bubbleInDark: '#2a1824', bubbleRadius: 18, wpColor: '#e6a6c3', wpGlow: '#ffe4f0', wpIntensity: 50, wpLight: 'diagonal', wpRotation: 45 },
-  { id: 'night', label: 'شب تیره', accentColor: '#3390ec', bubbleOut: '#2b5278', bubbleOutDark: '#2b5278', bubbleIn: '#182533', bubbleInDark: '#182533', bubbleRadius: 16, wpColor: '#0b121c', wpGlow: '#1d3557', wpIntensity: 45, wpLight: 'blobs', wpRotation: 0 },
+  { id: 'classic', label: 'کلاسیک', accentColor: '#4fae4e', bubbleOut: '#eeffde', bubbleOutDark: '#3e6b41', bubbleIn: '#ffffff', bubbleInDark: '#1e2c3a', bubbleRadius: 16, wpColor: '#9dc999', wpGlow: '#f3f8cf', wpIntensity: 38, wpLight: 'sun', wpRotation: 0 },
+  { id: 'day', label: 'آبی روز', accentColor: '#3390ec', bubbleOut: '#dbeafe', bubbleOutDark: '#1e3a5f', bubbleIn: '#f8fbff', bubbleInDark: '#182536', bubbleRadius: 16, wpColor: '#8abce6', wpGlow: '#e3f3ff', wpIntensity: 36, wpLight: 'diagonal', wpRotation: 15 },
+  { id: 'purple', label: 'بنفش', accentColor: '#8b6fe8', bubbleOut: '#ede9fe', bubbleOutDark: '#4c1d95', bubbleIn: '#faf8ff', bubbleInDark: '#231b38', bubbleRadius: 18, wpColor: '#a897e3', wpGlow: '#f3e8ff', wpIntensity: 38, wpLight: 'corner', wpRotation: 35 },
+  { id: 'gold', label: 'طلایی', accentColor: '#e68a3e', bubbleOut: '#fef3c7', bubbleOutDark: '#78350f', bubbleIn: '#fffdf7', bubbleInDark: '#292018', bubbleRadius: 14, wpColor: '#dfba78', wpGlow: '#fff5d4', wpIntensity: 36, wpLight: 'sun', wpRotation: 325 },
+  { id: 'rose', label: 'صورتی', accentColor: '#e05a9a', bubbleOut: '#fce7f3', bubbleOutDark: '#831843', bubbleIn: '#fff9fc', bubbleInDark: '#2a1824', bubbleRadius: 18, wpColor: '#df9eb9', wpGlow: '#ffe8f2', wpIntensity: 38, wpLight: 'diagonal', wpRotation: 45 },
+  { id: 'night', label: 'شب تیره', accentColor: '#3390ec', bubbleOut: '#2b5278', bubbleOutDark: '#2b5278', bubbleIn: '#182533', bubbleInDark: '#182533', bubbleRadius: 16, wpColor: '#0b121b', wpGlow: '#1a3656', wpIntensity: 34, wpLight: 'blobs', wpRotation: 0 },
 ];
 
 export function fontSlotStyle(slotsArg = null) {

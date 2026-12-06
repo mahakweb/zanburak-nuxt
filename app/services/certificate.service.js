@@ -31,12 +31,17 @@ export async function duplicateCertificateTemplate(id) {
   return r.data;
 }
 
-export async function uploadCertificateTemplateAsset(id, type, file) {
+export async function uploadCertificateTemplateAsset(id, type, file, onProgress = null) {
   const fd = new FormData();
   fd.append('type', type);
   fd.append('file', file);
   const r = await axiosInstance.post(`/admin/certificate-templates/${id}/upload`, fd, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (evt) => {
+      if (typeof onProgress === 'function' && evt.total) {
+        onProgress(Math.min(100, Math.round((evt.loaded * 100) / evt.total)));
+      }
+    },
   });
   return r.data;
 }
@@ -46,11 +51,16 @@ export async function listCertificateFonts() {
   return r.data;
 }
 
-export async function uploadCertificateFont(slug, file) {
+export async function uploadCertificateFont(slug, file, onProgress = null) {
   const fd = new FormData();
   fd.append('file', file);
   const r = await axiosInstance.post(`/admin/certificate-fonts/${slug}/upload`, fd, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (evt) => {
+      if (typeof onProgress === 'function' && evt.total) {
+        onProgress(Math.min(100, Math.round((evt.loaded * 100) / evt.total)));
+      }
+    },
   });
   return r.data;
 }

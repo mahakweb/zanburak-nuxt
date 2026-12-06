@@ -471,6 +471,9 @@ import moment from "moment";
 
 export default {
 		setup() { return { authStore: useAuthStore() } },
+    inject: {
+        ssrArticleData: { from: 'ssrArticleData', default: null },
+    },
     components: { MasterPage, MarkdownRenderer, CommentsList, ArticleShowSidebar, ArticleShowLoading, ArticleRating, ReportBottomSheet, TagChip, SeoImage },
     props: { articleSlug: String },
     data() {
@@ -522,10 +525,40 @@ export default {
             return `${this.author.user.first_name || ""} ${this.author.user.last_name || ""}`.trim();
         },
     },
+    created() {
+        const ssr = this.ssrArticleData;
+        const payload = ssr && typeof ssr === 'object' && 'value' in ssr ? ssr.value : ssr;
+        if (payload?.article && payload.slug === this.articleSlug) {
+            this.article = payload.article;
+            this.author = payload.article.author;
+            this.articleRatings = payload.article.ratings || emptyCourseRatings();
+            this.userHasLiked = this.article.user_has_liked;
+            this.likesCount = this.article.likes_count || 0;
+            this.related = payload.related || [];
+            this.relatedCourses = payload.relatedCourses || [];
+            this.relatedQuestions = payload.relatedQuestions || [];
+            this.previous = payload.previous || null;
+            this.next = payload.next || null;
+            this.loading = false;
+            this.applySeo();
+        }
+    },
     watch: {
-        articleSlug: { immediate: true, handler() { this.loadArticle(); } },
+        articleSlug: {
+            immediate: true,
+            handler(slug) {
+                if (slug && this.article?.slug === slug && !this.loading) return;
+                this.loadArticle();
+            },
+        },
     },
     mounted() {
+        if (this.article) {
+            this.$nextTick(() => {
+                this.syncTocFromDom();
+                this.updateReadingProgress();
+            });
+        }
         window.addEventListener("scroll", this.onScroll, { passive: true });
         window.addEventListener("resize", this.onScroll, { passive: true });
         window.addEventListener("keydown", this.onKeyDown);

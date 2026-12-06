@@ -19,6 +19,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isReady = computed(() => status.ready)
   let refreshUserPromise = null
   let restorePromise = null
+  let lastUserRefreshAt = 0
+  const USER_REFRESH_TTL_MS = 2 * 60 * 1000
 
   function applyAxiosAuth(value) {
     // On the server the request interceptor reads the token from this request's
@@ -33,12 +35,14 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setUserInfo(userInfo) {
     status.userInfo = userInfo
+    if (userInfo) lastUserRefreshAt = Date.now()
   }
 
   function setSession(data) {
     status.loggedIn = true
     status.userInfo = data.user
     status.ready = true
+    lastUserRefreshAt = Date.now()
     if (data.token) {
       persistAuthToken(data.token)
       applyAxiosAuth(data.token)
@@ -54,12 +58,22 @@ export const useAuthStore = defineStore('auth', () => {
   function clearSession() {
     status.loggedIn = false
     status.userInfo = null
+    lastUserRefreshAt = 0
     if (!import.meta.server) {
       connectionManager.setAuthenticated(false)
     }
   }
 
-  async function refreshUser() {
+  async function refreshUser(options = {}) {
+    const force = Boolean(options?.force)
+    if (
+      !force &&
+      status.loggedIn &&
+      status.userInfo &&
+      Date.now() - lastUserRefreshAt < USER_REFRESH_TTL_MS
+    ) {
+      return status.userInfo
+    }
     if (refreshUserPromise) return refreshUserPromise
 
     const authToken = getAuthToken()
@@ -150,6 +164,12 @@ export const useAuthStore = defineStore('auth', () => {
         useMessengerStore().forgetSession()
       } catch (error) {
         console.error('[auth] Failed to reset messenger after logout', error)
+      }
+      if (import.meta.client) {
+        const path = window.location.pathname || ''
+        if (path.startsWith('/panel') || path.startsWith('/admin')) {
+          await navigateTo({ name: 'login' }, { replace: true })
+        }
       }
     }
   }

@@ -3,7 +3,7 @@
         :style="rootStyle">
         <component :is="'style'" v-if="fontFaceCss">{{ fontFaceCss }}</component>
 
-        <img v-if="backgroundUrl" :src="backgroundUrl" class="cert-bg" alt="" crossorigin="anonymous" />
+        <img v-if="backgroundUrl" :src="backgroundUrl" class="cert-bg" alt="" />
         <div v-else class="cert-bg-fallback"></div>
         <div v-if="frameEnabled" class="cert-frame" :style="frameStyle"></div>
 
@@ -13,7 +13,6 @@
             :src="logoUrl"
             class="asset-img cert-logo-img"
             alt=""
-            crossorigin="anonymous"
             :style="imageStyle('logo')"
         />
 
@@ -76,7 +75,6 @@
             :src="signatureUrl"
             class="asset-img cert-signature-img"
             alt=""
-            crossorigin="anonymous"
             :style="imageStyle('signature')"
         />
 
@@ -213,7 +211,15 @@ export default {
         fontFaceCss() {
             const rules = Object.values(this.fontsMap)
                 .filter((f) => f.url)
-                .map((f) => `@font-face{font-family:'${f.css_family}';src:url('${f.url}') format('woff2'),url('${f.url}') format('woff'),url('${f.url}') format('truetype');font-display:swap;}`);
+                .map((f) => {
+                    const lower = String(f.url).toLowerCase();
+                    let fmt = '';
+                    if (lower.includes('.woff2')) fmt = " format('woff2')";
+                    else if (lower.includes('.woff')) fmt = " format('woff')";
+                    else if (lower.includes('.ttf')) fmt = " format('truetype')";
+                    else if (lower.includes('.otf')) fmt = " format('opentype')";
+                    return `@font-face{font-family:'${f.css_family}';src:url('${f.url}')${fmt};font-display:swap;}`;
+                });
             return rules.join('');
         },
     },
@@ -268,6 +274,7 @@ export default {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
     z-index: 0;
 }
 .cert-bg-fallback {
@@ -301,5 +308,12 @@ export default {
 }
 .serial-field, .id-field {
     direction: ltr;
+}
+.cert-qr-img {
+    background: #ffffff;
+    padding: 4px;
+    border-radius: 10px;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 </style>

@@ -786,6 +786,12 @@ export default {
 
     created() {
         const query = this.$route.query;
+        useSEO({
+            title: this.$t('course.list.seo.title'),
+            description: this.$t('course.list.seo.description'),
+            url: "/courses",
+            keywords: this.$t('course.list.seo.keywords').split('|')
+        });
         if (query.search) {
             this.search = String(query.search);
         }

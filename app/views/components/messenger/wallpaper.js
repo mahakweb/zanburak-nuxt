@@ -216,7 +216,7 @@ export function resolvePatternUrl(id) {
 }
 
 function patternAlpha(intensity) {
-  return Math.max(0, Math.min(0.42, ((Number(intensity) || 0) / 100) * 0.42));
+  return Math.max(0, Math.min(0.34, ((Number(intensity) || 0) / 100) * 0.34));
 }
 
 function patternMaskSize(scalePct) {
@@ -490,8 +490,8 @@ export function buildWallpaperPatternStyle(cfg) {
   const rawAlpha = patternAlpha(c.intensity);
   if (!url || rawAlpha <= 0.001) return { display: 'none' };
   const isDarkBg = luminance(c.color) <= 0.52;
-  const alpha = isDarkBg ? Math.max(rawAlpha, 0.24) : rawAlpha;
-  const tint = isDarkBg ? 'rgba(255, 255, 255, 0.92)' : 'rgba(48, 58, 72, 0.95)';
+  const alpha = isDarkBg ? Math.max(rawAlpha, 0.16) : rawAlpha;
+  const tint = isDarkBg ? 'rgba(255, 255, 255, 0.86)' : 'rgba(28, 40, 52, 0.85)';
   const maskUrl = `url("${url}")`;
   const maskSize = patternMaskSize(c.scale);
   return {

@@ -62,8 +62,8 @@
       <div class="preview__ring" aria-hidden="true">
         <svg viewBox="0 0 120 120">
           <circle cx="60" cy="60" r="48" class="preview__track"/>
-          <circle cx="60" cy="60" r="48" class="preview__arc preview__arc--pay" :stroke-dasharray="payDash" stroke-dashoffset="0"/>
-          <circle cx="60" cy="60" r="48" class="preview__arc preview__arc--cut" :stroke-dasharray="cutDash" :stroke-dashoffset="-payLen"/>
+          <circle v-if="Number(teacherPercent) > 0" cx="60" cy="60" r="48" class="preview__arc preview__arc--pay" :stroke-dasharray="payDash" stroke-dashoffset="0"/>
+          <circle v-if="Number(sitePercent) > 0" cx="60" cy="60" r="48" class="preview__arc preview__arc--cut" :stroke-dasharray="cutDash" :stroke-dashoffset="-payLen"/>
         </svg>
         <div class="preview__ring-center">
           <span class="preview__ring-label">واریز</span>

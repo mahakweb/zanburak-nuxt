@@ -6,75 +6,79 @@
       :class="overlay ? 'is-overlay' : 'is-docked'"
       dir="ltr"
     >
-      <div v-if="coverUrl" class="mini-cover" :class="{ 'is-spinning': playing }">
-        <img :src="coverUrl" alt="" class="mini-cover-img" draggable="false" />
-      </div>
-      <div v-else class="mini-cover mini-cover--fallback">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z" />
-        </svg>
-      </div>
-
       <div class="mini-controls">
         <button
           type="button"
           class="mini-nav"
           :disabled="!hasPrev || switching"
           aria-label="Previous"
-          @click="playAdjacent(-1)"
+          @click.stop="playAdjacent(-1)"
         >
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 6h2v12H6V6zm3.5 6l8.5 6V6l-8.5 6z" />
-          </svg>
+          <SolarIcon name="skipPrev" class="w-4 h-4" />
         </button>
-        <button type="button" class="mini-play" :aria-label="playing ? 'pause' : 'play'" @click="toggle">
-          <span v-if="buffering" class="mini-buffer" aria-hidden="true" />
-          <svg v-else-if="!playing" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5.14v13.72L19 12 8 5.14z" />
-          </svg>
-          <svg v-else class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z" />
-          </svg>
+        <button
+          v-if="buffering"
+          type="button"
+          class="mini-play mini-play--cancel"
+          :aria-label="$t('messenger.cancel')"
+          :title="$t('messenger.cancel')"
+          @click.stop="cancelDownload"
+        >
+          <span class="mini-buffer" aria-hidden="true" />
+          <SolarIcon name="close" class="w-3.5 h-3.5 relative z-[1]" />
+        </button>
+        <button v-else type="button" class="mini-play" :aria-label="playing ? 'pause' : 'play'" @click.stop="toggle">
+          <SolarIcon v-if="!playing" name="play" class="w-4 h-4 ms-0.5" />
+          <SolarIcon v-else name="pause" class="w-4 h-4" />
         </button>
         <button
           type="button"
           class="mini-nav"
           :disabled="!hasNext || switching"
           aria-label="Next"
-          @click="playAdjacent(1)"
+          @click.stop="playAdjacent(1)"
         >
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M16 6h2v12h-2V6zM6 18l8.5-6L6 6v12z" />
-          </svg>
+          <SolarIcon name="skipNext" class="w-4 h-4" />
         </button>
+      </div>
+
+      <button
+        type="button"
+        class="mini-jump flex items-center gap-2.5 flex-1 min-w-0 text-start bg-transparent border-0 p-0 cursor-pointer"
+        @click="jumpToTrack"
+      >
+        <div v-if="coverUrl && !coverFailed" class="mini-cover" :class="{ 'is-spinning': playing }">
+          <img :src="coverUrl" alt="" class="mini-cover-img" draggable="false" @error="coverFailed = true" />
+        </div>
+        <div v-else class="mini-cover mini-cover--fallback">
+          <SolarIcon name="audioLinear" class="w-4 h-4" />
+        </div>
+        <div class="mini-body min-w-0">
+          <div class="mini-title truncate">{{ title }}</div>
+          <div class="mini-sub truncate">
+            <span v-if="snap.subtitle">{{ snap.subtitle }} · </span>
+            <span class="tabular-nums">{{ currentLabel }} / {{ durationLabel }}</span>
+          </div>
+        </div>
+      </button>
+
+      <div class="mini-actions">
         <button
           type="button"
           class="mini-speed"
           :title="'Playback speed'"
-          @click="cycleSpeed"
+          @click.stop="cycleSpeed"
         >
           {{ speedLabel }}
         </button>
+        <button type="button" class="mini-close" :title="$t('messenger.cancel')" @click.stop="close">
+          <SolarIcon name="close" class="w-4 h-4" />
+        </button>
       </div>
 
-      <div class="mini-body min-w-0">
-        <div class="mini-title truncate">{{ title }}</div>
-        <div class="mini-seek" @pointerdown.prevent="onSeekPointer">
-          <div class="mini-seek-track">
-            <div class="mini-seek-fill" :style="{ width: `${progress * 100}%` }" />
-          </div>
-        </div>
-        <div class="mini-times">
-          <span>{{ currentLabel }}</span>
-          <span>{{ durationLabel }}</span>
-        </div>
+      <div class="mini-seek-edge" @pointerdown.prevent="onSeekPointer">
+        <div class="mini-seek-fill" :style="{ width: `${progress * 100}%` }" />
       </div>
-
-      <button type="button" class="mini-close" :title="$t('messenger.cancel')" @click="close">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
     </div>
   </transition>
 </template>
@@ -92,13 +96,18 @@ import {
   getMediaPlayerState,
   cycleMediaPlaybackRate,
   getMediaPlaybackRate,
+  setMediaPlayerBuffering,
 } from './mediaPlayer';
 import { formatDuration, parseAudioTitle } from './mediaHelpers';
 import { downloadMedia, getCachedBlobUrl, isMediaDownloaded, markMediaDownloaded } from './mediaCache';
+import { cancelMediaDownload } from './mediaManager';
 import { enqueueBackgroundDownload } from './mediaBackground';
+import SolarIcon from './SolarIcon.vue';
 
 export default {
   name: 'MediaMiniPlayer',
+  components: { SolarIcon },
+  emits: ['jump-to-message', 'open-playlist'],
   props: {
     /** When true, float over chat without shifting layout. */
     overlay: { type: Boolean, default: false },
@@ -119,6 +128,7 @@ export default {
         src: null,
       },
       switching: false,
+      coverFailed: false,
       unsub: null,
     };
   },
@@ -188,6 +198,9 @@ export default {
     });
   },
   watch: {
+    coverUrl() {
+      this.coverFailed = false;
+    },
     // If the playing message was deleted, close the mini player / preview.
     playlist() {
       if (!this.snap.active || this.snap.messageId == null) return;
@@ -203,6 +216,21 @@ export default {
   methods: {
     toggle() {
       toggleMediaPlayer().catch(() => {});
+    },
+    cancelDownload() {
+      const url = this.snap?.src;
+      if (url && !String(url).startsWith('blob:')) {
+        cancelMediaDownload(url, { persist: true });
+      }
+      const cid = this.snap?.conversationId;
+      const mid = this.snap?.messageId;
+      if (cid != null && mid != null) {
+        const list = this.messages?.[cid] || [];
+        const msg = list.find((m) => String(m?.id) === String(mid));
+        const remote = msg?.meta?.url;
+        if (remote) cancelMediaDownload(remote, { persist: true });
+      }
+      setMediaPlayerBuffering(false);
     },
     cycleSpeed() {
       cycleMediaPlaybackRate();
@@ -244,14 +272,14 @@ export default {
       let url = meta.local_url || meta.url || null;
       if (!url) return null;
       if (String(url).startsWith('blob:')) return url;
-      const cached = await getCachedBlobUrl(url);
+      const cached = await getCachedBlobUrl(url, message);
       if (cached) return cached;
-      if (isMediaDownloaded(url)) {
-        return (await getCachedBlobUrl(url)) || url;
+      if (isMediaDownloaded(url, message)) {
+        return (await getCachedBlobUrl(url, message)) || url;
       }
       try {
-        const res = await downloadMedia(url);
-        markMediaDownloaded(url);
+        const res = await downloadMedia(url, { message });
+        markMediaDownloaded(url, message);
         return res.blobUrl || res.remoteUrl || url;
       } catch (e) {
         return url;
@@ -278,6 +306,13 @@ export default {
         duration: Number(meta.duration) || 0,
       };
     },
+    jumpToTrack() {
+      if (!this.snap?.conversationId || !this.snap?.messageId) return;
+      this.$emit('open-playlist', {
+        conversationId: this.snap.conversationId,
+        messageId: this.snap.messageId,
+      });
+    },
     async playMessage(message) {
       const src = await this.resolveSrc(message);
       if (!src) return;
@@ -302,40 +337,84 @@ export default {
 
 <style scoped>
 .media-mini-player {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  background: #ffffff;
-  z-index: 30;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 12px 8px;
+  background: #f4f4f5;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  z-index: 20;
   flex-shrink: 0;
   pointer-events: auto;
 }
-.media-mini-player.is-overlay {
-  position: absolute;
-  /* Sit under the chat header (h-16 = 4rem) */
-  top: 4rem;
-  inset-inline: 0.75rem;
-  border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-}
+.media-mini-player.is-overlay,
 .media-mini-player.is-docked {
-  position: relative;
-  margin: 0.75rem 0.75rem 0;
-  border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 .dark .media-mini-player {
-  background: #17212b;
-  border-color: rgba(255, 255, 255, 0.06);
+  background: #0e1621;
+  border-bottom-color: rgba(255, 255, 255, 0.06);
 }
-.dark .media-mini-player.is-overlay {
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+.mini-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
-.dark .media-mini-player.is-docked {
-  box-shadow: none;
+.mini-jump {
+  min-width: 0;
+}
+.mini-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: #707579;
+  line-height: 1.2;
+}
+.dark .mini-sub {
+  color: #8b98a5;
+}
+.mini-seek-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(51, 144, 236, 0.14);
+  cursor: pointer;
+}
+.mini-seek-edge .mini-seek-fill {
+  height: 100%;
+  background: #3390ec;
+  transition: width 0.08s linear;
+}
+@media (min-width: 1024px) {
+  .media-mini-player {
+    padding-bottom: 10px;
+  }
+  .mini-seek-edge {
+    left: 12px;
+    right: 12px;
+    bottom: 2px;
+    border-radius: 999px;
+    transition: height 0.16s ease, bottom 0.16s ease;
+  }
+  .mini-seek-edge::before {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+  .mini-seek-edge:hover {
+    height: 5px;
+    bottom: 3px;
+  }
+  .mini-seek-edge .mini-seek-fill {
+    border-radius: 999px;
+  }
 }
 .mini-cover {
   width: 36px;
@@ -384,8 +463,8 @@ export default {
   position: relative;
 }
 .mini-buffer {
-  width: 16px;
-  height: 16px;
+  position: absolute;
+  inset: 3px;
   border-radius: 999px;
   border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: #fff;

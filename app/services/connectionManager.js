@@ -27,13 +27,13 @@ import {
   resolveConnectionDisplayStatus,
 } from '@/utils/connectionStatus';
 
-const GRACE_MS = 12_000;
-const HEALTH_INTERVAL_MS = 5_000;
+const GRACE_MS = 6_000;
+const HEALTH_INTERVAL_MS = 2_000;
 const HEARTBEAT_STALE_MS = 45_000;
 const RECONNECT_BASE_MS = 1_000;
-const RECONNECT_MAX_MS = 5_000;
-const CONNECTING_STUCK_MS = 4_000;
-const NETWORK_PROBE_TIMEOUT_MS = 4_000;
+const RECONNECT_MAX_MS = 2_000;
+const CONNECTING_STUCK_MS = 2_000;
+const NETWORK_PROBE_TIMEOUT_MS = 3_000;
 let sessionAuthenticated = false;
 
 /** @typedef {'connecting' | 'connected' | 'unavailable'} ConnectionUiState */
@@ -127,7 +127,16 @@ class ConnectionManager {
       this.stop({ teardown: true });
     } else if (sessionAuthenticated) {
       this.intentionalStop = false;
-      if (!prev) this.prewarm();
+      this.networkConfirmedDown = false;
+      if (this.state !== 'connected') {
+        this.reconnectAttempt = 0;
+        this.clearReconnectTimer();
+        if (!prev || !getEcho()) {
+          this.prewarm();
+        } else {
+          this.ensureConnected().catch(() => {});
+        }
+      }
     }
     this.emit();
   }
@@ -288,6 +297,7 @@ class ConnectionManager {
       }
       this.armConnectingWatchdog();
       this.nudgeSocket({ force: false });
+      this.scheduleReconnect();
       return echo;
     })().finally(() => {
       this._connectPromise = null;
@@ -453,8 +463,8 @@ class ConnectionManager {
     this.connectingSince = Date.now();
     this.softReconnects += 1;
     // disconnect()+connect() often leaves pusher-js stuck in "connecting".
-    // After two soft tries, destroy Echo so channels can be re-subscribed.
-    if (this.softReconnects >= 2) {
+    // After one soft try, destroy Echo so channels can be re-subscribed cleanly.
+    if (this.softReconnects >= 1) {
       this.softReconnects = 0;
       this.rebuildTransport();
       return;
@@ -471,7 +481,7 @@ class ConnectionManager {
   rebuildTransport() {
     if (this.intentionalStop) return;
     const now = Date.now();
-    if (now - this.lastRebuildAt < 6000) {
+    if (now - this.lastRebuildAt < 2500) {
       this.scheduleReconnect();
       return;
     }
@@ -486,8 +496,13 @@ class ConnectionManager {
           try { teardownEcho(); } catch (e2) { /* noop */ }
           try { await initEcho({ force: true }); } catch (e3) { /* noop */ }
         }
-        this.bindPusher(getPusher());
+        const p = getPusher();
+        this.bindPusher(p);
         this.connectingSince = Date.now();
+        if (p?.connection?.state !== 'connected') {
+          this.armConnectingWatchdog();
+          this.scheduleReconnect();
+        }
         this.rebuildListeners.forEach((fn) => {
           try { fn(); } catch (e) { /* noop */ }
         });
@@ -661,6 +676,7 @@ class ConnectionManager {
     if (existingPusher?.connection?.state === 'connected') {
       this.bindPusher(existingPusher);
       this.applyPusherState('connected');
+      this.emit();
       return getEcho();
     }
 

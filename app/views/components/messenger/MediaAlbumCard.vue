@@ -289,7 +289,7 @@ export default {
         ? false
         : (encrypted || requiresBlobPlayback(remote, m)
           ? !!(cachedReady || hasBlobLocal || (this.ready[id] && this.localSrc[id]))
-          : !!(remote || local || this.ready[id] || (meta.url && isMediaDownloaded(meta.url))));
+          : !!(remote || local || this.ready[id] || (meta.url && isMediaDownloaded(meta.url, m))));
 
       let mediaUrl = uploading ? (local || remote) : (local || null);
       if (!placeholder && !encrypted && !requiresBlobPlayback(remote, m)) {
@@ -439,7 +439,7 @@ export default {
         const url = m?.meta?.url;
         if (!url) continue;
         try {
-          const obj = await getCachedBlobUrl(url);
+          const obj = await getCachedBlobUrl(url, m);
           if (obj) {
             this.localSrc = { ...this.localSrc, [id]: obj };
             this.ready = { ...this.ready, [id]: true };

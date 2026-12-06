@@ -1,19 +1,21 @@
 <template>
     <article
-        class="group relative flex flex-col overflow-hidden rounded-2xl border border-gray-200/80 bg-white transition-all duration-300 hover:border-amber-300/60 hover:shadow-lg hover:shadow-amber-500/5 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-amber-500/25"
+        class="group relative flex flex-col rounded-2xl border border-gray-200/80 bg-white transition-all duration-300 hover:z-30 focus-within:z-50 hover:border-amber-300/60 hover:shadow-lg hover:shadow-amber-500/5 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-amber-500/25"
+        :class="{ 'z-50': menuOpen }"
     >
-        <div
-            class="h-1 transition-colors"
-            :class="isIssued ? 'bg-gradient-to-l from-emerald-400 via-emerald-300 to-emerald-200/60' : 'bg-gradient-to-l from-amber-400 via-amber-300 to-amber-200/60'"
-        />
 
-        <!-- Certificate preview -->
+        <!-- Certificate / Course Poster Preview -->
         <div class="relative px-3 pt-3 pb-0">
-            <div class="relative h-36 rounded-xl bg-gradient-to-br from-gray-100 to-gray-50 dark:from-gray-800 dark:to-gray-900 ring-1 ring-gray-200/60 dark:ring-gray-700/60 overflow-hidden flex items-center justify-center">
-                <div class="absolute inset-0 cert-preview-shimmer opacity-40 pointer-events-none" />
-
+            <div class="relative h-36 rounded-xl bg-gray-100 dark:bg-gray-800 ring-1 ring-gray-200/60 dark:ring-gray-700/60 overflow-hidden flex items-center justify-center">
                 <img
-                    v-if="templatePreviewUrl"
+                    v-if="item.course?.poster"
+                    :src="item.course.poster"
+                    :alt="displayCourseTitle"
+                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    onerror="this.style.display='none'"
+                />
+                <img
+                    v-else-if="templatePreviewUrl"
                     :src="templatePreviewUrl"
                     :alt="item.template?.name || 'قالب گواهینامه'"
                     class="relative z-[1] max-h-[7.5rem] max-w-[88%] w-auto object-contain rounded shadow-md ring-1 ring-gray-200/50 dark:ring-gray-700/50 bg-white dark:bg-gray-900 transition-transform duration-500 group-hover:scale-[1.02]"
@@ -21,7 +23,7 @@
                 />
                 <div
                     v-else
-                    class="relative z-[1] rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 bg-white/90 dark:bg-gray-900/70 flex flex-col items-center justify-center gap-1.5 p-3 shadow-sm w-28 h-20"
+                    class="relative z-[1] rounded-lg border border-dashed border-gray-300 dark:border-gray-600 bg-white/90 dark:bg-gray-900/70 flex flex-col items-center justify-center gap-1.5 p-3 shadow-sm w-28 h-20"
                 >
                     <div class="w-8 h-1 rounded-full bg-amber-400"></div>
                     <div class="w-16 h-1.5 rounded bg-gray-200 dark:bg-gray-700"></div>
@@ -29,17 +31,31 @@
                     <div class="w-6 h-6 rounded-full bg-gray-100 dark:bg-gray-800 ring-2 ring-amber-400/30 mt-0.5"></div>
                 </div>
 
-                <!-- Issued stamp animation -->
-                <div
-                    v-if="isIssued"
-                    class="absolute inset-0 z-10 flex items-center justify-center pointer-events-none"
-                >
-                    <div class="cert-issued-stamp">
-                        <div class="cert-issued-stamp-inner">
+                <!-- Status stamp on preview -->
+                <div class="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+                    <div v-if="isRevoked" class="cert-issued-stamp">
+                        <div class="cert-stamp-inner cert-stamp-inner--revoked">
+                            <svg class="w-7 h-7 text-rose-600/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                            <span class="text-[10px] font-black tracking-wider text-rose-700/90 mt-0.5">رد شده</span>
+                        </div>
+                    </div>
+                    <div v-else-if="isIssued" class="cert-issued-stamp">
+                        <div class="cert-stamp-inner cert-stamp-inner--issued">
                             <svg class="w-8 h-8 text-emerald-600/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                             </svg>
                             <span class="text-[10px] font-black tracking-wider text-emerald-700/90 mt-0.5">صادر شده</span>
+                        </div>
+                    </div>
+                    <div v-else class="cert-issued-stamp">
+                        <div class="cert-stamp-inner cert-stamp-inner--pending">
+                            <svg class="w-7 h-7 text-orange-600/90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                                <circle cx="12" cy="12" r="9" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                            </svg>
+                            <span class="text-[10px] font-black tracking-wider text-orange-700/90 mt-0.5">در حال انتظار</span>
                         </div>
                     </div>
                 </div>
@@ -54,11 +70,11 @@
 
                 <span
                     class="absolute top-2 end-2 z-20 text-[10px] font-bold px-2 py-0.5 rounded-lg backdrop-blur-sm shadow-sm"
-                    :class="isIssued
-                        ? 'bg-emerald-500/90 text-white'
-                        : 'bg-amber-400/90 text-gray-900'"
+                    :class="isRevoked
+                        ? 'bg-rose-500/95 text-white'
+                        : (isIssued ? 'bg-emerald-500/95 text-white' : 'bg-orange-500/95 text-white')"
                 >
-                    {{ isIssued ? 'صادر شده' : 'در انتظار' }}
+                    {{ isRevoked ? 'رد شده' : (isIssued ? 'صادر شده' : 'در حال انتظار') }}
                 </span>
 
                 <span
@@ -92,40 +108,50 @@
                     </h3>
                     <p class="text-[10px] text-gray-500 dark:text-gray-400 line-clamp-1">{{ item.user?.email || '—' }}</p>
                 </div>
-                <div class="shrink-0" @click.stop>
-                    <Popover class="relative flex items-center justify-center">
-                        <PopoverOverlay class="fixed inset-0 z-20 bg-black opacity-30" />
-                        <PopoverButton class="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 focus:outline-none group-focus-within:z-30 dark:hover:bg-gray-800 dark:hover:text-gray-200">
-                            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="currentColor">
-                                <path d="M9.5 13a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0" />
-                            </svg>
-                        </PopoverButton>
-                        <transition
-                            enter-active-class="transition duration-200 ease-out"
-                            enter-from-class="translate-y-1 opacity-0"
-                            enter-to-class="translate-y-0 opacity-100"
-                            leave-active-class="transition duration-150 ease-in"
-                            leave-from-class="translate-y-0 opacity-100"
-                            leave-to-class="translate-y-1 opacity-0"
+                <div class="shrink-0 relative" ref="menuRoot" @click.stop>
+                    <button
+                        type="button"
+                        @click.stop="toggleMenu"
+                        class="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 focus:outline-none dark:hover:bg-gray-800 dark:hover:text-gray-200 cursor-pointer"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M9.5 13a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0" />
+                        </svg>
+                    </button>
+                    <transition
+                        enter-active-class="transition duration-150 ease-out"
+                        enter-from-class="translate-y-1 opacity-0"
+                        enter-to-class="translate-y-0 opacity-100"
+                        leave-active-class="transition duration-100 ease-in"
+                        leave-from-class="translate-y-0 opacity-100"
+                        leave-to-class="translate-y-1 opacity-0"
+                    >
+                        <div
+                            v-if="menuOpen"
+                            class="absolute top-full end-0 z-[100] mt-2 flex w-max min-w-[9rem] flex-col rounded-xl border border-gray-200/80 dark:border-gray-700/80 bg-white p-1.5 text-start shadow-xl dark:bg-gray-900"
                         >
-                            <PopoverPanel class="absolute top-full end-0 z-30 mt-2 flex w-max min-w-[8.5rem] flex-col rounded-lg bg-white p-2 text-start shadow-lg dark:bg-gray-900">
-                                <ul class="text-xs font-semibold text-gray-700 dark:text-gray-200">
-                                    <li>
-                                        <button type="button" class="block w-full px-4 py-2 text-start hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white" @click="$emit('details', item.uuid)">جزئیات</button>
-                                    </li>
-                                    <li v-if="!isIssued">
-                                        <button type="button" class="block w-full px-4 py-2 text-start hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white" @click="$emit('issue', item.uuid)">صدور گواهینامه</button>
-                                    </li>
-                                    <li>
-                                        <button type="button" class="block w-full px-4 py-2 text-start hover:rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white" @click="$emit('edit', item)">ویرایش</button>
-                                    </li>
-                                    <li>
-                                        <button type="button" class="block w-full px-4 py-2 text-start text-red-500 hover:rounded-lg hover:bg-gray-100 dark:text-red-400 dark:hover:bg-gray-600" @click="$emit('delete', item.uuid)">حذف</button>
-                                    </li>
-                                </ul>
-                            </PopoverPanel>
-                        </transition>
-                    </Popover>
+                            <ul class="text-xs font-semibold text-gray-700 dark:text-gray-200">
+                                <li>
+                                    <button type="button" class="block w-full px-3.5 py-2 text-start rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer" @click.stop="triggerAction('details', item.uuid)">جزئیات</button>
+                                </li>
+                                <li v-if="isIssued">
+                                    <button type="button" class="block w-full px-3.5 py-2 text-start rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer" @click.stop="triggerAction('preview', item)">نمایش و دانلود</button>
+                                </li>
+                                <li v-if="!isIssued">
+                                    <button type="button" class="block w-full px-3.5 py-2 text-start rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer" @click.stop="triggerAction('issue', item.uuid)">{{ isRevoked ? 'صدور مجدد' : 'تایید و صدور' }}</button>
+                                </li>
+                                <li v-if="!isRevoked">
+                                    <button type="button" class="block w-full px-3.5 py-2 text-start rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer" @click.stop="triggerAction('revoke', item.uuid)">لغو گواهینامه</button>
+                                </li>
+                                <li>
+                                    <button type="button" class="block w-full px-3.5 py-2 text-start rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer" @click.stop="triggerAction('edit', item)">ویرایش</button>
+                                </li>
+                                <li>
+                                    <button type="button" class="block w-full px-3.5 py-2 text-start text-red-500 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer" @click.stop="triggerAction('delete', item.uuid)">حذف</button>
+                                </li>
+                            </ul>
+                        </div>
+                    </transition>
                 </div>
             </div>
 
@@ -153,19 +179,26 @@
 
 <script>
 import AdminBulkCheckbox from '@/views/components/admin/AdminBulkCheckbox.vue';
-import { Popover, PopoverButton, PopoverPanel, PopoverOverlay } from '@headlessui/vue';
 import { formatCertificateDuration } from '@/utils/certificateDisplay';
 
 export default {
-    components: { AdminBulkCheckbox, Popover, PopoverButton, PopoverPanel, PopoverOverlay },
+    components: { AdminBulkCheckbox },
     props: {
         item: { type: Object, required: true },
         selectedIds: { type: Array, required: true },
     },
-    emits: ['update:selectedIds', 'details', 'issue', 'edit', 'delete'],
+    emits: ['update:selectedIds', 'details', 'preview', 'issue', 'revoke', 'edit', 'delete'],
+    data() {
+        return {
+            menuOpen: false,
+        };
+    },
     computed: {
+        isRevoked() {
+            return this.item.status === 'revoked';
+        },
         isIssued() {
-            return !!this.item.issued_at;
+            return !!this.item.issued_at && !this.isRevoked;
         },
         templatePreviewUrl() {
             return this.item.template?.background_image_url || null;
@@ -185,7 +218,25 @@ export default {
             return (name[0] || '?').toUpperCase();
         },
     },
+    mounted() {
+        document.addEventListener('click', this.onOutsideClick);
+    },
+    beforeUnmount() {
+        document.removeEventListener('click', this.onOutsideClick);
+    },
     methods: {
+        toggleMenu() {
+            this.menuOpen = !this.menuOpen;
+        },
+        onOutsideClick(e) {
+            if (this.menuOpen && this.$refs.menuRoot && !this.$refs.menuRoot.contains(e.target)) {
+                this.menuOpen = false;
+            }
+        },
+        triggerAction(eventName, payload) {
+            this.menuOpen = false;
+            this.$emit(eventName, payload);
+        },
         formatDuration(minutes) {
             return formatCertificateDuration(minutes, 'fa');
         },
@@ -220,7 +271,7 @@ export default {
     animation: cert-stamp-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
-.cert-issued-stamp-inner {
+.cert-stamp-inner {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -228,12 +279,25 @@ export default {
     width: 5.5rem;
     height: 5.5rem;
     border-radius: 9999px;
-    border: 3px solid rgba(16, 185, 129, 0.55);
-    background: rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.86);
     backdrop-filter: blur(4px);
     transform: rotate(-12deg);
-    box-shadow: 0 4px 20px rgba(16, 185, 129, 0.25);
     animation: cert-stamp-pulse 2.5s ease-in-out 0.8s infinite;
+}
+
+.cert-stamp-inner--issued {
+    border: 3px solid rgba(16, 185, 129, 0.55);
+    box-shadow: 0 4px 20px rgba(16, 185, 129, 0.25);
+}
+
+.cert-stamp-inner--pending {
+    border: 3px solid rgba(249, 115, 22, 0.55);
+    box-shadow: 0 4px 20px rgba(249, 115, 22, 0.22);
+}
+
+.cert-stamp-inner--revoked {
+    border: 3px solid rgba(244, 63, 94, 0.55);
+    box-shadow: 0 4px 20px rgba(244, 63, 94, 0.22);
 }
 
 @keyframes cert-shimmer {

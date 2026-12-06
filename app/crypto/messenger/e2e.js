@@ -149,10 +149,10 @@ function applyDecryptedPayload(message, payload) {
       width: message.meta?.width ?? payload.w ?? null,
       height: message.meta?.height ?? payload.h ?? null,
       duration: message.meta?.duration ?? payload.duration ?? null,
-      encrypted: true,
+      encrypted: message.meta?.encrypted === false ? false : (payload.enc === false ? false : true),
     };
-    out._mediaKey = payload.mk || null;
-    out._mediaIv = payload.miv || null;
+    out._mediaKey = payload.mk || message.meta?.media_key || null;
+    out._mediaIv = payload.miv || message.meta?.media_iv || null;
   } else {
     out.body = payload.c ?? '';
     if (payload.m) out.meta = { ...(message.meta || {}), ...payload.m };
@@ -213,11 +213,13 @@ export async function encryptOutgoingMediaEnvelope(conversationId, type, {
   const allowMint = options.allowMint !== false;
   const { keyBytes, kid } = await ensureConversationKey(conversationId, { allowMint });
   const senderDeviceId = await senderDeviceIdOrThrow();
+  const hasFileKey = !!(fileKey?.mkB64 && fileKey?.mivB64);
   const payload = {
     t: type,
     c: caption || '',
-    mk: fileKey.mkB64,
-    miv: fileKey.mivB64,
+    mk: fileKey?.mkB64 || null,
+    miv: fileKey?.mivB64 || null,
+    enc: hasFileKey,
     name,
     mime,
   };
@@ -515,12 +517,18 @@ export async function decryptIncomingMessage(message, options = {}) {
   }
 }
 
-function isStillLockedEncrypted(message) {
+function isSelfLockedEncrypted(message) {
   if (!message?.is_encrypted) return false;
   if (message._e2e_decrypted && !message._e2e_locked && !message._decryptFailed) {
     return message.body === LOCKED_PLACEHOLDER;
   }
   return true;
+}
+
+function isStillLockedEncrypted(message) {
+  if (isSelfLockedEncrypted(message)) return true;
+  if (message?.reply_to && isSelfLockedEncrypted(message.reply_to)) return true;
+  return false;
 }
 
 /** Decrypt an array of messages. Local IndexedDB keys first; network only for leftovers. */
@@ -530,6 +538,9 @@ export async function decryptMessages(messages, fallbackConversationId = null) {
   const convIds = new Set();
   stamped.forEach((m) => {
     if (m?.is_encrypted && m.conversation_id != null) convIds.add(String(m.conversation_id));
+    if (m?.reply_to?.is_encrypted && (m.reply_to.conversation_id ?? m.conversation_id) != null) {
+      convIds.add(String(m.reply_to.conversation_id ?? m.conversation_id));
+    }
   });
   if (!convIds.size && fallbackConversationId != null) {
     convIds.add(String(fallbackConversationId));

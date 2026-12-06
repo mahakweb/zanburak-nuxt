@@ -156,13 +156,15 @@ export async function fetchAuthenticatedMedia(url, message = null, onProgress = 
 
   if (signal?.aborted) throw new DOMException('Download cancelled', 'AbortError');
 
-  if (message && (message.is_encrypted || message.meta?.encrypted) && message._mediaKey && message._mediaIv) {
+  const mediaKey = message?._mediaKey || message?.meta?.media_key || null;
+  const mediaIv = message?._mediaIv || message?.meta?.media_iv || null;
+  if (message && (message.is_encrypted || message.meta?.encrypted) && message.meta?.encrypted !== false && mediaKey && mediaIv) {
     if (onProgress) onProgress(0.92);
     const { decryptFile } = await import('./e2e');
     blob = await decryptFile(
       blob,
-      message._mediaKey,
-      message._mediaIv,
+      mediaKey,
+      mediaIv,
       message.meta?.mime || 'application/octet-stream',
     );
   }

@@ -110,7 +110,7 @@
           @canplay="streamBuffering = false"
         />
         <span class="media-play-btn" aria-hidden="true">
-          <SolarIcon name="play" class="w-6 h-6 ms-0.5" />
+          <SolarIcon name="play" class="w-5 h-5 ms-0.5" />
         </span>
         <span v-if="durationLabel" class="media-duration-badge">{{ durationLabel }}</span>
         <span v-if="streamBuffering" class="media-buffer-badge">{{ $t('messenger.mediaBuffering') }}</span>
@@ -187,7 +187,7 @@
           class="media-play-btn"
           aria-hidden="true"
         >
-          <SolarIcon name="play" class="w-6 h-6 ms-0.5" />
+          <SolarIcon name="play" class="w-5 h-5 ms-0.5" />
         </span>
         <button
           v-if="!isUploading && !isAnimation && !downloaded && !downloading"
@@ -249,37 +249,15 @@
             @cancel="onCancelUpload"
           />
           <UploadProgressRing
-            v-else-if="downloading"
-            :percent="downloadPercent"
+            v-else-if="downloading || isThisBuffering"
+            :percent="downloading ? downloadPercent : 0"
             size="sm"
             cancelable
             :cancel-label="$t('messenger.cancel')"
             @cancel="onCancelDownload"
           />
-          <svg
-            v-else-if="downloadPaused"
-            class="vplay-ico"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M8 5.14v13.72L19 12 8 5.14z" />
-          </svg>
-          <svg v-else-if="!downloaded || loadFailed" class="vplay-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 5v9.5" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" />
-            <path d="M8.6 11.2L12 14.6l3.4-3.4" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M6.5 18.5h11" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" />
-          </svg>
-          <!-- Playing: soft equalizer (tap to pause) -->
-          <span v-else-if="isThisPlaying" class="vplay-eq" aria-hidden="true">
-            <i /><i /><i /><i />
-          </span>
-          <svg v-else class="vplay-ico is-play" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M10.05 6.9a1.35 1.35 0 00-2.05 1.15v8a1.35 1.35 0 002.05 1.15l6.7-4a1.35 1.35 0 000-2.3l-6.7-4z"
-            />
-          </svg>
+          <SolarIcon v-else-if="isThisPlaying" name="pause" class="vplay-ico w-5 h-5" />
+          <SolarIcon v-else name="play" class="vplay-ico w-5 h-5 ms-0.5" />
         </span>
       </button>
 
@@ -334,7 +312,7 @@
           type="button"
           class="tg-play music-play"
           :class="{
-            'has-cover': !!resolvedCover,
+            'has-cover': !!(resolvedCover && !coverFailed),
             'is-dl': !downloaded && !isUploading && !loadFailed,
             'is-err': loadFailed,
             'is-up': isUploading,
@@ -344,8 +322,8 @@
           :aria-label="isUploading ? `${uploadPercent}%` : (loadFailed ? $t('messenger.mediaDownloadFailed') : (downloaded ? (isThisPlaying ? 'pause' : 'play') : $t('messenger.download')))"
           @click.stop.prevent="onVoicePrimary"
         >
-          <span v-if="resolvedCover" class="music-play-art" aria-hidden="true">
-            <img :src="resolvedCover" alt="" draggable="false" />
+          <span v-if="resolvedCover && !coverFailed" class="music-play-art" aria-hidden="true">
+            <img :src="resolvedCover" alt="" draggable="false" @error="coverFailed = true" />
             <span class="music-play-veil" />
           </span>
           <UploadProgressRing
@@ -356,32 +334,20 @@
             :cancel-label="$t('messenger.cancelUpload')"
             @cancel="onCancelUpload"
           />
-          <template v-else-if="downloading || !downloaded || loadFailed">
+          <template v-else-if="downloading || isThisBuffering || !downloaded || loadFailed">
             <UploadProgressRing
-              v-if="downloading"
-              :percent="downloadPercent"
+              v-if="downloading || isThisBuffering"
+              :percent="downloading ? downloadPercent : 0"
               size="sm"
               cancelable
               :cancel-label="$t('messenger.cancel')"
               @cancel="onCancelDownload"
             />
-            <svg v-else-if="downloadPaused" class="tg-ico tg-ico-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M9.35 6.55c0-1.28 1.38-2.08 2.48-1.44l7.55 4.42a1.66 1.66 0 010 2.88l-7.55 4.42c-1.1.64-2.48-.16-2.48-1.44V6.55z" />
-            </svg>
-            <svg v-else class="tg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 4v11" />
-              <path d="M8.2 11.2L12 15l3.8-3.8" />
-              <path d="M5.5 19.5h13" />
-            </svg>
+            <SolarIcon v-else name="play" class="tg-ico w-5 h-5 ms-0.5" />
           </template>
           <template v-else>
-            <svg v-if="!isThisPlaying" class="tg-ico tg-ico-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M9.35 6.55c0-1.28 1.38-2.08 2.48-1.44l7.55 4.42a1.66 1.66 0 010 2.88l-7.55 4.42c-1.1.64-2.48-.16-2.48-1.44V6.55z" />
-            </svg>
-            <svg v-else class="tg-ico tg-ico-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6.6" y="6.2" width="3.7" height="11.6" rx="1.85" />
-              <rect x="13.7" y="6.2" width="3.7" height="11.6" rx="1.85" />
-            </svg>
+            <SolarIcon v-if="!isThisPlaying" name="play" class="tg-ico w-5 h-5 ms-0.5" />
+            <SolarIcon v-else name="pause" class="tg-ico w-5 h-5" />
           </template>
         </button>
       </div>
@@ -405,22 +371,21 @@
           </button>
         </div>
         <div class="music-mid">
-          <div v-if="!showMusicWave" class="music-artist truncate">{{ songArtist || extLabel }}</div>
           <div
-            v-else
-            class="music-wave"
-            :class="{ 'is-scrubbing': waveScrubbing }"
+            v-if="showMusicWave"
+            class="music-seek"
+            :class="{ 'is-locked': !downloaded || isUploading, 'is-scrubbing': waveScrubbing }"
             data-media-interactive
             @pointerdown.stop.prevent="onWavePointerDown"
             @click.stop.prevent="onWaveClick"
           >
-            <span
-              v-for="(p, i) in peaks"
-              :key="i"
-              class="music-bar"
-              :class="{ played: (i / Math.max(peaks.length, 1)) < waveProgress }"
-              :style="{ height: `${Math.round(22 + p * 78)}%` }"
-            />
+            <div class="music-seek-track">
+              <div class="music-seek-fill" :style="{ width: `${waveProgress * 100}%` }" />
+              <span class="music-seek-thumb" :style="{ left: `${waveProgress * 100}%` }" />
+            </div>
+          </div>
+          <div v-else class="music-artist truncate">
+            {{ songArtist || sizeLabel || extLabel }}
           </div>
         </div>
         <div class="music-meta">
@@ -489,6 +454,7 @@ import {
   seekMediaPlayerRatio,
   subscribeMediaPlayer,
   toggleMediaPlayer,
+  setMediaPlayerBuffering,
   setMediaPlayerDownloadProgress,
 } from './mediaPlayer';
 import UploadProgressRing from './UploadProgressRing.vue';
@@ -534,8 +500,10 @@ export default {
       /** Keep showing blob only while upload is in flight / remote not ready. */
       forceLocalPreview: false,
       extractedCover: null,
-      peaks: Array.from({ length: 72 }, (_, i) => 0.18 + ((i * 17) % 11) / 14),
+      coverFailed: false,
+      peaks: Array.from({ length: 48 }, (_, i) => 0.2 + ((i * 17) % 11) / 14),
       playerPlaying: false,
+      playerBuffering: false,
       playerCurrent: 0,
       playerDuration: 0,
       coverWasPlaying: false,
@@ -714,8 +682,11 @@ export default {
       }
       return base;
     },
+    isThisBuffering() {
+      return this.musicSessionOpen && this.playerBuffering;
+    },
     isThisPlaying() {
-      return this.playerPlaying && this.musicSessionOpen;
+      return this.playerPlaying && this.musicSessionOpen && !this.playerBuffering && !this.downloading;
     },
     showMusicWave() {
       // Wave while this track's mini-player session is open (playing or paused).
@@ -787,6 +758,9 @@ export default {
     remoteUrl(url) {
       this.bindDownloadSubscription(url);
     },
+    resolvedCover() {
+      this.coverFailed = false;
+    },
   },
   mounted() {
     this.unsub = subscribeMediaPlayer((s) => {
@@ -798,14 +772,20 @@ export default {
       if (!mine) {
         this.musicSessionOpen = false;
         this.playerPlaying = false;
+        this.playerBuffering = false;
         this.playerCurrent = 0;
         this.playerDuration = Number(this.meta.duration) || 0;
         this.coverWasPlaying = false;
+        if (!this.waveScrubbing) {
+          this.heldSeekRatio = null;
+          this.scrubRatio = null;
+        }
         return;
       }
 
       this.musicSessionOpen = true;
       this.playerPlaying = !!s.playing;
+      this.playerBuffering = !!s.buffering;
       this.playerCurrent = s.current || 0;
       this.playerDuration = s.duration || Number(this.meta.duration) || 0;
       if (s.playing) this.coverWasPlaying = true;
@@ -967,9 +947,9 @@ export default {
         return;
       }
 
-      // Prefer cached plaintext blob for any auth/E2E URL.
-      if (needsBlob || isMediaDownloaded(url)) {
-        const cached = await getCachedBlobUrl(url);
+      // Prefer cached plaintext blob for any auth/E2E URL (shared across forwards via media_id).
+      if (needsBlob || isMediaDownloaded(url, this.message)) {
+        const cached = await getCachedBlobUrl(url, this.message);
         if (cached) {
           this.forceLocalPreview = false;
           this.playSrc = cached;
@@ -992,11 +972,11 @@ export default {
           if (remote) {
             // Prefer an already-cached blob; never kick off a network download
             // unless auto-download is enabled for this media type.
-            getCachedBlobUrl(remote).then((cached) => {
+            getCachedBlobUrl(remote, this.message).then((cached) => {
               this.forceLocalPreview = false;
               if (cached) {
                 this.playSrc = cached;
-                markMediaDownloaded(remote);
+                markMediaDownloaded(remote, this.message);
               } else if (this.shouldAutoFetch && needsBlob) {
                 downloadMedia(remote, { message: this.message }).then((res) => {
                   if (res?.blobUrl) {
@@ -1049,17 +1029,17 @@ export default {
         )) {
           this.forceLocalPreview = false;
           if (!String(this.playSrc).startsWith('blob:')) {
-            getCachedBlobUrl(url).then((cached) => {
+            getCachedBlobUrl(url, this.message).then((cached) => {
               if (cached) this.playSrc = cached;
             }).catch(() => {});
           }
           return;
         }
-        const cached = (await getCachedBlobUrl(url)) || null;
+        const cached = (await getCachedBlobUrl(url, this.message)) || null;
         this.forceLocalPreview = false;
         this.playSrc = cached || url || local || this.playSrc;
         this.downloaded = true;
-        if (url && !String(url).startsWith('blob:')) markMediaDownloaded(url);
+        if (url && !String(url).startsWith('blob:')) markMediaDownloaded(url, this.message);
         this.loadPeaks(this.playSrc);
         this.ensureCover(this.playSrc || url);
         return;
@@ -1128,7 +1108,7 @@ export default {
     },
     async loadPeaks(src) {
       if ((this.type !== 'voice' && this.type !== 'audio') || !src) return;
-      const bars = this.type === 'audio' ? 64 : 72;
+      const bars = 48;
       const peaks = await analyzeWaveform(src, bars);
       if (peaks?.length) this.peaks = peaks;
     },
@@ -1224,9 +1204,10 @@ export default {
     },
     onCancelDownload() {
       const url = this.remoteUrl;
-      if (!url && !this.downloading) return;
+      if (!url && !this.downloading && !this.isThisBuffering) return;
       this.downloadGeneration += 1;
       if (url) cancelMediaDownload(url, { persist: true });
+      if (this.isThisBuffering) setMediaPlayerBuffering(false);
       this.downloading = false;
       this.downloadPaused = false;
       this.downloadPercent = 0;
@@ -1261,8 +1242,10 @@ export default {
         if (res?.blobUrl) {
           this.playSrc = res.blobUrl;
           this.downloaded = true;
+          this.downloading = false;
           this.loadPeaks(this.playSrc);
           this.ensureCover(this.playSrc);
+          this.startPlayback();
         }
       }).catch((e) => {
         if (gen !== this.downloadGeneration) return;
@@ -1313,8 +1296,8 @@ export default {
         this.onCancelUpload();
         return;
       }
-      // Stop / cancel in-flight download (Telegram: tap stop on ring).
-      if (this.downloading) {
+      // Stop / cancel in-flight download or buffering (Telegram: tap stop on ring).
+      if (this.downloading || this.isThisBuffering) {
         this.onCancelDownload();
         return;
       }
@@ -1443,8 +1426,12 @@ export default {
         : this.ratioFromEvent(e, this.waveRectEl);
       this.unbindWavePointer();
       if (!didScrub) {
-        // Plain tap on the wave → play / pause (Telegram).
         this.scrubRatio = null;
+        if (this.type === 'audio' && this.musicSessionOpen) {
+          this.seekToRatio(ratio, { startIfNeeded: false });
+          return;
+        }
+        // Plain tap on the wave → play / pause (Telegram).
         this.onVoicePrimary();
         return;
       }
@@ -1584,12 +1571,12 @@ export default {
 }
 .media-menu-btn {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 6px;
+  right: 6px;
   left: auto;
   z-index: 4;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1718,8 +1705,8 @@ export default {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -1964,11 +1951,11 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 244px;
+  width: 248px;
   max-width: 100%;
   min-width: 0;
   color: inherit;
-  overflow: visible;
+  overflow: hidden;
 }
 
 /* Custom voice play orb */
@@ -2130,17 +2117,18 @@ export default {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 1.5px;
   height: 26px;
   width: 100%;
+  overflow: hidden;
   cursor: pointer;
   touch-action: none;
   user-select: none;
 }
 .voice-bar {
   flex: 1 1 0;
-  min-width: 1.5px;
-  max-width: 2.25px;
+  min-width: 0;
+  max-width: 2.5px;
   border-radius: 999px;
   /* Incoming / light bubble — muted black so bars read on white / slate-100 */
   background: rgba(15, 23, 42, 0.42);
@@ -2217,9 +2205,11 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 256px;
+  max-width: 100%;
   min-width: 0;
   color: inherit;
-  overflow: visible;
+  overflow: hidden;
 }
 .music-play-wrap {
   width: 50px;
@@ -2346,24 +2336,95 @@ export default {
 .dark .media-card--audio.is-mine .music-artist {
   color: rgba(255, 255, 255, 0.55);
 }
+.music-seek {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 20px;
+  padding-inline: 5px;
+  box-sizing: border-box;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.music-seek.is-locked {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.music-seek-track {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.16);
+  transition: height 0.14s ease;
+}
+.music-seek:hover .music-seek-track,
+.music-seek.is-scrubbing .music-seek-track {
+  height: 4px;
+}
+.dark .music-seek-track {
+  background: rgba(226, 232, 240, 0.22);
+}
+.dark .media-card--audio.is-mine .music-seek-track {
+  background: rgba(255, 255, 255, 0.22);
+}
+.music-seek-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #3390ec;
+  transition: width 0.08s linear;
+}
+.dark .music-seek-fill {
+  background: #6ab2f2;
+}
+.music-seek.is-scrubbing .music-seek-fill {
+  transition: none;
+}
+.music-seek-thumb {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #3390ec;
+  transform: translate(-50%, -50%) scale(0.85);
+  transition: transform 0.14s ease, left 0.08s linear;
+  pointer-events: none;
+}
+.dark .music-seek-thumb {
+  background: #6ab2f2;
+}
+.music-seek:hover .music-seek-thumb,
+.music-seek.is-scrubbing .music-seek-thumb {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+.music-seek.is-scrubbing .music-seek-thumb {
+  transition: transform 0.14s ease;
+}
 .music-wave {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 1.25px;
+  gap: 1.5px;
   height: 20px;
   width: 100%;
+  overflow: hidden;
   cursor: pointer;
   touch-action: none;
   user-select: none;
 }
 .music-bar {
-  flex: 1;
-  min-width: 2px;
-  max-width: 3px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 2.75px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.42);
   transition: background-color 0.1s ease;
+}
+.music-wave.is-locked .music-bar {
+  opacity: 0.55;
 }
 .music-bar.played {
   background: #1a7ad9;

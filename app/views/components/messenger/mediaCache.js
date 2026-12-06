@@ -35,12 +35,23 @@ function openDb() {
   return dbPromise;
 }
 
+function canonicalMediaKey(message = null) {
+  if (!message || typeof message !== 'object') return null;
+  const uuid = message.meta?.media_uuid || message.media_uuid;
+  if (uuid && typeof uuid === 'string') return `media_uuid:${uuid}`;
+  const mid = Number(message.media_id ?? message.meta?.media_id);
+  if (Number.isFinite(mid) && mid > 0) return `media_id:${mid}`;
+  return null;
+}
+
 function flagKey(url) {
   return FLAG_PREFIX + String(url || '');
 }
 
 export function isEncryptedMediaMessage(message) {
-  return !!(message && (message.is_encrypted || message.meta?.encrypted));
+  if (!message) return false;
+  if (message.meta?.encrypted === false) return false;
+  return !!(message.is_encrypted || message.meta?.encrypted);
 }
 
 export function isAuthMediaUrl(url) {
@@ -52,30 +63,31 @@ export function requiresBlobPlayback(url, message = null) {
   return isAuthMediaUrl(url) || isEncryptedMediaMessage(message);
 }
 
-export function isMediaDownloaded(url) {
-  if (!url) return false;
+export function isMediaDownloaded(url, message = null) {
+  const canon = canonicalMediaKey(message);
   try {
+    if (canon && localStorage.getItem(flagKey(canon)) === '1') return true;
+    if (!url) return false;
     return localStorage.getItem(flagKey(url)) === '1';
   } catch (e) {
     return false;
   }
 }
 
-export function markMediaDownloaded(url) {
-  if (!url) return;
+export function markMediaDownloaded(url, message = null) {
+  const canon = canonicalMediaKey(message);
+  if (!url && !canon) return;
   try {
-    localStorage.setItem(flagKey(url), '1');
+    if (canon) localStorage.setItem(flagKey(canon), '1');
+    if (url) localStorage.setItem(flagKey(url), '1');
   } catch (e) { /* quota */ }
 }
 
-export async function getCachedBlob(url) {
-  if (!url) return null;
-  const db = await openDb();
-  if (!db) return null;
+function readCachedByKey(db, key) {
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE, 'readonly');
-      const req = tx.objectStore(STORE).get(url);
+      const req = tx.objectStore(STORE).get(key);
       req.onsuccess = () => {
         const row = req.result;
         resolve(row?.blob instanceof Blob ? row.blob : null);
@@ -87,19 +99,38 @@ export async function getCachedBlob(url) {
   });
 }
 
-export async function getCachedBlobUrl(url) {
-  const blob = await getCachedBlob(url);
+export async function getCachedBlob(url, message = null) {
+  const canon = canonicalMediaKey(message);
+  if (!url && !canon) return null;
+  const db = await openDb();
+  if (!db) return null;
+  if (canon) {
+    const byCanon = await readCachedByKey(db, canon);
+    if (byCanon) return byCanon;
+  }
+  return url ? readCachedByKey(db, url) : null;
+}
+
+export async function getCachedBlobUrl(url, message = null) {
+  const blob = await getCachedBlob(url, message);
   return blob ? URL.createObjectURL(blob) : null;
 }
 
-export async function putCachedBlob(url, blob) {
+export async function putCachedBlob(url, blob, message = null) {
+  const canon = canonicalMediaKey(message);
   const db = await openDb();
-  if (!db || !(blob instanceof Blob)) return false;
+  if (!db || !(blob instanceof Blob) || (!url && !canon)) return false;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction([STORE, PARTIAL_STORE], 'readwrite');
-      tx.objectStore(STORE).put({ key: url, blob, savedAt: Date.now(), size: blob.size });
-      try { tx.objectStore(PARTIAL_STORE).delete(url); } catch (e) { /* noop */ }
+      const now = Date.now();
+      if (canon) {
+        tx.objectStore(STORE).put({ key: canon, blob, savedAt: now, size: blob.size });
+      }
+      if (url) {
+        tx.objectStore(STORE).put({ key: url, blob, savedAt: now, size: blob.size });
+        try { tx.objectStore(PARTIAL_STORE).delete(url); } catch (e) { /* noop */ }
+      }
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
     } catch (e) {
@@ -218,9 +249,9 @@ export async function downloadMedia(url, {
 } = {}) {
   if (!url) throw new Error('Missing media url');
 
-  const existing = await getCachedBlobUrl(url);
+  const existing = await getCachedBlobUrl(url, message);
   if (existing) {
-    markMediaDownloaded(url);
+    markMediaDownloaded(url, message);
     return { blobUrl: existing, remoteUrl: url, streaming: false, mode: 'cache', complete: true };
   }
 
@@ -244,17 +275,17 @@ export async function downloadMedia(url, {
     const needsAuth = requiresBlobPlayback(url, message);
     if (needsAuth || missing) throw e;
     // Public CDN soft-fallback (legacy): mark and return remote.
-    markMediaDownloaded(url);
+    markMediaDownloaded(url, message);
     return { blobUrl: null, remoteUrl: url, streaming: false };
   }
 }
 
 /** Sender already has the file locally — mark downloaded + optionally cache. */
-export async function seedLocalMedia(url, blobOrFile) {
-  if (!url) return;
-  markMediaDownloaded(url);
+export async function seedLocalMedia(url, blobOrFile, message = null) {
+  if (!url && !canonicalMediaKey(message)) return;
+  markMediaDownloaded(url, message);
   if (blobOrFile instanceof Blob) {
-    await putCachedBlob(url, blobOrFile);
+    await putCachedBlob(url, blobOrFile, message);
   }
 }
 

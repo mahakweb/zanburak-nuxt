@@ -178,12 +178,16 @@
           <div
             v-for="m in items"
             :key="m.id"
-            class="sm-row group"
+            class="sm-row sm-row--media group"
+            :class="{ 'is-active': isMediaRowActive(m) }"
             @click="onOpenItem(m)"
           >
-            <div
-              class="sm-row-icon"
-              :class="tab === 'voice' ? 'is-voice' : 'is-audio'"
+            <button
+              type="button"
+              class="sm-media-btn"
+              :class="tab === 'voice' ? 'is-voice' : (coverOf(m) ? 'has-cover' : 'is-audio')"
+              :aria-label="isMediaRowPlaying(m) ? 'pause' : 'play'"
+              @click.stop="onOpenItem(m)"
             >
               <img
                 v-if="tab === 'audio' && coverOf(m)"
@@ -192,25 +196,35 @@
                 class="sm-row-cover"
                 loading="lazy"
                 draggable="false"
+                @error="onCoverError(m.id)"
               />
-              <svg v-else-if="tab === 'voice'" class="sm-ico" fill="none" stroke="currentColor" stroke-width="1.85" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" />
-              </svg>
-              <svg v-else class="sm-ico" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/>
-              </svg>
-            </div>
+              <span v-if="isMediaRowDownloading(m)" class="sm-media-veil" aria-hidden="true">
+                <UploadProgressRing
+                  size="sm"
+                  :percent="mediaRowDownloadPercent(m)"
+                  cancelable
+                  :cancel-label="$t('messenger.cancel')"
+                  @cancel="cancelMediaRowDownload(m)"
+                />
+              </span>
+              <span v-else class="sm-media-veil" aria-hidden="true">
+                <SolarIcon v-if="isMediaRowPlaying(m)" name="pause" class="w-4 h-4" />
+                <SolarIcon v-else-if="tab === 'voice'" name="voiceLinear" class="w-[18px] h-[18px]" />
+                <SolarIcon v-else name="play" class="w-4 h-4 ms-0.5" />
+              </span>
+            </button>
             <div class="sm-row-text">
-              <div class="sm-row-title">{{ audioTitle(m) }}</div>
-              <div class="sm-row-sub" dir="ltr">
-                <span v-if="durationOf(m)">{{ durationOf(m) }}</span>
-                <span v-if="durationOf(m) && sizeOf(m)"> · </span>
-                <span v-if="sizeOf(m)">{{ sizeOf(m) }}</span>
-                <span v-if="audioArtist(m)">
-                  <span v-if="durationOf(m) || sizeOf(m)"> · </span>{{ audioArtist(m) }}
-                </span>
-                <span v-if="!audioArtist(m) && !durationOf(m) && !sizeOf(m)">{{ timeLabel(m) }}</span>
+              <div
+                class="sm-row-title"
+                :class="{ 'is-active-track': isMediaRowActive(m) }"
+              >{{ audioTitle(m) }}</div>
+              <div class="sm-row-sub">
+                <template v-if="tab === 'audio'">
+                  <span>{{ audioSubtitle(m) }}</span>
+                </template>
+                <template v-else>
+                  <span dir="ltr" class="tabular-nums">{{ voiceSubtitle(m) }}</span>
+                </template>
               </div>
             </div>
             <button
@@ -219,10 +233,7 @@
               :title="$t('messenger.goToMessage')"
               @click.stop="onGoTo(m)"
             >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
+              <SolarIcon name="eye" class="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -330,22 +341,29 @@ import { getSharedMedia } from '@/services/messenger';
 import { decryptMessageList } from '@/crypto/messenger';
 import MediaViewerOverlay from './MediaViewerOverlay.vue';
 import MessengerSkeleton from './MessengerSkeleton.vue';
-import { fileExtColor, fileExtension, formatBytes, formatDuration, parseAudioTitle } from './mediaHelpers';
+import UploadProgressRing from './UploadProgressRing.vue';
+import SolarIcon from './SolarIcon.vue';
+import { fileExtColor, fileExtension, formatBytes, formatDuration, parseAudioTitle, extractAudioArtwork } from './mediaHelpers';
 import { shapeUiDigits } from './appearance';
-import { playMediaTrack } from './mediaPlayer';
+import { playMediaTrack, subscribeMediaPlayer, toggleMediaPlayer, setMediaPlayerBuffering, updateMediaPlayerCover } from './mediaPlayer';
+import { subscribeMediaManager, getMediaTaskState, cancelMediaDownload } from './mediaManager';
+import { sharedMediaCache, sharedMediaCacheKey as cacheKey } from './sharedMediaCache';
 import { linkifyMessageBody, classifyMessageHref } from './messageLinks';
 import {
   downloadMedia,
   getCachedBlobUrl,
   isEncryptedMediaMessage,
+  isMediaDownloaded,
+  markMediaDownloaded,
   requiresBlobPlayback,
 } from './mediaCache';
 
 const TAB_IDS = ['members', 'media', 'gif', 'audio', 'voice', 'file', 'links'];
+const MEDIA_TABS = ['media', 'gif', 'audio', 'voice', 'file', 'links'];
 
 export default {
   name: 'SharedMediaSection',
-  components: { MediaViewerOverlay, MessengerSkeleton },
+  components: { MediaViewerOverlay, MessengerSkeleton, SolarIcon, UploadProgressRing },
   props: {
     conversationId: { type: [Number, String], default: null },
     embedded: { type: Boolean, default: false },
@@ -364,6 +382,8 @@ export default {
       observer: null,
       failedVideos: {},
       failedThumbs: {},
+      failedCovers: {},
+      extractedCovers: {},
       frameCaptures: {},
       videoUrls: {},
       /** messageId → decrypted/blob preview URL for grid tiles */
@@ -372,6 +392,11 @@ export default {
       tabDrag: { active: false, startX: 0, scrollLeft: 0, moved: false },
       viewer: { open: false, src: '', type: 'photo', message: null, items: [], index: 0 },
       viewerDownloading: false,
+      playingLoadingId: null,
+      downloadedTick: 0,
+      playerUnsub: null,
+      mgrUnsub: null,
+      playerSnap: { active: false, playing: false, buffering: false, messageId: null },
     };
   },
   computed: {
@@ -408,8 +433,18 @@ export default {
     isListTab() {
       return this.tab === 'audio' || this.tab === 'voice' || this.tab === 'file' || this.tab === 'links';
     },
+    storeConversationMessages() {
+      if (!this.conversationId) return [];
+      return this.messages?.[this.conversationId] || this.messages?.[String(this.conversationId)] || [];
+    },
   },
   watch: {
+    storeConversationMessages: {
+      deep: true,
+      handler(list) {
+        this.syncFromStoreMessages(list);
+      },
+    },
     conversationId: {
       immediate: true,
       handler() {
@@ -429,6 +464,12 @@ export default {
   },
   mounted() {
     this.setupObserver();
+    this.playerUnsub = subscribeMediaPlayer((s) => {
+      this.playerSnap = s;
+    });
+    this.mgrUnsub = subscribeMediaManager(() => {
+      this.downloadedTick += 1;
+    });
     if (this.showMembersTab) {
       this.tab = 'members';
       this.$emit('tab-change', 'members');
@@ -437,6 +478,8 @@ export default {
   beforeUnmount() {
     this.teardownObserver();
     this.revokePreviewUrls();
+    if (this.playerUnsub) this.playerUnsub();
+    if (this.mgrUnsub) this.mgrUnsub();
   },
   methods: {
     setupObserver() {
@@ -471,13 +514,87 @@ export default {
       this.loadingMore = false;
       this.failedVideos = {};
       this.failedThumbs = {};
+      this.failedCovers = {};
       this.frameCaptures = {};
       this.videoUrls = {};
       this.loadToken += 1;
       this.hydrateToken += 1;
       if (!this.conversationId || this.tab === 'members') return;
+      const cached = sharedMediaCache.get(cacheKey(this.conversationId, this.tab));
+      if (cached?.loaded) {
+        this.items = cached.items;
+        this.hasMore = cached.hasMore;
+        this.syncFromStoreMessages(this.storeConversationMessages);
+        this.hydratePreviews(this.items, this.loadToken);
+        this.$nextTick(() => this.setupObserver());
+        return;
+      }
       this.fetchPage(true);
       this.$nextTick(() => this.setupObserver());
+    },
+    matchesTab(m, tab) {
+      if (!m || m.deleted || m.type === 'system' || m.meta?.sticker) return false;
+      const id = Number(m.id);
+      if (!Number.isFinite(id) || id <= 0) return false;
+      if (tab === 'media') return m.type === 'photo' || (m.type === 'video' && !m.meta?.animation && !m.meta?.is_gif);
+      if (tab === 'gif') return m.type === 'video' && (!!m.meta?.animation || !!m.meta?.is_gif);
+      if (tab === 'audio') return m.type === 'audio';
+      if (tab === 'voice') return m.type === 'voice';
+      if (tab === 'file') return m.type === 'file';
+      if (tab === 'links') return !!this.firstLink(m);
+      return false;
+    },
+    syncFromStoreMessages(list) {
+      const cid = this.conversationId;
+      if (!cid || !Array.isArray(list)) return;
+      const storeById = new Map();
+      let minStoreId = Infinity;
+      list.forEach((m) => {
+        const id = Number(m?.id);
+        if (Number.isFinite(id) && id > 0) {
+          storeById.set(id, m);
+          if (id < minStoreId) minStoreId = id;
+        }
+      });
+      MEDIA_TABS.forEach((t) => {
+        const key = cacheKey(cid, t);
+        const entry = sharedMediaCache.get(key);
+        if (!entry?.loaded) return;
+        const existingIds = new Set(entry.items.map((x) => Number(x.id)));
+        const maxCachedId = entry.items.reduce((mx, x) => Math.max(mx, Number(x.id) || 0), 0);
+        const added = [];
+        let changed = false;
+        // Update or remove deleted items that fall within the loaded store window
+        const kept = entry.items.filter((x) => {
+          const id = Number(x.id);
+          const inStore = storeById.get(id);
+          if (inStore && inStore.deleted) {
+            changed = true;
+            return false;
+          }
+          if (!inStore && id >= minStoreId && storeById.size > 0) {
+            changed = true;
+            return false;
+          }
+          return true;
+        });
+        list.forEach((m) => {
+          const id = Number(m?.id);
+          if (!this.matchesTab(m, t)) return;
+          if (existingIds.has(id)) return;
+          if (entry.items.length === 0 || id > maxCachedId) {
+            added.push(m);
+            changed = true;
+          }
+        });
+        if (!changed) return;
+        const nextItems = [...added.sort((a, b) => Number(b.id) - Number(a.id)), ...kept];
+        sharedMediaCache.set(key, { ...entry, items: nextItems });
+        if (t === this.tab) {
+          this.items = nextItems;
+          if (added.length) this.hydratePreviews(added, this.loadToken);
+        }
+      });
     },
     onTabClick(id) {
       if (this.tabDrag.moved) {
@@ -578,6 +695,11 @@ export default {
           ? cleaned
           : this.items.concat(cleaned.filter((m) => !this.items.some((x) => Number(x.id) === Number(m.id))));
         this.hasMore = !!res?.meta?.has_more;
+        sharedMediaCache.set(cacheKey(this.conversationId, this.tab), {
+          items: this.items,
+          hasMore: this.hasMore,
+          loaded: true,
+        });
         this.hydratePreviews(rows, token);
       } catch (e) {
         if (token !== this.loadToken) return;
@@ -612,6 +734,19 @@ export default {
       const meta = m.meta || {};
       const encrypted = isEncryptedMediaMessage(m);
 
+      if (m.type === 'audio' && !this.coverOf(m)) {
+        const audioUrl = meta.local_url || meta.url || null;
+        if (audioUrl) {
+          try {
+            const cached = String(audioUrl).startsWith('blob:') ? audioUrl : await getCachedBlobUrl(audioUrl, m);
+            if (cached) {
+              const art = await extractAudioArtwork(cached).catch(() => null);
+              if (art) this.extractedCovers = { ...this.extractedCovers, [m.id]: art };
+            }
+          } catch { /* ignore */ }
+        }
+      }
+
       // Only use an already-cached video blob for tile preview — never auto-download
       // full video files when opening the user profile / shared media panel.
       if (m.type === 'video' && !this.videoUrls[m.id] && !this.failedVideos[m.id]) {
@@ -621,7 +756,7 @@ export default {
             if (String(videoRemote).startsWith('blob:') || String(videoRemote).startsWith('data:')) {
               this.videoUrls = { ...this.videoUrls, [m.id]: videoRemote };
             } else if (!encrypted || (m._mediaKey && m._mediaIv)) {
-              const cached = await getCachedBlobUrl(videoRemote);
+              const cached = await getCachedBlobUrl(videoRemote, m);
               if (cached) {
                 this.videoUrls = { ...this.videoUrls, [m.id]: cached };
               }
@@ -763,10 +898,22 @@ export default {
         return;
       }
       if (this.tab === 'audio' || this.tab === 'voice') {
+        if (this.isMediaRowDownloading(m)) {
+          this.cancelMediaRowDownload(m);
+          return;
+        }
+        if (this.isMediaRowActive(m)) {
+          toggleMediaPlayer().catch(() => {});
+          return;
+        }
         const meta = this.metaOf(m);
         const remote = meta.url;
-        let src = this.resolvedSrc(m);
+        let src = this.resolvedSrc(m) || (remote ? await getCachedBlobUrl(remote, m) : '') || '';
+        if (src && m?.id != null && !this.previewUrls[m.id]) {
+          this.previewUrls = { ...this.previewUrls, [m.id]: src };
+        }
         if (!src && remote) {
+          this.playingLoadingId = m.id;
           try {
             const { downloadMedia } = await import('./mediaCache');
             const res = await downloadMedia(remote, {
@@ -776,23 +923,39 @@ export default {
               background: true,
             });
             src = res?.blobUrl || '';
-            if (src) this.previewUrls = { ...this.previewUrls, [m.id]: src };
+            if (getMediaTaskState(remote)?.cancelled) return;
+            if (src) {
+              markMediaDownloaded(remote, m);
+              this.downloadedTick += 1;
+              this.previewUrls = { ...this.previewUrls, [m.id]: src };
+            }
           } catch (e) {
+            if (e?.name === 'AbortError' || getMediaTaskState(remote)?.cancelled) return;
             src = await this.ensureResolvedSrc(m);
+          } finally {
+            if (this.playingLoadingId === m.id) this.playingLoadingId = null;
           }
         }
         if (!src && remote && !requiresBlobPlayback(remote, m)) src = remote;
         if (!src) return;
+        const cover = this.coverOf(m);
         playMediaTrack({
           src,
           title: this.audioTitle(m),
-          subtitle: this.audioArtist(m),
-          coverUrl: this.coverOf(m) || null,
+          subtitle: this.audioArtist(m) || this.durationOf(m),
+          coverUrl: cover || null,
           messageId: m.id,
           conversationId: this.conversationId,
           type: this.tab === 'voice' ? 'voice' : 'audio',
           duration: meta.duration || 0,
         }).catch(() => {});
+        if (!cover && m.type === 'audio') {
+          extractAudioArtwork(src).then((art) => {
+            if (!art) return;
+            this.extractedCovers = { ...this.extractedCovers, [m.id]: art };
+            updateMediaPlayerCover(m.id, art);
+          }).catch(() => {});
+        }
         return;
       }
       if (this.tab === 'file') {
@@ -893,10 +1056,17 @@ export default {
       if (!requiresBlobPlayback(raw, m) && !isEncryptedMediaMessage(m)) return raw;
       return '';
     },
+    onCoverError(id) {
+      if (id == null) return;
+      this.failedCovers = { ...this.failedCovers, [id]: true };
+    },
     coverOf(m) {
-      // Audio/file blob URLs are not image covers — keep the icon fallback.
+      if (m?.id != null && this.failedCovers[m.id]) return '';
+      if (m?.id != null && this.extractedCovers[m.id]) return this.extractedCovers[m.id];
+      if (this.isMediaRowActive(m) && this.playerSnap?.coverUrl) return this.playerSnap.coverUrl;
       if (m?.type === 'audio' || m?.type === 'voice' || m?.type === 'file') {
-        const cover = this.metaOf(m).cover_url || '';
+        const meta = this.metaOf(m);
+        const cover = meta.local_cover || meta.cover_url || meta.thumb_url || '';
         if (cover && !requiresBlobPlayback(cover, m)) return cover;
         return '';
       }
@@ -905,6 +1075,43 @@ export default {
       const cover = this.metaOf(m).cover_url || '';
       if (cover && !requiresBlobPlayback(cover, m)) return cover;
       return '';
+    },
+    isMediaRowDownloaded(m) {
+      void this.downloadedTick;
+      const meta = this.metaOf(m);
+      const url = meta.local_url || meta.url || '';
+      if (!url) return false;
+      if (String(url).startsWith('blob:') || (m?.id != null && this.previewUrls[m.id])) return true;
+      return isMediaDownloaded(url, m);
+    },
+    isMediaRowDownloading(m) {
+      void this.downloadedTick;
+      if (!m) return false;
+      if (this.playingLoadingId === m.id) return true;
+      if (this.isMediaRowActive(m) && this.playerSnap?.buffering) return true;
+      const url = this.metaOf(m).url || this.metaOf(m).local_url || '';
+      if (!url) return false;
+      return getMediaTaskState(url)?.status === 'downloading';
+    },
+    mediaRowDownloadPercent(m) {
+      void this.downloadedTick;
+      const url = this.metaOf(m).url || this.metaOf(m).local_url || '';
+      if (!url) return 0;
+      const task = getMediaTaskState(url);
+      return task?.status === 'downloading' ? Math.round(task.progress || 0) : 0;
+    },
+    cancelMediaRowDownload(m) {
+      if (!m) return;
+      const url = this.metaOf(m).url || this.metaOf(m).local_url || '';
+      if (url) cancelMediaDownload(url, { persist: true });
+      if (this.playingLoadingId === m.id) this.playingLoadingId = null;
+      if (this.isMediaRowActive(m)) setMediaPlayerBuffering(false);
+    },
+    isMediaRowActive(m) {
+      return !!(this.playerSnap?.active && m?.id != null && String(this.playerSnap.messageId) === String(m.id));
+    },
+    isMediaRowPlaying(m) {
+      return this.isMediaRowActive(m) && !!this.playerSnap?.playing;
     },
     durationOf(m) {
       const d = this.metaOf(m).duration;
@@ -918,13 +1125,31 @@ export default {
     },
     audioTitle(m) {
       const meta = this.metaOf(m);
-      if (this.tab === 'voice') return this.$t('messenger.mediaVoice');
+      if (this.tab === 'voice') {
+        const u = m?.user;
+        const sender = u ? `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username : '';
+        return sender || this.$t('messenger.mediaVoice');
+      }
+      if (meta.title) return meta.title;
       const parsed = parseAudioTitle(meta.name);
       return parsed.title || meta.name || this.$t('messenger.mediaAudio');
     },
     audioArtist(m) {
       if (this.tab === 'voice') return '';
-      return parseAudioTitle(this.metaOf(m).name).artist || '';
+      const meta = this.metaOf(m);
+      const parsed = parseAudioTitle(meta.name);
+      return meta.artist || parsed.artist || meta.album || '';
+    },
+    audioSubtitle(m) {
+      const meta = this.metaOf(m);
+      const artist = this.audioArtist(m);
+      const album = meta.album && meta.album !== artist ? meta.album : '';
+      const dur = this.durationOf(m);
+      const size = this.sizeOf(m);
+      return [artist, album, dur, size].filter(Boolean).join(' · ') || this.timeLabel(m);
+    },
+    voiceSubtitle(m) {
+      return [this.durationOf(m), this.sizeOf(m), this.timeLabel(m)].filter(Boolean).join(' · ');
     },
     timeLabel(m) {
       const t = m?.created_at;
@@ -1044,7 +1269,7 @@ export default {
       try {
         let src = '';
         try {
-          const cached = await getCachedBlobUrl(url);
+          const cached = await getCachedBlobUrl(url, m);
           if (cached) src = cached;
         } catch (e) { /* fall through */ }
         if (!src) {
@@ -1465,6 +1690,71 @@ export default {
   max-width: calc(100% - 4px);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.sm-row--media {
+  padding-block: 7px;
+  gap: 10px;
+}
+.sm-row--media.is-active {
+  background: rgba(51, 144, 236, 0.08);
+}
+.dark .sm-row--media.is-active {
+  background: rgba(51, 144, 236, 0.14);
+}
+.sm-media-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sm-media-btn.is-audio {
+  background: linear-gradient(135deg, #3390ec, #2563eb);
+  color: #fff;
+}
+.sm-media-btn.is-voice {
+  background: rgba(255, 45, 85, 0.1);
+  color: #e14b66;
+}
+.sm-media-btn.has-cover {
+  background: #1c2733;
+  color: #fff;
+}
+.sm-media-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  background: transparent;
+}
+.sm-media-btn.has-cover .sm-media-veil {
+  background: rgba(0, 0, 0, 0.36);
+}
+.sm-media-spin {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: sm-spin 0.7s linear infinite;
+}
+@keyframes sm-spin {
+  to { transform: rotate(360deg); }
+}
+.sm-row-title.is-active-track {
+  color: #3390ec;
+}
+.dark .sm-row-title.is-active-track {
+  color: #6ab2f2;
 }
 .sm-row-cover {
   width: 100%;

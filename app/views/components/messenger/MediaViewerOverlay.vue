@@ -428,9 +428,7 @@ export default {
     showHeaderDownload() {
       if (this.profileMode) return false;
       if (this.currentType === 'video' && !this.isAnimation) {
-        if (this.playerState.downloading) return false;
-        if (this.playerState.complete) return false;
-        return !!(this.remoteMediaUrl || this.currentSrc);
+        return false;
       }
       return !!(this.currentSrc || this.remoteMediaUrl);
     },

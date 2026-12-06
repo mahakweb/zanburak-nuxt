@@ -45,7 +45,7 @@ export default {
         async generateFromRender(render) {
             this.renderData = await embedRenderImagesAsDataUrls(normalizeRenderAssets(render));
             await this.$nextTick();
-            await new Promise((r) => setTimeout(r, 350));
+            await new Promise((r) => setTimeout(r, 120));
 
             const el = this.$refs.renderer?.$el;
             if (!el) {

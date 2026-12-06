@@ -8,6 +8,7 @@
                 v-if="visualRender"
                 :render="visualRender"
                 :layout="localLayout"
+                :fonts="fonts"
                 :canvas-width="localCanvas.width"
                 :canvas-height="localCanvas.height"
                 @update:layout="onVisualLayoutUpdate"

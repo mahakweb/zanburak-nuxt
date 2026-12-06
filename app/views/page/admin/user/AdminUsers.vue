@@ -36,7 +36,7 @@
 				<div class="flex flex-wrap gap-2">
 					<router-link v-for="u in stats.recent_users" :key="u.id"
 						:to="{ name: 'admin-user-details', params: { username: u.username } }"
-						class="inline-flex items-center gap-2 text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors">
+						class="inline-flex items-center gap-2 text-xs font-semibold px-2.5 py-1.5 rounded-lg text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors">
 						<span class="w-6 h-6 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden shrink-0">
 							<img v-if="u.profile_pic" :src="u.profile_pic" class="w-full h-full object-cover" onerror="this.style.display='none'" />
 						</span>

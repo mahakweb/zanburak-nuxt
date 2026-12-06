@@ -70,10 +70,11 @@ export async function muteConversation(conversationId, mute = true) {
 // Messages
 // -------------------------------------------------------------------------
 
-export async function getMessages(conversationId, beforeId = null) {
-  const key = `messages:${conversationId}:${beforeId || ''}`;
+export async function getMessages(conversationId, beforeId = null, perPage = 50) {
+  const key = `messages:${conversationId}:${beforeId || ''}:${perPage}`;
   return singleFlight(key, async () => {
-    const params = beforeId ? { before_id: beforeId } : {};
+    const params = { per_page: perPage };
+    if (beforeId) params.before_id = beforeId;
     const r = await axiosInstance.get(`/messenger/conversations/${conversationId}/messages`, {
       params,
       skipCancelOnNavigate: true,

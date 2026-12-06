@@ -15,6 +15,94 @@
         </div>
         <p class="text-xs text-gray-400">{{ $t('cert.admin.visualLayoutHint') }}</p>
 
+        <!-- Quick Inspector Bar for Selected Field -->
+        <div
+            v-if="activeFieldMeta && localLayout[selectedField]"
+            class="rounded-xl border border-gray-200/80 dark:border-gray-700/80 bg-gray-50/80 dark:bg-gray-800/50 p-2.5 flex flex-wrap items-center gap-2.5 text-xs"
+        >
+            <span class="px-2.5 py-1 rounded-lg bg-amber-400/20 text-amber-800 dark:text-amber-300 font-bold">
+                {{ activeFieldMeta.label }}
+            </span>
+
+            <!-- Visibility Toggle -->
+            <button
+                type="button"
+                @click="toggleSelectedVisible"
+                class="h-8 px-2.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer"
+                :class="localLayout[selectedField].visible !== false
+                    ? 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100'
+                    : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400'"
+            >
+                {{ localLayout[selectedField].visible !== false ? 'نمایش: فعال' : 'نمایش: مخفی' }}
+            </button>
+
+            <template v-if="activeFieldMeta.type === 'text'">
+                <!-- Font Family -->
+                <select
+                    v-if="fonts.length"
+                    v-model="localLayout[selectedField].font_family"
+                    @change="emitLayout"
+                    class="h-8 px-2.5 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-800 dark:text-gray-100 focus:outline-none focus:border-amber-400"
+                    title="فونت"
+                >
+                    <option v-for="f in fonts" :key="f.slug" :value="f.slug" :disabled="!f.available">
+                        {{ f.name }}{{ f.available ? '' : ' (آپلود نشده)' }}
+                    </option>
+                </select>
+
+                <!-- Font Size -->
+                <div class="inline-flex items-center gap-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-2 h-8">
+                    <span class="text-[10px] text-gray-400">سایز</span>
+                    <input
+                        v-model.number="localLayout[selectedField].font_size"
+                        type="number"
+                        min="8"
+                        max="140"
+                        class="w-12 bg-transparent text-center text-xs font-semibold text-gray-900 dark:text-white focus:outline-none"
+                        @input="emitLayout"
+                    />
+                </div>
+
+                <!-- Color -->
+                <label class="inline-flex items-center gap-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-2 h-8 cursor-pointer" title="رنگ متن">
+                    <span class="text-[10px] text-gray-400">رنگ</span>
+                    <input
+                        v-model="localLayout[selectedField].color"
+                        type="color"
+                        class="w-5 h-5 rounded border-0 p-0 bg-transparent cursor-pointer"
+                        @input="emitLayout"
+                    />
+                </label>
+
+                <!-- Bold Toggle -->
+                <button
+                    type="button"
+                    @click="toggleSelectedBold"
+                    class="h-8 px-2.5 rounded-lg border text-xs font-bold transition cursor-pointer"
+                    :class="localLayout[selectedField].font_weight === 'bold'
+                        ? 'bg-amber-400 text-gray-950 border-amber-400'
+                        : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300'"
+                    title="ضخیم (Bold)"
+                >
+                    B
+                </button>
+
+                <!-- Align -->
+                <div class="inline-flex items-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-0.5 h-8">
+                    <button
+                        v-for="a in ['right', 'center', 'left']"
+                        :key="a"
+                        type="button"
+                        @click="localLayout[selectedField].align = a; emitLayout()"
+                        class="px-2 h-full rounded-md text-[11px] font-semibold transition cursor-pointer"
+                        :class="localLayout[selectedField].align === a ? 'bg-amber-400 text-gray-950' : 'text-gray-500 dark:text-gray-400'"
+                    >
+                        {{ a === 'right' ? 'راست' : (a === 'center' ? 'وسط' : 'چپ') }}
+                    </button>
+                </div>
+            </template>
+        </div>
+
         <div ref="viewport" class="viewport" :style="viewportStyle">
             <div class="canvas-outer" :style="outerStyle">
                 <div ref="scaledInner" class="canvas-inner" :style="innerStyle">
@@ -62,6 +150,7 @@ export default {
     props: {
         render: { type: Object, required: true },
         layout: { type: Object, default: () => ({}) },
+        fonts: { type: Array, default: () => [] },
         canvasWidth: { type: Number, default: 1123 },
         canvasHeight: { type: Number, default: 794 },
     },
@@ -79,6 +168,9 @@ export default {
         };
     },
     computed: {
+        activeFieldMeta() {
+            return this.fields.find((f) => f.key === this.selectedField) || null;
+        },
         outerStyle() {
             return {
                 width: `${Math.round(this.canvasWidth * this.scale)}px`,
@@ -132,6 +224,21 @@ export default {
         window.removeEventListener('pointercancel', this.onPointerEnd);
     },
     methods: {
+        emitLayout() {
+            this.$emit('update:layout', JSON.parse(JSON.stringify(this.localLayout)));
+        },
+        toggleSelectedVisible() {
+            const cur = this.localLayout[this.selectedField];
+            if (!cur) return;
+            cur.visible = cur.visible === false;
+            this.emitLayout();
+        },
+        toggleSelectedBold() {
+            const cur = this.localLayout[this.selectedField];
+            if (!cur) return;
+            cur.font_weight = cur.font_weight === 'bold' ? 'normal' : 'bold';
+            this.emitLayout();
+        },
         updateScale() {
             const viewport = this.$refs.viewport;
             if (!viewport) return;

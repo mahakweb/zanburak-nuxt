@@ -318,9 +318,10 @@ import FinanceTrendCard from "@/views/components/admin/FinanceTrendCard.vue";
 import axiosInstance from "@/store/axiosInstance";
 import debounce from "lodash/debounce";
 import { hasAnyPermission } from "@/utils/acl";
+import { useAuthStore } from "@/stores/auth";
 
 export default {
-		setup() { return { authStore: useAuthStore() } },
+		// authStore moved to computed
     name: "AdminSettlements",
     components: {
         AdminMasterPage,
@@ -361,8 +362,11 @@ export default {
         };
     },
     computed: {
+        authStore() {
+            return useAuthStore();
+        },
         currentUser() {
-            return this.authStore.status.userInfo;
+            return this.authStore?.status?.userInfo || null;
         },
         shareTotal() {
             return Number(this.stats?.settled_amount || 0) + Number(this.stats?.unsettled_amount || 0);

@@ -130,7 +130,7 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(["update:modelValue", "open", "close"]);
+const emit = defineEmits(["update:modelValue", "open", "close", "fullscreen-change"]);
 
 const isOpen = computed({
     get() {
@@ -513,13 +513,16 @@ function stopDrag() {
 
     // اگر پایین‌تر از حداقل کشیده شده و اجازه داده شده، ببند
     if (props.autoCloseOnMin && sheetHeightPx.value <= minHeightPx.value) {
+        emit("fullscreen-change", false);
         close();
     } else if (props.autoFullscreenOnMax && vh && sheetHeightPx.value >= maxHeightPx.value) {
         // اگر بالاتر از حداکثر کشیده شده و اجازه فول‌اسکرین هست، تمام صفحه کن
         sheetHeightPx.value = vh;
+        emit("fullscreen-change", true);
     } else {
         // در غیر این صورت، داخل بازه عادی قفل کن
         sheetHeightPx.value = clamp(sheetHeightPx.value, minHeightPx.value, maxHeightPx.value);
+        emit("fullscreen-change", false);
     }
 
     window.removeEventListener("mousemove", onDrag);
@@ -530,6 +533,7 @@ function stopDrag() {
 
 function close() {
     if (!isOpen.value) return;
+    emit("fullscreen-change", false);
     isOpen.value = false;
     emit("close");
 }

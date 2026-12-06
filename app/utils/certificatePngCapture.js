@@ -31,26 +31,42 @@ export function normalizeCertificateAssetUrl(url) {
   return url;
 }
 
+const pendingAssetControllers = new Set();
+
+export function abortPendingCertificateAssets() {
+  for (const controller of pendingAssetControllers) {
+    try { controller.abort(); } catch { /* noop */ }
+  }
+  pendingAssetControllers.clear();
+}
+
 async function fetchImageAsDataUrl(url) {
   if (!url || url.startsWith('data:')) return url;
 
   const normalized = normalizeCertificateAssetUrl(url);
   const isStaticCdn = normalized.includes('static.zanburak.ir');
-  const response = await fetch(normalized, {
-    mode: 'cors',
-    credentials: isStaticCdn ? 'omit' : 'include',
-    cache: 'no-store',
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to load image: ${normalized}`);
+  const controller = new AbortController();
+  pendingAssetControllers.add(controller);
+  try {
+    const response = await fetch(normalized, {
+      mode: 'cors',
+      credentials: isStaticCdn ? 'omit' : 'include',
+      cache: 'force-cache',
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to load image: ${normalized}`);
+    }
+    const blob = await response.blob();
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } finally {
+    pendingAssetControllers.delete(controller);
   }
-  const blob = await response.blob();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
 }
 
 /** Embed remote assets as data URIs so html-to-image never reuses the wrong cached image. */

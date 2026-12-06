@@ -494,6 +494,15 @@ export default {
         if (!event) return this.$t('messenger.systemMessage');
 
         let key = `messenger.sys_${event}`;
+        if (event === 'user_added') {
+          const actor = meta.actor_name || 'مدیر';
+          const target = meta.target_name || '…';
+          const count = Number(meta.added_count || 1);
+          const isEn = this.$i18n && this.$i18n.locale === 'en';
+          return count > 1
+            ? (isEn ? `${actor} added ${target} and ${count - 1} others` : `${actor}، ${target} و ${count - 1} نفر دیگر را اضافه کرد`)
+            : (isEn ? `${actor} added ${target}` : `${actor}، ${target} را اضافه کرد`);
+        }
         if (event === 'created') {
           key = c?.type === 'channel'
             ? 'messenger.sys_channel_created'

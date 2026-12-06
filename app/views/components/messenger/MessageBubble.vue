@@ -162,7 +162,7 @@
         <ReplyQuotePreview
           v-if="message.reply_to"
           data-reply-preview
-          class="mb-1"
+          :class="(isFullBleedMedia || isMedia) ? 'mx-2 mt-1 mb-1' : 'mb-1'"
           :message="message.reply_to"
           :show-title="!!message.reply_show_title"
           :embedded="true"
@@ -183,7 +183,7 @@
               <LocationMapPreview
                 :lat="locationLat"
                 :lng="locationLng"
-                :height="132"
+                :height="210"
               />
             </button>
             <MessageMetaBadge

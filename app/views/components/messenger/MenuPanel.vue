@@ -1552,7 +1552,7 @@ export default {
       return {
         ...s,
         zIndex: '1',
-        opacity: String(Math.max(0.26, Number(s.opacity) || 0.26)),
+        opacity: String(Math.max(0.18, Number(s.opacity) || 0.18)),
         WebkitMaskSize: '165px 357px',
         maskSize: '165px 357px',
       };

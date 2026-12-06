@@ -18,36 +18,16 @@
         :title="searchExpanded ? $t('messenger.back') : $t('messenger.menu')"
         :aria-label="searchExpanded ? $t('messenger.back') : $t('messenger.menu')"
       >
-        <svg
+        <SolarIcon
           v-if="searchExpanded"
-          class="w-5 h-5 ltr:rotate-180"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M4 12h16m0 0l-6 6m6-6l-6-6"
-          />
-        </svg>
-        <svg
+          name="back"
+          class="w-5 h-5 rtl:rotate-180"
+        />
+        <SolarIcon
           v-else
+          name="menu"
           class="w-5 h-5"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M4 6h16M4 12h16M4 18h16"
-          />
-        </svg>
+        />
       </button>
 
       <div class="messenger-header-main flex-1 min-w-0 relative h-10 flex items-center">
@@ -84,21 +64,7 @@
                 :aria-label="$te?.('messenger.retryConnection') ? $t('messenger.retryConnection') : 'تلاش مجدد برای اتصال'"
                 @click.stop="onRetryConnection"
               >
-                <svg
-                  class="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
-                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-                  <path d="M21 21v-5h-5" />
-                </svg>
+                <SolarIcon name="retry" class="w-4 h-4" />
               </button>
             </div>
             <div
@@ -127,20 +93,7 @@
             :aria-label="$t('messenger.search')"
             @click="expandSearch"
           >
-            <svg
-              class="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
+            <SolarIcon name="search" class="w-5 h-5" />
           </button>
 
           <div
@@ -151,14 +104,7 @@
               class="absolute inset-y-0 rtl:right-3 ltr:left-3 flex items-center text-[#a2acb4] pointer-events-none"
               :class="{ 'opacity-0': !searchExpanded }"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"
-                />
-              </svg>
+              <SolarIcon name="search" class="w-4 h-4" />
             </span>
             <input
               ref="searchInput"
@@ -185,9 +131,7 @@
               class="absolute inset-y-0 rtl:left-2 ltr:right-2 flex items-center text-[#a2acb4] hover:text-gray-600 dark:hover:text-gray-300"
               :title="$t('messenger.clearSearch')"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -201,20 +145,7 @@
         :aria-label="$t('messenger.lockNow')"
         @click="lockNow"
       >
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-          <path
-            d="M16 3.25C14.7402 3.25 13.532 3.75045 12.6412 4.64124C11.7504 5.53204 11.25 6.74022 11.25 8V10.25H6C5.27065 10.25 4.57118 10.5397 4.05546 11.0555C3.53973 11.5712 3.25 12.2707 3.25 13V18C3.25 18.7293 3.53973 19.4288 4.05546 19.9445C4.57118 20.4603 5.27065 20.75 6 20.75H13C13.7293 20.75 14.4288 20.4603 14.9445 19.9445C15.4603 19.4288 15.75 18.7293 15.75 18V13C15.75 12.2707 15.4603 11.5712 14.9445 11.0555C14.4288 10.5397 13.7293 10.25 13 10.25H12.75V8C12.75 7.13805 13.0924 6.3114 13.7019 5.7019C14.3114 5.09241 15.138 4.75 16 4.75C16.862 4.75 17.6886 5.09241 18.2981 5.7019C18.9076 6.3114 19.25 7.13805 19.25 8C19.25 8.19891 19.329 8.38968 19.4697 8.53033C19.6103 8.67098 19.8011 8.75 20 8.75C20.1989 8.75 20.3897 8.67098 20.5303 8.53033C20.671 8.38968 20.75 8.19891 20.75 8C20.75 6.74022 20.2496 5.53204 19.3588 4.64124C18.468 3.75045 17.2598 3.25 16 3.25Z"
-            fill="currentColor"
-          />
-          <rect
-            x="4.75"
-            y="10.25"
-            width="11"
-            height="9.75"
-            rx="2.5"
-            fill="currentColor"
-          />
-        </svg>
+        <SolarIcon name="lockBold" class="w-5 h-5" />
       </button>
 
       <div v-if="!searchExpanded" ref="headerMenuWrap" class="relative flex-shrink-0">
@@ -358,52 +289,22 @@
               <div class="conv-row-body flex-1 min-w-0">
                 <div class="conv-row-top">
                   <div class="conv-row-title min-w-0">
-                    <svg
+                    <SolarIcon
                       v-if="c.type === 'group'"
+                      name="usersGroupBold"
                       class="conv-row-type"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
-                      />
-                    </svg>
-                    <svg
+                    />
+                    <SolarIcon
                       v-else-if="c.type === 'channel'"
+                      name="channelBold"
                       class="conv-row-type"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M3 11l18-5v12L3 13v-2z"
-                      />
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M11.6 16.8a3 3 0 11-5.8-1.6"
-                      />
-                    </svg>
+                    />
                     <span class="conv-row-name">{{ convName(c) }}</span>
-                    <svg
+                    <SolarIcon
                       v-if="isMuted(c)"
+                      name="bellOffBold"
                       class="conv-row-mute"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M13.73 21a2 2 0 01-3.46 0M18.63 13A17.89 17.89 0 0118 8M6.26 6.26A5.86 5.86 0 006 8c0 7-3 9-3 9h14M18 8a6 6 0 00-9.33-5M1 1l22 22"
-                      />
-                    </svg>
+                    />
                   </div>
                   <span
                     class="conv-row-time"
@@ -441,62 +342,30 @@
                           'is-delivered': lastDelivered(c) && !lastRead(c),
                         }"
                       >
+                        <SolarIcon
+                          v-if="lastFailed(c)"
+                          name="alertCircle"
+                          class="w-3.5 h-3.5 text-red-500"
+                        />
                         <PendingClockIcon
-                          v-if="lastPending(c)"
+                          v-else-if="lastPending(c)"
                           icon-class="w-3.5 h-3.5 opacity-80"
                         />
-                        <svg
+                        <SolarIcon
                           v-else-if="lastRead(c)"
+                          name="doubleCheckBold"
                           class="w-3.5 h-3.5"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.5"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            d="M1 13l4 4L13 7"
-                          />
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            d="M11 13l4 4L23 7"
-                          />
-                        </svg>
-                        <svg
+                        />
+                        <SolarIcon
                           v-else-if="lastDelivered(c)"
+                          name="doubleCheckBold"
                           class="w-3.5 h-3.5"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.5"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            d="M1 13l4 4L13 7"
-                          />
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            d="M11 13l4 4L23 7"
-                          />
-                        </svg>
-                        <svg
+                        />
+                        <SolarIcon
                           v-else
+                          name="checkBold"
                           class="w-3.5 h-3.5"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.5"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            d="M4 13l4 4L18 7"
-                          />
-                        </svg>
+                        />
                       </span>
                       <span class="conv-row-snippet truncate">
                         <span
@@ -504,18 +373,11 @@
                           class="conv-preview-emoji"
                           aria-hidden="true"
                         >{{ lastPreviewEmoji(c) }}</span>
-                        <svg
+                        <SolarIcon
                           v-else-if="lastPreviewKind(c) === 'gif'"
+                          name="gifBold"
                           class="conv-preview-ico"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.8" />
-                          <path d="M3 15l4.2-3.6a1.2 1.2 0 011.5 0L12 14l2.3-1.8a1.2 1.2 0 011.5 0L21 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                          <circle cx="8.2" cy="9" r="1.35" fill="currentColor" />
-                          <path d="M15.2 10.2l4.3 2.5-4.3 2.5v-5z" fill="currentColor" />
-                        </svg>
+                        />
                         <span
                           v-if="lastPreviewAccent(c)"
                           class="conv-preview-label"
@@ -559,18 +421,7 @@
           :title="$t('messenger.contacts')"
           @click.stop="openContacts"
         >
-        <svg
-          class="w-7 h-7"
-            xmlns="http://www.w3.org/2000/svg"
-            xmlns:xlink="http://www.w3.org/1999/xlink"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <path
-              fill="currentColor"
-              d="M21.265 8.18a9.8 9.8 0 0 0-2.17-3.25a10 10 0 0 0-10.9-2.17a10.2 10.2 0 0 0-3.25 2.17A9.94 9.94 0 0 0 2.025 12a9.6 9.6 0 0 0 .74 3.77l-.5 3.65a1.9 1.9 0 0 0 0 .94a2 2 0 0 0 .46.82a2 2 0 0 0 .79.5c.296.098.612.122.92.07l3.66-.54a9.7 9.7 0 0 0 3.88.79a10 10 0 0 0 7.07-2.93a9.7 9.7 0 0 0 2.17-3.24a10 10 0 0 0 0-7.65zm-5.6 4.51h-2.91v2.89a1 1 0 1 1-2 0v-2.89h-2.89a1 1 0 1 1 0-2h2.89v-2.9a1 1 0 0 1 2 0v2.9h2.91a1 1 0 0 1 0 2"
-            />
-          </svg>
+          <SolarIcon name="chatPlus" class="w-7 h-7" />
         </button>
       </transition>
     </div>
@@ -615,19 +466,7 @@
                   <span
                     class="w-8 h-8 rounded-full bg-white dark:bg-[#17212b] ring-1 ring-black/[0.04] dark:ring-white/[0.06] flex items-center justify-center text-[#a2acb4] flex-shrink-0"
                   >
-                    <svg
-                      class="w-3.5 h-3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
+                    <SolarIcon name="clock" class="w-3.5 h-3.5" />
                   </span>
                   <span
                     class="text-[13px] text-gray-700 dark:text-gray-200 truncate"
@@ -638,19 +477,7 @@
                   @click="removeRecent(i)"
                   class="p-1.5 rounded-full text-[#a2acb4] hover:bg-black/[0.04] dark:hover:bg-white/10 opacity-0 group-hover:opacity-100 transition flex-shrink-0"
                 >
-                  <svg
-                    class="w-3.5 h-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
+                  <SolarIcon name="close" class="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -773,6 +600,43 @@
             </div>
 
             <div
+              v-if="communityResults.length"
+              class="tg-card mx-3 overflow-hidden"
+            >
+              <p
+                class="px-3.5 py-2 text-[12px] font-medium text-[#a2acb4] border-b border-black/[0.06] dark:border-white/[0.06]"
+              >
+                {{ $t("messenger.communitiesSection") !== "messenger.communitiesSection" ? $t("messenger.communitiesSection") : "گروه‌ها و کانال‌ها" }}
+              </p>
+              <button
+                v-for="(c, idx) in communityResults"
+                :key="'cm' + c.id"
+                type="button"
+                @click="onSearchSelectCommunity(c)"
+                :class="[
+                  'w-full flex items-center gap-2.5 px-3 py-2 hover:bg-black/[0.04] dark:hover:bg-white/5 transition text-start',
+                  idx < communityResults.length - 1
+                    ? 'border-b border-black/[0.06] dark:border-white/[0.06]'
+                    : '',
+                ]"
+              >
+                <MessengerAvatar
+                  :user="{ id: c.id, first_name: c.title, profile_pic: c.avatar, username: c.username }"
+                  size="md"
+                />
+                <div class="flex-1 min-w-0">
+                  <div class="text-[13px] font-medium text-gray-800 dark:text-gray-100 truncate">
+                    {{ c.title }}
+                  </div>
+                  <div class="text-[12px] text-[#a2acb4] truncate">
+                    <span v-if="c.username" dir="ltr">@{{ c.username }} · </span>
+                    {{ c.type === 'channel' ? $t('messenger.subscribersCount', { count: c.member_count || 0 }) : $t('messenger.membersCount', { count: c.member_count || 0 }) }}
+                  </div>
+                </div>
+              </button>
+            </div>
+
+            <div
               v-if="messageResults.length || searchingMessages"
               class="tg-card mx-3 overflow-hidden"
             >
@@ -837,6 +701,7 @@
                 !searching &&
                 !searchingMessages &&
                 !globalResults.length &&
+                !communityResults.length &&
                 !convMatches.length &&
                 !messageResults.length
               "
@@ -921,7 +786,7 @@
 <script>
 import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
-import { searchUsers, searchAllMessages } from "@/services/messenger";
+import { searchUsers, searchAllMessages, searchCommunities, previewJoin } from "@/services/messenger";
 import ContextMenu from "./ContextMenu.vue";
 import AccountMenu from "./AccountMenu.vue";
 import MenuPanel from "./MenuPanel.vue";
@@ -1034,6 +899,7 @@ export default {
       searchExpanded: false,
       query: "",
       globalResults: [],
+      communityResults: [],
       messageResults: [],
       searching: false,
       searchingMessages: false,
@@ -1419,6 +1285,8 @@ export default {
       this.panel = "list";
       this.query = "";
       this.globalResults = [];
+      this.communityResults = [];
+      this.globalResults = [];
       this.messageResults = [];
       this.searching = false;
       this.searchingMessages = false;
@@ -1762,6 +1630,24 @@ export default {
         const name = meta?.target_name || meta?.actor_name || "";
         const event = meta?.event;
         if (!event) return this.$t("messenger.systemMessage");
+        if (event === "history_cleared") {
+          if (meta.actor_id && this.meId && Number(meta.actor_id) === Number(this.meId)) {
+            return this.$t("messenger.historyCleared");
+          }
+          if (meta.actor_name) {
+            return this.$t("messenger.historyClearedBy", { name: meta.actor_name });
+          }
+          return this.$t("messenger.historyCleared");
+        }
+        if (event === "user_added") {
+          const actor = meta.actor_name || "مدیر";
+          const target = meta.target_name || "…";
+          const count = Number(meta.added_count || 1);
+          const isEn = this.$i18n && this.$i18n.locale === "en";
+          return count > 1
+            ? (isEn ? `${actor} added ${target} and ${count - 1} others` : `${actor}، ${target} و ${count - 1} نفر دیگر را اضافه کرد`)
+            : (isEn ? `${actor} added ${target}` : `${actor}، ${target} را اضافه کرد`);
+        }
 
         let key = `messenger.sys_${event}`;
         // Match ChatArea: created / photo / title depend on group vs channel.
@@ -1810,6 +1696,9 @@ export default {
       // System events shouldn't show delivery ticks in the list.
       if (!msg || msg.type === "system") return false;
       return !!(this.meId && Number(msg.user_id) === Number(this.meId));
+    },
+    lastFailed(c) {
+      return !!c?.last_message?.failed;
     },
     lastPending(c) {
       const msg = c.last_message;
@@ -1864,6 +1753,8 @@ export default {
       const q = this.query.trim();
       if (!meetsSearchMin(q)) {
         this.globalResults = [];
+        this.communityResults = [];
+        this.messageResults = [];
         this.messageResults = [];
         this.searching = false;
         this.searchingMessages = false;
@@ -1881,17 +1772,22 @@ export default {
           t,
         });
         try {
-          const [users, messagesRes] = await Promise.all([
+          const [users, communities, messagesRes] = await Promise.all([
             searchUsers(q, 15).catch(() => []),
+            searchCommunities(q.replace(/^@/, '')).catch(() => []),
             searchAllMessages({ q }).catch(() => ({ data: [] })),
           ]);
           this.globalResults = users || [];
+          const existingIds = new Set((this.conversations || []).map((c) => Number(c.id)));
+          this.communityResults = (Array.isArray(communities) ? communities : []).filter((c) => c?.id && !existingIds.has(Number(c.id)));
           const serverHits = Array.isArray(messagesRes?.data)
             ? messagesRes.data
             : [];
           this.messageResults = mergeMessageSearchHits(localHits, serverHits, 40);
         } catch (e) {
           this.globalResults = [];
+        this.communityResults = [];
+        this.messageResults = [];
           this.messageResults = localHits;
         } finally {
           this.searching = false;
@@ -1902,10 +1798,43 @@ export default {
     clearSearch() {
       this.query = "";
       this.globalResults = [];
+      this.communityResults = [];
+      this.globalResults = [];
       this.messageResults = [];
       this.searching = false;
       this.searchingMessages = false;
       this.$nextTick(() => this.$refs.searchInput?.focus());
+    },
+    async onSearchSelectCommunity(c) {
+      if (!c?.id) return;
+      this.rememberSearch();
+      const existing = (this.conversations || []).find((x) => Number(x.id) === Number(c.id));
+      if (existing) {
+        this.$emit("select", existing);
+        this.closeSearch();
+        return;
+      }
+      try {
+        const preview = c.username ? await previewJoin({ username: c.username }) : null;
+        const conv = preview?.conversation || c;
+        if (preview?.is_member) {
+          this.messengerStore.upsertConversation({ ...conv, is_preview: false });
+          this.$emit("select", conv);
+        } else {
+          this.$emit("open-join-preview", {
+            conversation: conv,
+            inviteCode: preview?.invite_code || null,
+            canPreview: Boolean(preview?.can_preview ?? (conv.is_public && !conv.join_approval_required)),
+          });
+        }
+      } catch (e) {
+        this.$emit("open-join-preview", {
+          conversation: c,
+          inviteCode: null,
+          canPreview: Boolean(c.is_public && !c.join_approval_required),
+        });
+      }
+      this.closeSearch();
     },
     onSearchSelectConversation(c) {
       this.rememberSearch();
@@ -2296,8 +2225,8 @@ export default {
 
 .conv-row-type,
 .conv-row-mute {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
   color: #94a3b8;
 }
