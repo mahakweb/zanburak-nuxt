@@ -1164,17 +1164,11 @@ export default {
     lockNow() {
       lockAppNow();
     },
-    async onRetryConnection() {
+    onRetryConnection() {
       if (this.retryingConnection) return;
       this.retryingConnection = true;
-      try {
-        await this.messengerStore.retryConnectionAction();
-      } catch (e) {
-        /* status banner already reflects current socket state */
-      } finally {
-        setTimeout(() => {
-          this.retryingConnection = false;
-        }, 450);
+      if (typeof window !== "undefined" && window.location) {
+        window.location.reload();
       }
     },
     async ensureSyncedContacts() {
