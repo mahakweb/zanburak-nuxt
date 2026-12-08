@@ -107,7 +107,7 @@
 
         <div
           v-else-if="senderLabel"
-          class="text-[12px] font-bold mb-px truncate px-1"
+          class="text-[12px] font-bold truncate px-2 pt-1.5 pb-1"
           :style="{ color: senderColor }"
         >
           {{ senderLabel }}

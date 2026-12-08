@@ -85,6 +85,7 @@ import BottomSheetDrawer from '@/views/components/common/BottomSheetDrawer.vue';
 import MessengerAvatar from './MessengerAvatar.vue';
 import { MESSENGER_SHEET_PANEL, MESSENGER_SHEET_BACKDROP } from './sheetStyles';
 import { peerDisplayName } from '@/utils/messengerPeerName';
+import { canSendInConversation } from './chatLock';
 
 export default {
   components: { BottomSheetDrawer, MessengerAvatar },
@@ -104,7 +105,7 @@ export default {
     sheetPanelClass() { return MESSENGER_SHEET_PANEL; },
     sheetBackdropClass() { return MESSENGER_SHEET_BACKDROP; },
     filteredConversations() {
-      const list = this.conversations.filter((c) => c.type !== 'saved');
+      const list = this.conversations.filter((c) => c.type !== 'saved' && canSendInConversation(c, this.meId));
       const q = this.query.trim().toLowerCase();
       if (!q) return list;
       return list.filter((c) => this.partnerName(this.partnerOf(c)).toLowerCase().includes(q));

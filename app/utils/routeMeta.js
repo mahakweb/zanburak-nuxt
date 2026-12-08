@@ -492,6 +492,13 @@ export const ROUTE_META = {
       "analytics.view.any"
     ]
   },
+  "admin-messenger-report": {
+    "requiresAuth": true,
+    "can": [
+      "messenger.reports.view",
+      "messenger.reports.export"
+    ]
+  },
   "admin-sales-report": {
     "requiresAuth": true,
     "can": [

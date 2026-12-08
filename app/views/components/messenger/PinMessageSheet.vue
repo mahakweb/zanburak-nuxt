@@ -19,6 +19,8 @@ export default {
   props: {
     open: { type: Boolean, default: false },
     partnerName: { type: String, default: '' },
+    conversationType: { type: String, default: 'private' },
+    canPinForAll: { type: Boolean, default: true },
   },
   emits: ['close', 'confirm'],
   data() {
@@ -26,9 +28,19 @@ export default {
   },
   computed: {
     dialogTitle() {
+      if (this.conversationType === 'channel' && !this.canPinForAll) {
+        return this.$t('messenger.pinConfirmSelfOnly');
+      }
       return this.$t('messenger.pinConfirmQuestion');
     },
     checkboxLabel() {
+      if (!this.canPinForAll) return '';
+      if (this.conversationType === 'group') {
+        return this.$t('messenger.pinAlsoForAllMembers');
+      }
+      if (this.conversationType === 'channel') {
+        return this.$t('messenger.pinAlsoForAllSubscribers');
+      }
       if (!this.partnerName) return '';
       return this.$t('messenger.pinAlsoForName', { name: this.partnerName });
     },

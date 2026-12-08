@@ -1,6 +1,6 @@
 <template>
   <div class="relative h-full min-h-0 flex flex-col bg-[#f4f4f5] dark:bg-[#0e1621]">
-    <header class="flex items-center gap-2 px-2 h-14 flex-shrink-0 bg-[#f4f4f5] dark:bg-[#0e1621] border-b border-black/[0.06] dark:border-white/[0.06]">
+    <header class="relative z-20 flex items-center gap-2 px-2 h-14 flex-shrink-0 bg-[#f4f4f5] dark:bg-[#0e1621] border-b border-black/[0.06] dark:border-white/[0.06]">
       <button type="button" class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] transition" @click="onHeaderBack">
         <svg v-if="manageMode || imageEdit" class="w-5 h-5 ltr:rotate-180" viewBox="0 0 24 24" fill="none">
           <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -14,7 +14,7 @@
         {{ headerTitle }}
       </h3>
       <div v-if="!imageEdit" class="flex items-center gap-0.5 min-w-[4.5rem] justify-end">
-        <template v-if="manageMode && canEditInfo">
+        <template v-if="manageMode && canEditBasicInfo">
           <button type="button" class="text-[13px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] px-2 disabled:opacity-40" :disabled="saving || !canSaveEdit" @click="saveEdit">
             {{ saving ? '…' : $t('messenger.saveProfile') }}
           </button>
@@ -38,7 +38,7 @@
               class="tg-menu gi-more-menu absolute top-full mt-1 rtl:left-0 ltr:right-0 z-30"
               @click.stop
             >
-              <button v-if="canEdit" type="button" class="tg-menu-item" @click="moreAction('manage')">
+              <button v-if="canAccessAdminPanel || canEditBasicInfo || canManageAvatar || canManageCover" type="button" class="tg-menu-item" @click="moreAction('manage')">
                 <span class="tg-menu-item-glyph" aria-hidden="true">
                   <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                     <path v-for="(d, di) in menuIconPaths('edit')" :key="'ge'+di" :d="d" />
@@ -46,7 +46,7 @@
                 </span>
                 <span class="tg-menu-item-label">{{ isChannel ? $t('messenger.editChannel') : $t('messenger.editGroup') }}</span>
               </button>
-              <button v-if="canInvite && canEdit" type="button" class="tg-menu-item" @click="moreAction('add-members')">
+              <button v-if="canInvite" type="button" class="tg-menu-item" @click="moreAction('add-members')">
                 <span class="tg-menu-item-glyph" aria-hidden="true">
                   <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                     <path v-for="(d, di) in menuIconPaths('userPlus')" :key="'ga'+di" :d="d" />
@@ -62,13 +62,21 @@
                 </span>
                 <span class="tg-menu-item-label">{{ copiedKey === 'public' ? $t('messenger.copied') : $t('messenger.copyLink') }}</span>
               </button>
-              <button v-if="canEdit" type="button" class="tg-menu-item" @click="moreAction('invites')">
+              <button v-if="canViewInvitesTab" type="button" class="tg-menu-item" @click="moreAction('invites')">
                 <span class="tg-menu-item-glyph" aria-hidden="true">
                   <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                     <path v-for="(d, di) in menuIconPaths('link')" :key="'gi'+di" :d="d" />
                   </svg>
                 </span>
                 <span class="tg-menu-item-label">{{ $t('messenger.inviteLinks') }}</span>
+              </button>
+              <button v-if="canViewBansTab" type="button" class="tg-menu-item" @click="moreAction('bans')">
+                <span class="tg-menu-item-glyph" aria-hidden="true">
+                  <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path v-for="(d, di) in menuIconPaths('block')" :key="'gb'+di" :d="d" />
+                  </svg>
+                </span>
+                <span class="tg-menu-item-label">{{ $t('messenger.banList') }}</span>
               </button>
               <button type="button" class="tg-menu-item" @click="moreAction('mute')">
                 <span class="tg-menu-item-glyph" aria-hidden="true">
@@ -79,7 +87,7 @@
                 <span class="tg-menu-item-label">{{ isMuted ? $t('messenger.unmute') : $t('messenger.mute') }}</span>
               </button>
               <div class="tg-menu-divider" />
-              <button type="button" class="tg-menu-item" @click="moreAction('clear')">
+              <button v-if="canClearHistory" type="button" class="tg-menu-item" @click="moreAction('clear')">
                 <span class="tg-menu-item-glyph" aria-hidden="true">
                   <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                     <path v-for="(d, di) in menuIconPaths('eraser')" :key="'gc'+di" :d="d" />
@@ -156,7 +164,7 @@
               <input type="file" accept="image/*" class="hidden" @change="onPickImage($event, 'avatar')" />
             </label>
           </div>
-          <template v-if="!manageMode || !canEditInfo">
+          <template v-if="!manageMode || !canEditBasicInfo">
             <div class="mt-3.5 flex items-center justify-center gap-1.5 max-w-full px-2">
               <h2 class="text-[17px] font-semibold text-gray-900 dark:text-gray-100 truncate">{{ conversation?.title }}</h2>
               <span v-if="lockedNow" class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 font-bold">{{ $t('messenger.locked') }}</span>
@@ -204,6 +212,43 @@
         >
           <template #members>
             <div class="gi-tab-panel">
+              <div
+                v-if="canInvite"
+                class="flex items-center justify-between px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.06]"
+              >
+                <span class="text-[12px] font-semibold text-[#a2acb4]">
+                  {{ isChannel ? $t('messenger.subscribers') : $t('messenger.members') }}
+                </span>
+                <button
+                  type="button"
+                  class="text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]"
+                  @click="showAdd = !showAdd"
+                >
+                  + {{ $t('messenger.addMembers') }}
+                </button>
+              </div>
+              <div
+                v-if="showAdd && canInvite"
+                class="px-3 pb-3 pt-2 space-y-2 border-b border-black/[0.06] dark:border-white/[0.06]"
+              >
+                <MemberPicker
+                  :selected="pendingAdd"
+                  :exclude-ids="existingMemberIds"
+                  :self-id="meId"
+                  :max="500"
+                  :disabled="addingMembers"
+                  @update:selected="pendingAdd = $event"
+                />
+                <button
+                  v-if="pendingAdd.length"
+                  type="button"
+                  class="w-full py-2 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[13px] font-semibold disabled:opacity-50 transition"
+                  :disabled="addingMembers"
+                  @click="doAddSelected"
+                >
+                  {{ addingMembers ? '…' : $t('messenger.addSelected', { count: pendingAdd.length }) }}
+                </button>
+              </div>
               <MessengerSkeleton
                 v-if="membersLoading && !members.length"
                 variant="members"
@@ -234,19 +279,19 @@
       <!-- ========== MANAGE / EDIT MODE ========== -->
       <template v-else>
         <!-- Profile edit form -->
-        <div v-if="canEditInfo" class="tg-card mx-3 mb-3">
+        <div v-if="canEditBasicInfo" class="tg-card mx-3 mb-3">
           <div class="p-4 space-y-3">
             <div>
               <label class="text-[12px] font-medium text-[#707579]">{{ isChannel ? $t('messenger.channelTitle') : $t('messenger.groupTitle') }}</label>
               <input v-model="local.title" type="text" maxlength="128" class="tg-field-inset mt-1" />
             </div>
 
-            <div class="tg-toggle-row">
+            <div v-if="canManageSettings" class="tg-toggle-row">
               <span>{{ isChannel ? $t('messenger.publicChannel') : $t('messenger.publicGroup') }}</span>
               <MessengerToggle :model-value="!!local.is_public" @update:modelValue="setLocalPublic" />
             </div>
 
-            <div v-if="local.is_public">
+            <div v-if="canManageUsername && local.is_public">
               <label class="text-[12px] font-medium text-[#707579]">{{ $t('messenger.username') }} <span class="text-red-500">*</span></label>
               <div class="tg-field-wrap mt-1" :class="usernameBorderClass">
                 <span class="ps-3 text-sm text-[#a2acb4]">@</span>
@@ -257,7 +302,7 @@
               <p v-else-if="usernameStatus === 'taken'" class="mt-1 text-[11px] text-red-500">{{ $t('messenger.usernameTaken') }}</p>
               <p v-else-if="usernameStatus === 'invalid'" class="mt-1 text-[11px] text-red-500">{{ $t('messenger.usernameInvalid') }}</p>
             </div>
-            <div v-else class="rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] px-3 py-2.5 text-[12px] text-[#707579]">
+            <div v-else-if="canManageSettings" class="rounded-2xl bg-[#f4f4f5] dark:bg-[#0e1621] px-3 py-2.5 text-[12px] text-[#707579]">
               <span class="font-semibold text-gray-800 dark:text-gray-200" dir="ltr">@{{ local.username || conversation?.username || '—' }}</span>
               <span class="ms-1">{{ $t('messenger.privateAutoIdHint') }}</span>
             </div>
@@ -280,7 +325,7 @@
         </div>
 
         <!-- Admin tabs -->
-        <div class="gi-shell mx-3 mb-3">
+        <div v-if="canAccessAdminPanel && adminTabs.length" class="gi-shell mx-3 mb-3">
           <div ref="adminTabs"
             class="gi-tabs hide-scrollbar select-none"
             @mousedown="onTabDragStart"
@@ -301,7 +346,7 @@
         </div>
 
       <!-- Settings -->
-      <div v-if="tab === 'settings' && canEditInfo" class="tg-card mx-3 mb-3">
+      <div v-if="tab === 'settings' && canManageSettings" class="tg-card mx-3 mb-3">
         <div class="tg-toggle-row">
           <span>{{ isChannel ? $t('messenger.publicChannel') : $t('messenger.publicGroup') }}</span>
           <MessengerToggle :model-value="!!conversation.is_public" @update:modelValue="onSettingsPublicChange" />
@@ -332,7 +377,7 @@
         </div>
         <div class="tg-select-block">
           <label class="tg-select-label">{{ $t('messenger.whoCanInvite') }}</label>
-          <select :value="conversation.who_can_invite || 'all'" class="tg-select" @change="patch({ who_can_invite: $event.target.value })">
+          <select :value="conversation.who_can_invite || 'admins'" class="tg-select" @change="patch({ who_can_invite: $event.target.value })">
             <option value="all">{{ $t('messenger.permissionEveryone') }}</option>
             <option value="admins">{{ $t('messenger.permissionAdmins') }}</option>
           </select>
@@ -351,7 +396,7 @@
             <option value="admins">{{ $t('messenger.permissionAdmins') }}</option>
           </select>
         </div>
-        <div class="tg-select-block border-b-0">
+        <div v-if="!isChannel && canManageSlowMode" class="tg-select-block border-b-0">
           <label class="tg-select-label">{{ $t('messenger.slowMode') }}</label>
           <select :value="conversation.slow_mode_seconds || 0" class="tg-select" @change="patch({ slow_mode_seconds: Number($event.target.value) })">
             <option :value="0">{{ $t('messenger.off') }}</option>
@@ -365,7 +410,7 @@
       </div>
 
       <!-- Chat lock -->
-      <div v-if="tab === 'lock' && canEditInfo && !isChannel" class="tg-card mx-3 mb-3 p-4 space-y-3">
+      <div v-if="tab === 'lock' && canManageSlowMode && !isChannel" class="tg-card mx-3 mb-3 p-4 space-y-3">
         <div class="rounded-2xl bg-amber-500/10 px-3 py-2.5 text-sm">
           <div class="font-semibold text-amber-700 dark:text-amber-400 mb-0.5">{{ $t('messenger.chatLock') }}</div>
           <p class="text-[12px] text-[#707579]">{{ $t('messenger.chatLockHint') }}</p>
@@ -374,9 +419,9 @@
           </p>
         </div>
         <button type="button"
-          :class="['w-full py-2.5 rounded-2xl text-[14px] font-semibold transition', (conversation.messages_locked || conversation.messages_locked_until) ? 'bg-green-500 text-white' : 'bg-amber-500 text-white']"
+          :class="['w-full py-2.5 rounded-2xl text-[14px] font-semibold transition', hasActiveManualOrTimedLock ? 'bg-green-500 text-white' : 'bg-amber-500 text-white']"
           @click="toggleManualLock">
-          {{ (conversation.messages_locked || conversation.messages_locked_until) ? $t('messenger.unlockChat') : $t('messenger.lockChatNow') }}
+          {{ hasActiveManualOrTimedLock ? $t('messenger.unlockChat') : $t('messenger.lockChatNow') }}
         </button>
         <div>
           <label class="tg-select-label">{{ $t('messenger.lockUntil') }}</label>
@@ -384,7 +429,7 @@
             <input v-model="lockUntilLocal" type="datetime-local" class="tg-field-inset flex-1" />
             <button type="button" class="px-3 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[12px] font-semibold transition" @click="applyLockUntil">{{ $t('messenger.apply') }}</button>
           </div>
-          <button v-if="conversation.messages_locked_until" type="button" class="mt-1 text-[12px] text-red-500" @click="patch({ messages_locked_until: null })">{{ $t('messenger.clearLockUntil') }}</button>
+          <button v-if="hasActiveTimedLock" type="button" class="mt-1 text-[12px] text-red-500" @click="patchLock({ messages_locked_until: null })">{{ $t('messenger.clearLockUntil') }}</button>
         </div>
         <div class="pt-2 border-t border-black/[0.06] dark:border-white/[0.06] space-y-2">
           <div class="flex items-center justify-between text-[14px] text-gray-900 dark:text-gray-100 gap-3 py-1">
@@ -401,30 +446,39 @@
               <input v-model="schedule.end" type="time" class="tg-field-inset mt-0.5" @change="saveSchedule" />
             </div>
           </div>
+          <button
+            type="button"
+            class="w-full py-2 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[12px] font-semibold transition"
+            @click="saveSchedule"
+          >
+            {{ $t('messenger.apply') }}
+          </button>
         </div>
+        <p v-if="lockError" class="text-[12px] text-red-500 font-medium">{{ lockError }}</p>
       </div>
 
       <!-- Invites -->
-      <div v-if="tab === 'invites' && canEdit" class="space-y-3 mx-3 mb-3">
-        <div class="tg-card p-4 space-y-2.5">
+      <div v-if="tab === 'invites' && canViewInvitesTab" class="space-y-3 mx-3 mb-3">
+        <div v-if="canCreateInviteLinks" class="tg-card p-4 space-y-2.5">
           <div class="text-[12px] font-semibold text-[#707579]">{{ $t('messenger.createInviteLink') }}</div>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="text-[10px] text-[#a2acb4]">{{ $t('messenger.inviteMaxUses') }}</label>
-              <input v-model.number="inviteForm.max_uses" type="number" min="0" :placeholder="$t('messenger.unlimited')" class="tg-field-inset mt-0.5" />
+              <input v-model.number="inviteForm.max_uses" type="number" min="1" step="1" :placeholder="$t('messenger.unlimited')" class="tg-field-inset mt-0.5" />
             </div>
             <div>
               <label class="text-[10px] text-[#a2acb4]">{{ $t('messenger.inviteExpiresHours') }}</label>
-              <input v-model.number="inviteForm.expires_hours" type="number" min="0" :placeholder="$t('messenger.never')" class="tg-field-inset mt-0.5" />
+              <input v-model.number="inviteForm.expires_hours" type="number" min="0" step="any" :placeholder="$t('messenger.never')" class="tg-field-inset mt-0.5" />
             </div>
           </div>
           <div class="flex items-center justify-between text-[14px] text-gray-900 dark:text-gray-100 gap-3 py-1">
             <span>{{ $t('messenger.inviteTemporary') }}</span>
             <MessengerToggle :model-value="!!inviteForm.is_temporary" @update:modelValue="(v) => { inviteForm.is_temporary = v; }" />
           </div>
-          <button type="button" class="w-full py-2.5 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[14px] font-semibold transition" @click="makeInvite">{{ $t('messenger.createInviteLink') }}</button>
+          <p v-if="inviteError" class="text-[12px] text-red-500 font-medium">{{ inviteError }}</p>
+          <button type="button" class="w-full py-2.5 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[14px] font-semibold transition disabled:opacity-50" :disabled="inviteBusy" @click="makeInvite">{{ inviteBusy ? '…' : $t('messenger.createInviteLink') }}</button>
         </div>
-        <div class="tg-card overflow-hidden">
+        <div v-if="canManageInviteLinks || (conversation.username && conversation.is_public)" class="tg-card overflow-hidden">
           <!-- Public @username link -->
           <div
             v-if="conversation.username && conversation.is_public"
@@ -441,40 +495,54 @@
           <div v-for="(inv, idx) in invites" :key="inv.id" :class="['flex items-center gap-2 px-3 py-2.5', idx < invites.length - 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : '']">
             <div class="flex-1 min-w-0">
               <code class="block truncate text-[12px] select-all text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" dir="ltr">{{ inviteUrl(inv) }}</code>
-              <div class="text-[10px] text-[#a2acb4] mt-0.5">
-                <span v-if="inv.max_uses">{{ inv.uses_count || 0 }}/{{ inv.max_uses }} · </span>
-                <span v-if="inv.expires_at">{{ formatTime(inv.expires_at) }} · </span>
-                <span v-if="inv.is_temporary">{{ $t('messenger.inviteTemporary') }}</span>
-                <span v-if="inv.is_revoked" class="text-red-500">{{ $t('messenger.revoked') }}</span>
+              <div class="text-[10px] text-[#a2acb4] mt-0.5 flex flex-wrap items-center gap-x-1">
+                <span v-if="inv.max_uses">{{ inv.uses_count || 0 }}/{{ inv.max_uses }}</span>
+                <span v-if="inv.expires_at">{{ inv.max_uses ? '· ' : '' }}{{ formatTime(inv.expires_at) }}</span>
+                <span v-if="inv.is_temporary">{{ (inv.max_uses || inv.expires_at) ? '· ' : '' }}{{ $t('messenger.inviteTemporary') }}</span>
+                <span v-if="inv.is_revoked" class="text-red-500 font-semibold">{{ $t('messenger.revoked') }}</span>
+                <span v-else-if="isInviteMaxed(inv)" class="text-amber-600 dark:text-amber-400 font-semibold">{{ $t('messenger.inviteLimitReached') }}</span>
+                <span v-else-if="isInviteExpired(inv)" class="text-red-500 font-semibold">{{ $t('messenger.inviteExpired') }}</span>
               </div>
             </div>
             <button
-              v-if="!inv.is_revoked"
+              v-if="!isInviteInactive(inv)"
               type="button"
               class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] text-[12px] font-semibold shrink-0"
               @click="copyLink(inviteUrl(inv), inv.id)"
             >{{ copiedKey === inv.id ? $t('messenger.copied') : $t('messenger.copy') }}</button>
-            <button v-if="!inv.is_revoked" type="button" class="text-red-500 text-[12px] font-semibold shrink-0" @click="doRevoke(inv.id)">{{ $t('messenger.revoke') }}</button>
+            <button v-if="!inv.is_revoked && canManageInviteLinks" type="button" class="text-red-500 text-[12px] font-semibold shrink-0" @click="doRevoke(inv.id)">{{ $t('messenger.revoke') }}</button>
           </div>
           <p v-if="!invites.length && !(conversation.username && conversation.is_public)" class="text-[12px] text-[#a2acb4] text-center py-6">{{ $t('messenger.noInviteLinks') }}</p>
         </div>
       </div>
 
       <!-- Bans -->
-      <div v-if="tab === 'bans' && canEdit" class="tg-card mx-3 mb-3 overflow-hidden">
-        <div v-for="(ban, idx) in bans" :key="ban.id || ban.user_id" :class="['flex items-center gap-2.5 px-3 py-2.5', idx < bans.length - 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : '']">
-          <MessengerAvatar :user="ban.user || ban.banned_user" size="xs" />
-          <div class="flex-1 min-w-0">
-            <div class="text-[13px] font-medium truncate text-gray-900 dark:text-gray-100">{{ displayName(ban.user || ban.banned_user) }}</div>
-            <div v-if="ban.reason" class="text-[11px] text-[#a2acb4] truncate">{{ ban.reason }}</div>
+      <div v-if="tab === 'bans' && canViewBansTab" class="tg-card mx-3 mb-3 overflow-hidden">
+        <MessengerSkeleton v-if="bansLoading && !bans.length" variant="members" :count="4" />
+        <p v-else-if="bansError" class="text-[12px] text-red-500 text-center px-3 py-6">{{ bansError }}</p>
+        <template v-else>
+          <div v-for="(ban, idx) in bans" :key="ban.id || ban.user_id" :class="['flex items-center gap-2.5 px-3 py-2.5', idx < bans.length - 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : '']">
+            <MessengerAvatar :user="ban.user || ban.banned_user" size="xs" />
+            <div class="flex-1 min-w-0">
+              <div class="text-[13px] font-medium truncate text-gray-900 dark:text-gray-100">{{ displayName(ban.user || ban.banned_user) }}</div>
+              <div v-if="ban.reason || (ban.user || ban.banned_user)?.username" class="text-[11px] text-[#a2acb4] truncate">
+                {{ ban.reason || '@' + (ban.user || ban.banned_user).username }}
+              </div>
+            </div>
+            <button
+              v-if="canUnbanMembers"
+              type="button"
+              class="text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] disabled:opacity-40"
+              :disabled="unbanningUserId === (ban.user_id || ban.user?.id || ban.banned_user?.id)"
+              @click="doUnban(ban)"
+            >{{ unbanningUserId === (ban.user_id || ban.user?.id || ban.banned_user?.id) ? '…' : $t('messenger.unban') }}</button>
           </div>
-          <button type="button" class="text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" @click="doUnban(ban)">{{ $t('messenger.unban') }}</button>
-        </div>
-        <p v-if="!bans.length" class="text-[12px] text-[#a2acb4] text-center py-8">{{ $t('messenger.noBannedUsers') }}</p>
+          <p v-if="!bans.length" class="text-[12px] text-[#a2acb4] text-center py-8">{{ $t('messenger.noBannedUsers') }}</p>
+        </template>
       </div>
 
       <!-- Permissions -->
-      <div v-if="tab === 'permissions' && canEditInfo" class="mx-3 mb-3 space-y-3">
+      <div v-if="tab === 'permissions' && canManageRoles" class="mx-3 mb-3 space-y-3">
         <p class="px-1 text-[12px] text-[#707579]">{{ $t('messenger.permissionsHint') }}</p>
         <p class="px-1 text-[12px] text-[#a2acb4]">{{ $t('messenger.permOwnerLocked') }}</p>
         <div class="gi-shell">
@@ -498,7 +566,7 @@
       </div>
 
       <!-- Requests -->
-      <div v-if="tab === 'requests' && canEdit" class="tg-card mx-3 mb-3 overflow-hidden">
+      <div v-if="tab === 'requests' && canManageJoinRequests" class="tg-card mx-3 mb-3 overflow-hidden">
         <div v-for="(req, idx) in joinRequests" :key="req.id" :class="['flex items-center gap-2.5 px-3 py-2.5', idx < joinRequests.length - 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : '']">
           <MessengerAvatar :user="req.user" size="xs" />
           <span class="flex-1 text-[13px] truncate text-gray-900 dark:text-gray-100">{{ displayName(req.user) }}</span>
@@ -509,7 +577,7 @@
       </div>
 
       <!-- Audit -->
-      <div v-if="tab === 'audit' && canEdit" class="tg-card mx-3 mb-3 overflow-hidden">
+      <div v-if="tab === 'audit' && canViewAuditLogs" class="tg-card mx-3 mb-3 overflow-hidden">
         <p v-if="auditLoading && !auditLogs.length" class="text-[12px] text-[#a2acb4] text-center py-8">{{ $t('messenger.searchingMembers') }}</p>
         <p v-else-if="auditError" class="text-[12px] text-red-500 text-center py-8 px-4">{{ auditError }}</p>
         <p v-else-if="!auditLogs.length" class="text-[12px] text-[#a2acb4] text-center py-8">{{ $t('messenger.noAuditLogs') }}</p>
@@ -523,7 +591,7 @@
       </div>
 
       <!-- Members -->
-      <div v-if="tab === 'members'" class="space-y-3 mx-3 mb-1">
+      <div v-if="tab === 'members' && canAccessAdminPanel" class="space-y-3 mx-3 mb-1">
         <div class="tg-card overflow-hidden">
           <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.06]">
             <span class="text-[12px] font-semibold text-[#a2acb4]">
@@ -604,31 +672,33 @@
           <button v-if="canEditMemberProfile(memberMenu)" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
             @click="startMemberEdit">{{ $t('messenger.editMemberProfile') }}</button>
           <template v-if="canManageMember(memberMenu)">
-            <button v-if="isOwner && memberMenu.role !== 'admin'" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+            <button v-if="canManageRoles && memberMenu.role !== 'admin'" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
               @click="setRole('admin')">{{ $t('messenger.promoteAdmin') }}</button>
-            <button v-if="isOwner && !isChannel && memberMenu.role !== 'moderator'" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+            <button v-if="canManageRoles && !isChannel && memberMenu.role !== 'moderator'" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
               @click="setRole('moderator')">{{ $t('messenger.promoteModerator') }}</button>
-            <button v-if="isOwner && ['admin','moderator'].includes(memberMenu.role)" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+            <button v-if="canManageRoles && ['admin','moderator'].includes(memberMenu.role)" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
               @click="setRole(isChannel ? 'subscriber' : 'member')">{{ $t('messenger.demoteMember') }}</button>
-            <button v-if="isOwner && memberMenu.role !== 'owner'" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+            <button v-if="canTransferOwnership && memberMenu.role !== 'owner'" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
               @click="doTransfer">{{ $t('messenger.transferOwnership') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
-              @click="doMute('10m')">{{ $t('messenger.mute10m') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
-              @click="doMute('1h')">{{ $t('messenger.mute1h') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
-              @click="doMute('8h')">{{ $t('messenger.mute8h') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
-              @click="doMute('1d')">{{ $t('messenger.mute1d') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
-              @click="doMute('1w')">{{ $t('messenger.mute1w') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
-              @click="doMute('forever')">{{ $t('messenger.muteForever') }}</button>
-            <button v-if="memberMenu.muted_until" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
-              @click="doUnmute">{{ $t('messenger.unmuteMember') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm text-red-500"
+            <template v-if="canMuteMembers">
+              <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+                @click="doMute('10m')">{{ $t('messenger.mute10m') }}</button>
+              <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+                @click="doMute('1h')">{{ $t('messenger.mute1h') }}</button>
+              <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+                @click="doMute('8h')">{{ $t('messenger.mute8h') }}</button>
+              <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+                @click="doMute('1d')">{{ $t('messenger.mute1d') }}</button>
+              <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+                @click="doMute('1w')">{{ $t('messenger.mute1w') }}</button>
+              <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+                @click="doMute('forever')">{{ $t('messenger.muteForever') }}</button>
+              <button v-if="memberMenu.muted_until" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm"
+                @click="doUnmute">{{ $t('messenger.unmuteMember') }}</button>
+            </template>
+            <button v-if="canKickMembers" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm text-red-500"
               @click="doKick">{{ $t('messenger.kick') }}</button>
-            <button type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm text-red-600"
+            <button v-if="canBanMembers" type="button" class="w-full text-start px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-white/5 text-sm text-red-600"
               @click="doBan">{{ $t('messenger.ban') }}</button>
           </template>
           <button type="button" class="w-full text-center px-3 py-2.5 text-sm text-gray-400" @click="memberMenu = null; memberEdit = null">{{ $t('messenger.cancel') }}</button>
@@ -672,7 +742,7 @@ import SharedMediaSection from './SharedMediaSection.vue';
 import MessengerSkeleton from './MessengerSkeleton.vue';
 import BottomSheetDrawer from '@/views/components/common/BottomSheetDrawer.vue';
 import { toSingleLine, onHorizontalWheel } from './textHelpers';
-import { isChatLockedNow, isCommunityStaffRole, normalizeHm } from './chatLock';
+import { isChatLockedNow, isCommunityStaffRole, normalizeHm, canClearConversationHistory, hasCommunityPermission } from './chatLock';
 import { inviteLinkUrl, publicCommunityUrl, copyText } from './inviteLinks';
 import { MESSENGER_SHEET_PANEL, MESSENGER_SHEET_BACKDROP } from './sheetStyles';
 import { iconPaths as menuIconPaths } from './messengerIcons';
@@ -712,6 +782,9 @@ export default {
       tab: 'members',
       invites: [],
       bans: [],
+      bansLoading: false,
+      bansError: '',
+      unbanningUserId: null,
       joinRequests: [],
       auditLogs: [],
       auditPage: 1,
@@ -719,6 +792,8 @@ export default {
       auditLoading: false,
       auditError: '',
       inviteForm: { max_uses: null, expires_hours: null, is_temporary: false },
+      inviteBusy: false,
+      inviteError: '',
       permMatrix: {},
       permAvailable: [],
       permRole: 'admin',
@@ -736,6 +811,7 @@ export default {
       addingMembers: false,
       memberMenu: null,
       lockUntilLocal: '',
+      lockError: '',
       schedule: { enabled: false, start: '22:00', end: '08:00' },
       imageEdit: null,
       usernameStatus: '',
@@ -770,9 +846,9 @@ export default {
       return resolveUserId(this.authStore?.status?.userInfo);
     },
     myRole() {
-      if (this.resolvedRole) return this.resolvedRole;
       const fromConv = this.conversation?.my_role || this.conversation?.pivot?.role;
       if (fromConv) return fromConv;
+      if (this.resolvedRole) return this.resolvedRole;
       if (this.meId && this.conversation?.owner_id
         && Number(this.conversation.owner_id) === Number(this.meId)) {
         return 'owner';
@@ -791,20 +867,112 @@ export default {
     canEditInfo() {
       return this.isOwner || ['owner', 'admin'].includes(this.myRole);
     },
+    myPermissions() {
+      return this.conversation?.my_permissions ?? null;
+    },
+    canManageSettings() {
+      return this.hasGroupPerm('manage_group_info');
+    },
+    canManageUsername() {
+      return this.hasGroupPerm('manage_username');
+    },
+    canManageSlowMode() {
+      return this.hasGroupPerm('manage_slow_mode');
+    },
+    canManageRoles() {
+      return this.hasGroupPerm('manage_roles');
+    },
+    canViewAuditLogs() {
+      return this.hasGroupPerm('view_audit_logs');
+    },
+    canManageJoinRequests() {
+      return this.hasGroupPerm('manage_join_requests');
+    },
+    canCreateInviteLinks() {
+      if (!this.hasGroupPerm('create_invite_links')) return false;
+      return this.canEdit || (this.conversation?.who_can_invite || 'admins') === 'all';
+    },
+    canManageInviteLinks() {
+      return this.hasGroupPerm('manage_invite_links');
+    },
+    canViewInvitesTab() {
+      return this.canManageInviteLinks || this.canCreateInviteLinks;
+    },
+    canBanMembers() {
+      return this.hasGroupPerm('ban_members');
+    },
+    canUnbanMembers() {
+      return this.hasGroupPerm('unban_members');
+    },
+    canViewBansTab() {
+      return this.canBanMembers || this.canUnbanMembers;
+    },
+    canKickMembers() {
+      return this.hasGroupPerm('kick_members');
+    },
+    canMuteMembers() {
+      return this.hasGroupPerm('mute_members');
+    },
+    canTransferOwnership() {
+      return this.hasGroupPerm('transfer_ownership');
+    },
+    canModerateAnyMember() {
+      return this.canManageRoles || this.canTransferOwnership || this.canMuteMembers || this.canKickMembers || this.canBanMembers;
+    },
+    canAccessAdminPanel() {
+      return this.canEdit
+        || this.canManageSettings
+        || this.canManageSlowMode
+        || this.canManageRoles
+        || this.canViewInvitesTab
+        || this.canManageJoinRequests
+        || this.canViewBansTab
+        || this.canViewAuditLogs
+        || this.canModerateAnyMember;
+    },
+    canEditBasicInfo() {
+      if (this.hasGroupPerm('manage_group_info')) return true;
+      return !this.isChannel
+        && (this.conversation?.who_can_edit_info || 'admins') === 'all'
+        && !!this.myRole;
+    },
+    canClearHistory() {
+      if (!this.conversation) return false;
+      return canClearConversationHistory(
+        { ...this.conversation, my_role: this.myRole || this.conversation.my_role },
+        this.meId,
+      );
+    },
     canManageAvatar() {
-      return this.canEditInfo;
+      if (this.hasGroupPerm('manage_avatar')) return true;
+      return !this.isChannel
+        && (this.conversation?.who_can_edit_info || 'admins') === 'all'
+        && !!this.myRole;
     },
     canManageCover() {
-      return this.canEditInfo;
+      if (this.hasGroupPerm('manage_cover')) return true;
+      return !this.isChannel
+        && (this.conversation?.who_can_edit_info || 'admins') === 'all'
+        && !!this.myRole;
     },
     canInvite() {
-      if (this.isOwner || ['owner', 'admin', 'moderator'].includes(this.myRole)) return true;
+      if (!this.hasGroupPerm('invite_members')) return false;
+      if (this.canEdit) return true;
       if ((this.conversation?.who_can_invite || 'admins') === 'admins') return false;
       return this.myRole === 'member' || this.myRole === 'subscriber';
     },
     lockedNow() {
       void this.lockClock;
       return isChatLockedNow(this.conversation, new Date(this.lockClock));
+    },
+    hasActiveTimedLock() {
+      void this.lockClock;
+      if (!this.conversation?.messages_locked_until) return false;
+      const d = new Date(this.conversation.messages_locked_until);
+      return !Number.isNaN(d.getTime()) && d.getTime() > this.lockClock;
+    },
+    hasActiveManualOrTimedLock() {
+      return !!this.conversation?.messages_locked || this.hasActiveTimedLock;
     },
     coverStyle() {
       void this.coverAssetTick;
@@ -843,7 +1011,7 @@ export default {
     },
     canSaveEdit() {
       if (!this.local.title.trim()) return false;
-      if (this.local.is_public) {
+      if (this.canManageUsername && this.local.is_public) {
         if (!this.local.username.trim()) return false;
         if (['taken', 'invalid', 'checking'].includes(this.usernameStatus)) return false;
         const unchanged = (this.local.username.trim() === (this.conversation?.username || ''))
@@ -856,23 +1024,25 @@ export default {
       const tabs = [
         { id: 'members', label: this.isChannel ? this.$t('messenger.subscribers') : this.$t('messenger.members') },
       ];
-      if (this.canEditInfo) {
+      if (this.canManageSettings) {
         tabs.push({ id: 'settings', label: this.isChannel ? this.$t('messenger.channelSettings') : this.$t('messenger.groupSettings') });
       }
-      if (!this.isChannel && this.canEditInfo) {
+      if (!this.isChannel && this.canManageSlowMode) {
         tabs.push({ id: 'lock', label: this.$t('messenger.chatLock') });
       }
-      if (this.canEdit) {
-        tabs.push(
-          { id: 'invites', label: this.$t('messenger.inviteLinks') },
-          { id: 'requests', label: this.$t('messenger.joinRequests') },
-          { id: 'bans', label: this.$t('messenger.banList') },
-        );
+      if (this.canViewInvitesTab) {
+        tabs.push({ id: 'invites', label: this.$t('messenger.inviteLinks') });
       }
-      if (this.canEditInfo) {
+      if (this.canManageJoinRequests) {
+        tabs.push({ id: 'requests', label: this.$t('messenger.joinRequests') });
+      }
+      if (this.canViewBansTab) {
+        tabs.push({ id: 'bans', label: this.$t('messenger.banList') });
+      }
+      if (this.canManageRoles) {
         tabs.push({ id: 'permissions', label: this.$t('messenger.permissions') });
       }
-      if (this.canEdit) {
+      if (this.canViewAuditLogs) {
         tabs.push({ id: 'audit', label: this.$t('messenger.auditLogs') });
       }
       return tabs;
@@ -885,10 +1055,12 @@ export default {
       const list = this.permAvailable.length
         ? this.permAvailable
         : [];
+      const unused = new Set(['manage_pins', 'manage_approval_requests', 'create_poll']);
       if (this.isChannel) {
-        return list.filter((p) => p !== 'send_messages');
+        const groupOnly = new Set(['send_messages', 'manage_slow_mode', 'mention_everyone', 'mention_admins']);
+        return list.filter((p) => !unused.has(p) && !groupOnly.has(p));
       }
-      return list.filter((p) => p !== 'publish_posts');
+      return list.filter((p) => !unused.has(p) && p !== 'publish_posts');
     },
     myNotificationMode() {
       const mine = this.members.find((m) => m?.user && Number(m.user.id) === Number(this.meId));
@@ -913,10 +1085,16 @@ export default {
         this.manageMode = false;
         this.moreMenuOpen = false;
         this.editing = false;
+        this.resolvedRole = null;
         this.viewTab = 'members';
         this.syncLocal(this.conversation);
         this.bootstrap();
       },
+    },
+    'conversation.updated_at'() {
+      if (this.tab === 'permissions' && !this.permSaving && this.canManageRoles && this.conversation?.id) {
+        this.loadPermissions();
+      }
     },
     tab(v) {
       if (v === 'invites') this.loadInvites();
@@ -936,7 +1114,7 @@ export default {
     this.setupMembersObserver();
     this.lockClockTimerId = setInterval(() => {
       this.lockClock = Date.now();
-    }, 15000);
+    }, 1000);
     document.addEventListener('click', this.onMoreMenuDocClick);
   },
   beforeUnmount() {
@@ -949,6 +1127,9 @@ export default {
   },
   methods: {
     menuIconPaths,
+    hasGroupPerm(perm) {
+      return hasCommunityPermission(this.conversation, perm, this.meId, this.myRole);
+    },
     inviteUrl(inv) {
       return inviteLinkUrl(inv?.code);
     },
@@ -1034,11 +1215,11 @@ export default {
       return new Date(t).toLocaleString();
     },
     canManageMember(m) {
-      if (!this.canEdit) return false;
+      if (!this.canModerateAnyMember) return false;
       if (m.role === 'owner') return false;
       if (Number(m.user.id) === Number(this.meId)) return false;
-      if (this.myRole === 'moderator' && ['admin', 'moderator'].includes(m.role)) return false;
-      return true;
+      const rank = (r) => ({ owner: 100, admin: 80, moderator: 60, member: 40, subscriber: 40, guest: 20 }[r] || 0);
+      return rank(this.myRole) > rank(m.role);
     },
     canOpenMemberMenu(m) {
       if (!m?.user) return false;
@@ -1048,7 +1229,7 @@ export default {
     canEditMemberProfile(m) {
       if (!m?.user) return false;
       if (Number(m.user.id) === Number(this.meId)) return true;
-      return this.canEditInfo && this.canManageMember(m);
+      return this.canManageRoles && this.canManageMember(m);
     },
     startMemberEdit() {
       if (!this.memberMenu) return;
@@ -1064,7 +1245,7 @@ export default {
         const data = {
           nickname: String(this.memberEdit.nickname || '').trim() || null,
         };
-        if (this.canEditInfo) {
+        if (this.canManageRoles) {
           data.custom_title = String(this.memberEdit.custom_title || '').trim() || null;
         }
         await updateMember(this.conversation.id, this.memberMenu.user.id, data);
@@ -1236,13 +1417,15 @@ export default {
       }
     },
     enterManageMode() {
-      if (!this.canEdit) return;
+      if (!this.canAccessAdminPanel && !this.canEditBasicInfo && !this.canManageAvatar && !this.canManageCover) return;
       this.syncLocal(this.conversation);
       this.manageMode = true;
       this.editing = true;
       this.error = '';
       this.moreMenuOpen = false;
-      this.tab = this.canEditInfo ? 'settings' : 'members';
+      this.tab = this.canManageSettings
+        ? 'settings'
+        : (this.canAccessAdminPanel ? (this.adminTabs[0]?.id || 'members') : 'basic');
     },
     exitManageMode() {
       this.manageMode = false;
@@ -1307,7 +1490,7 @@ export default {
     },
     async saveEdit() {
       if (this.saving || !this.canSaveEdit) return;
-      if (this.local.is_public) {
+      if (this.canManageUsername && this.local.is_public) {
         const unchanged = (this.local.username.trim() === (this.conversation?.username || ''));
         if (!unchanged && this.usernameStatus !== 'available') {
           await this.checkUsername();
@@ -1323,9 +1506,11 @@ export default {
         const payload = {
           title: this.local.title.trim(),
           description: toSingleLine(this.local.description).trim(),
-          is_public: !!this.local.is_public,
         };
-        if (this.local.is_public) {
+        if (this.canManageSettings) {
+          payload.is_public = !!this.local.is_public;
+        }
+        if (this.canManageUsername && this.local.is_public) {
           payload.username = this.local.username.trim();
         }
         const updated = await updateCommunityInfo(this.conversation.id, payload);
@@ -1421,16 +1606,33 @@ export default {
         return;
       }
       if (type === 'add-members') {
-        this.enterManageMode();
-        this.$nextTick(() => {
-          this.tab = 'members';
-          this.showAdd = true;
-        });
+        if (this.canAccessAdminPanel) {
+          this.enterManageMode();
+          this.$nextTick(() => {
+            this.tab = 'members';
+            this.showAdd = true;
+          });
+        } else if (this.canInvite) {
+          this.manageMode = false;
+          this.$nextTick(() => {
+            this.$refs.sharedMedia?.onTabClick?.('members');
+            this.viewTab = 'members';
+            this.showAdd = true;
+          });
+        }
         return;
       }
-      if (type === 'invites') {
+      if (type === 'invites' && this.canViewInvitesTab) {
         this.enterManageMode();
         this.$nextTick(() => { this.tab = 'invites'; });
+        return;
+      }
+      if (type === 'bans' && this.canViewBansTab) {
+        this.enterManageMode();
+        this.$nextTick(() => {
+          this.tab = 'bans';
+          this.loadBans();
+        });
         return;
       }
       if (type === 'mute') {
@@ -1473,62 +1675,129 @@ export default {
         }
       }
     },
+    async patchLock(data) {
+      this.lockError = '';
+      try {
+        const updated = await updateCommunityInfo(this.conversation.id, data);
+        this.$emit('updated', updated);
+        this.syncLocal(updated);
+      } catch (e) {
+        this.lockError = e?.response?.data?.message || this.$t('messenger.saveError');
+      }
+    },
     async toggleManualLock() {
-      if (this.conversation.messages_locked || this.conversation.messages_locked_until) {
-        await this.patch({ messages_locked: false, messages_locked_until: null });
+      if (this.hasActiveManualOrTimedLock) {
+        await this.patchLock({ messages_locked: false, messages_locked_until: null });
       } else {
-        await this.patch({ messages_locked: true });
+        await this.patchLock({ messages_locked: true });
       }
     },
     async applyLockUntil() {
-      if (!this.lockUntilLocal) return;
-      await this.patch({
+      this.lockError = '';
+      if (!this.lockUntilLocal) {
+        this.lockError = this.$t('messenger.saveError');
+        return;
+      }
+      const target = new Date(this.lockUntilLocal);
+      if (Number.isNaN(target.getTime()) || target.getTime() <= Date.now()) {
+        this.lockError = this.$t('messenger.saveError');
+        return;
+      }
+      await this.patchLock({
         messages_locked: false,
-        messages_locked_until: new Date(this.lockUntilLocal).toISOString(),
+        messages_locked_until: target.toISOString(),
       });
     },
     async saveSchedule() {
-      await this.patch({
+      const tz = (() => {
+        try {
+          return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Tehran';
+        } catch (e) {
+          return 'Asia/Tehran';
+        }
+      })();
+      await this.patchLock({
         lock_schedule: {
           enabled: !!this.schedule.enabled,
           start: normalizeHm(this.schedule.start) || '22:00',
           end: normalizeHm(this.schedule.end) || '08:00',
-          timezone: 'Asia/Tehran',
+          timezone: tz,
         },
       });
     },
+    isInviteExpired(inv) {
+      if (!inv?.expires_at) return false;
+      const d = new Date(inv.expires_at);
+      return !Number.isNaN(d.getTime()) && d.getTime() <= this.lockClock;
+    },
+    isInviteMaxed(inv) {
+      if (inv?.max_uses == null || Number(inv.max_uses) <= 0) return false;
+      return Number(inv.uses_count || 0) >= Number(inv.max_uses);
+    },
+    isInviteInactive(inv) {
+      return !!(inv?.is_revoked || this.isInviteExpired(inv) || this.isInviteMaxed(inv));
+    },
     async makeInvite() {
-      const data = {};
-      const maxUses = Number(this.inviteForm.max_uses);
-      if (maxUses > 0) data.max_uses = maxUses;
-      const hours = Number(this.inviteForm.expires_hours);
-      if (hours > 0) {
-        data.expires_at = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+      if (this.inviteBusy) return;
+      this.inviteBusy = true;
+      this.inviteError = '';
+      try {
+        const data = {};
+        const maxUses = Math.floor(Number(this.inviteForm.max_uses));
+        if (Number.isFinite(maxUses) && maxUses >= 1) data.max_uses = maxUses;
+        const hours = Number(this.inviteForm.expires_hours);
+        if (Number.isFinite(hours) && hours > 0) {
+          data.expires_at = new Date(Date.now() + Math.round(hours * 3600 * 1000)).toISOString();
+        }
+        if (this.inviteForm.is_temporary) data.is_temporary = true;
+        await createInvite(this.conversation.id, data);
+        this.inviteForm = { max_uses: null, expires_hours: null, is_temporary: false };
+        await this.loadInvites();
+      } catch (e) {
+        this.inviteError = e?.response?.data?.message || this.$t('messenger.saveError');
+      } finally {
+        this.inviteBusy = false;
       }
-      if (this.inviteForm.is_temporary) data.is_temporary = true;
-      await createInvite(this.conversation.id, data);
-      this.inviteForm = { max_uses: null, expires_hours: null, is_temporary: false };
-      this.loadInvites();
     },
     async loadInvites() {
-      const res = await getInvites(this.conversation.id);
-      this.invites = res.data || [];
+      if (!this.canManageInviteLinks) {
+        this.invites = [];
+        return;
+      }
+      try {
+        const res = await getInvites(this.conversation.id);
+        this.invites = res.data || [];
+      } catch (e) {
+        this.invites = [];
+      }
     },
     async doRevoke(id) {
-      await revokeInvite(this.conversation.id, id);
-      this.loadInvites();
+      try {
+        await revokeInvite(this.conversation.id, id);
+        await this.loadInvites();
+      } catch (e) {
+        this.inviteError = e?.response?.data?.message || this.$t('messenger.saveError');
+      }
     },
     async loadBans() {
+      if (!this.conversation?.id) return;
+      this.bansLoading = true;
+      this.bansError = '';
       try {
         const res = await getBans(this.conversation.id);
-        this.bans = res.data || [];
+        this.bans = Array.isArray(res) ? res : (res?.data || []);
       } catch (e) {
         this.bans = [];
+        this.bansError = e?.response?.data?.message || '';
+      } finally {
+        this.bansLoading = false;
       }
     },
     async doUnban(ban) {
       const userId = ban.user_id || ban.user?.id || ban.banned_user?.id;
-      if (!userId) return;
+      if (!userId || this.unbanningUserId === userId) return;
+      this.unbanningUserId = userId;
+      this.bansError = '';
       try {
         await unbanMember(this.conversation.id, userId);
         this.bans = this.bans.filter((b) => {
@@ -1537,7 +1806,10 @@ export default {
         });
         await this.loadBans();
       } catch (e) {
-        this.error = e?.response?.data?.message || this.$t('messenger.saveError');
+        this.bansError = e?.response?.data?.message || this.$t('messenger.saveError');
+        this.error = this.bansError;
+      } finally {
+        this.unbanningUserId = null;
       }
     },
     async loadRequests() {
@@ -1733,11 +2005,11 @@ export default {
 .gi-tabs,
 .gi-subtabs {
   display: flex;
-  gap: 0;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 2px 4px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   background: #f7f8f9;
-  padding: 0 4px;
+  padding: 4px 6px;
 }
 .dark .gi-tabs,
 .dark .gi-subtabs {
@@ -1757,9 +2029,9 @@ export default {
 .gi-tab {
   position: relative;
   flex: 0 0 auto;
-  min-width: 4.25rem;
-  padding: 0.45rem 0.85rem 0.35rem;
-  font-size: 12.5px;
+  min-width: auto;
+  padding: 0.42rem 0.65rem 0.4rem;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: #7a8288;
@@ -1788,8 +2060,8 @@ export default {
   position: absolute;
   left: 0.35rem;
   right: 0.35rem;
-  bottom: -1px;
-  height: 3.5px;
+  bottom: 0;
+  height: 2.5px;
   background: currentColor;
   border-radius: 4px 4px 0 0;
   z-index: 1;

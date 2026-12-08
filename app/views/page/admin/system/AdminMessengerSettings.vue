@@ -82,10 +82,21 @@
           >
             دسترسی کاربران
           </button>
+          <button
+            type="button"
+            @click="openCallsTab"
+            class="h-8 px-3 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5"
+            :class="activeSection === 'calls'
+              ? 'bg-gray-900 text-white dark:bg-amber-400 dark:text-gray-900'
+              : 'bg-white text-gray-600 hover:bg-gray-100 dark:bg-gray-900 dark:text-gray-300'"
+          >
+            <SolarIcon name="phone" class="w-3.5 h-3.5" />
+            <span>تماس‌ها</span>
+          </button>
         </div>
 
         <!-- Settings sections -->
-        <div v-if="activeSection !== 'users'" class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 md:p-5 space-y-4">
+        <div v-if="activeSection !== 'users' && activeSection !== 'calls'" class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 md:p-5 space-y-4">
           <h3 class="text-sm font-bold text-gray-800 dark:text-gray-100">
             {{ sections[activeSection] }}
           </h3>
@@ -152,6 +163,87 @@
         </div>
 
         <!-- Per-user access -->
+        <!-- Calls tab -->
+        <div v-else-if="activeSection === 'calls'" class="space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div
+              v-for="kind in ['audio', 'video']"
+              :key="kind"
+              class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 md:p-5 space-y-4"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-9 h-9 rounded-xl bg-amber-400/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <SolarIcon :name="kind === 'video' ? 'videoLinear' : 'phone'" class="w-5 h-5" />
+                  </span>
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-bold text-gray-800 dark:text-gray-100">
+                      {{ kind === 'video' ? 'تماس تصویری (Video Call)' : 'تماس صوتی (Voice Call)' }}
+                    </h4>
+                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                      {{ kind === 'video' ? 'فعال‌سازی و تعیین دسترسی تماس تصویری دونفره' : 'فعال‌سازی و تعیین دسترسی تماس صوتی دونفره' }}
+                    </p>
+                  </div>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none shrink-0">
+                  <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                    {{ callPolicies[kind].mode !== 'none' ? 'فعال' : 'غیرفعال' }}
+                  </span>
+                  <input
+                    type="checkbox"
+                    class="toggle toggle-sm toggle-warning"
+                    :checked="callPolicies[kind].mode !== 'none'"
+                    :disabled="!canUpdate"
+                    @change="onCallToggle(kind, $event.target.checked)"
+                  />
+                </label>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                  نوع دسترسی کاربران
+                </label>
+                <select
+                  v-model="callPolicies[kind].mode"
+                  :disabled="!canUpdate"
+                  class="w-full h-10 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 text-xs font-semibold text-gray-800 dark:text-gray-100 outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                  <option value="none">غیرفعال برای همه (None)</option>
+                  <option value="all">فعال برای همه کاربران (All)</option>
+                  <option value="allowlist">فقط کاربران انتخاب‌شده (Allow List)</option>
+                  <option value="blocklist">همه به جز کاربران انتخاب‌شده (Block List)</option>
+                </select>
+              </div>
+
+              <div v-if="callPolicies[kind].mode === 'allowlist' || callPolicies[kind].mode === 'blocklist'" class="space-y-2">
+                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                  {{ callPolicies[kind].mode === 'allowlist' ? 'کاربران مجاز (Allow List)' : 'کاربران مستثنی‌شده (Block List)' }}
+                </label>
+                <AsyncSearchSelect
+                  v-model="callPolicies[kind].users"
+                  search-api="/messenger/calls/policy/users"
+                  option-label="title"
+                  option-value="id"
+                  :mapper="mapCallUser"
+                  :close-on-select="false"
+                  placeholder="جستجو و انتخاب کاربر (نام، یوزرنیم، آیدی، موبایل)..."
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button
+              type="button"
+              :disabled="saving || !canUpdate"
+              class="h-9 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-gray-900 text-xs font-bold transition disabled:opacity-60"
+              @click="saveCallsOnly"
+            >
+              {{ saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات تماس‌ها' }}
+            </button>
+          </div>
+        </div>
+
         <div v-else class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 md:p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div>
@@ -235,6 +327,8 @@
 
 <script>
 import AdminMasterPage from '@/views/page/admin/layouts/AdminMasterPage.vue';
+import AsyncSearchSelect from '@/views/components/multiselect/AsyncSearchSelect.vue';
+import SolarIcon from '@/views/components/messenger/SolarIcon.vue';
 import {
   getMessengerSettings,
   updateMessengerSettings,
@@ -242,10 +336,11 @@ import {
   searchMessengerUsers,
   updateMessengerUserAccess,
 } from '@/services/messenger-settings.service';
+import { getCallPolicy, updateCallPolicy } from '@/services/messenger';
 
 export default {
   name: 'AdminMessengerSettings',
-  components: { AdminMasterPage },
+  components: { AdminMasterPage, AsyncSearchSelect, SolarIcon },
   data() {
     return {
       loading: true,
@@ -261,6 +356,11 @@ export default {
       users: [],
       usersLoading: false,
       userSearchTimer: null,
+      callPolicies: {
+        audio: { mode: 'none', users: [] },
+        video: { mode: 'none', users: [] },
+      },
+      callPoliciesLoaded: false,
     };
   },
   computed: {
@@ -271,8 +371,15 @@ export default {
       return this.$can(['messenger.users.manage', 'messenger.settings.update']);
     },
     sectionFields() {
+      const hiddenCallKeys = new Set([
+        'audio_calls_access_mode',
+        'audio_calls_user_ids',
+        'video_calls_access_mode',
+        'video_calls_user_ids',
+      ]);
       return Object.entries(this.schema)
         .filter(([, meta]) => meta.section === this.activeSection)
+        .filter(([key]) => !hiddenCallKeys.has(key))
         .filter(([key]) => !(key === 'enabled' && this.activeSection === 'general'))
         .map(([key, meta]) => ({ key, ...meta }));
     },
@@ -300,9 +407,10 @@ export default {
         this.schema = payload.schema || {};
         this.sections = payload.sections || {};
         this.defaultAccess = !!this.form.users_default_access;
-        if (!this.sections[this.activeSection] && this.activeSection !== 'users') {
+        if (!this.sections[this.activeSection] && this.activeSection !== 'users' && this.activeSection !== 'calls') {
           this.activeSection = Object.keys(this.sections)[0] || 'general';
         }
+        await this.loadCallPolicies();
       } catch (e) {
         this.error = e?.response?.data?.message || 'خطا در بارگذاری تنظیمات';
       } finally {
@@ -319,6 +427,9 @@ export default {
         const payload = data?.data || {};
         this.form = { ...(payload.settings || this.form) };
         this.defaultAccess = !!this.form.users_default_access;
+        if (this.callPoliciesLoaded) {
+          await this.persistCallPolicies();
+        }
         this.success = data?.message || 'ذخیره شد.';
       } catch (e) {
         this.error = e?.response?.data?.message || 'خطا در ذخیره تنظیمات';
@@ -347,6 +458,79 @@ export default {
     onUserSearch() {
       clearTimeout(this.userSearchTimer);
       this.userSearchTimer = setTimeout(() => this.fetchUsers(), 350);
+    },
+    mapCallUser(u) {
+      if (!u) return u;
+      if (u.title && u.id) return u;
+      const full = `${u.first_name || ''} ${u.last_name || ''}`.trim();
+      const uname = u.username ? `@${u.username}` : '';
+      const label = [full || uname || `کاربر #${u.id}`, uname && full ? `(${uname})` : '', `#${u.id}`]
+        .filter(Boolean)
+        .join(' ');
+      return { id: Number(u.id), title: label };
+    },
+    openCallsTab() {
+      this.activeSection = 'calls';
+      if (!this.callPoliciesLoaded) {
+        this.loadCallPolicies();
+      }
+    },
+    onCallToggle(kind, checked) {
+      if (!checked) {
+        this.callPolicies[kind].mode = 'none';
+      } else if (this.callPolicies[kind].mode === 'none') {
+        this.callPolicies[kind].mode = 'all';
+      }
+    },
+    async loadCallPolicies() {
+      try {
+        const res = await getCallPolicy();
+        this.callPolicies = {
+          audio: {
+            mode: res?.audio?.mode || 'none',
+            users: Array.isArray(res?.audio?.users) ? res.audio.users.map(this.mapCallUser) : [],
+          },
+          video: {
+            mode: res?.video?.mode || 'none',
+            users: Array.isArray(res?.video?.users) ? res.video.users.map(this.mapCallUser) : [],
+          },
+        };
+        this.callPoliciesLoaded = true;
+      } catch (e) { /* keep defaults */ }
+    },
+    async persistCallPolicies() {
+      const toPayload = (p) => ({
+        mode: p.mode || 'none',
+        user_ids: (p.users || []).map((u) => Number(u.id ?? u)).filter((id) => id > 0),
+      });
+      const res = await updateCallPolicy(
+        toPayload(this.callPolicies.audio),
+        toPayload(this.callPolicies.video),
+      );
+      this.callPolicies = {
+        audio: {
+          mode: res?.audio?.mode || this.callPolicies.audio.mode,
+          users: Array.isArray(res?.audio?.users) ? res.audio.users.map(this.mapCallUser) : this.callPolicies.audio.users,
+        },
+        video: {
+          mode: res?.video?.mode || this.callPolicies.video.mode,
+          users: Array.isArray(res?.video?.users) ? res.video.users.map(this.mapCallUser) : this.callPolicies.video.users,
+        },
+      };
+    },
+    async saveCallsOnly() {
+      if (!this.canUpdate || this.saving) return;
+      this.saving = true;
+      this.error = '';
+      this.success = '';
+      try {
+        await this.persistCallPolicies();
+        this.success = 'تنظیمات دسترسی تماس‌ها ذخیره و برای کاربران اعمال شد.';
+      } catch (e) {
+        this.error = e?.response?.data?.message || 'خطا در ذخیره تنظیمات تماس‌ها';
+      } finally {
+        this.saving = false;
+      }
     },
     async fetchUsers() {
       if (!this.canManageUsers) return;

@@ -12,6 +12,7 @@ let state = {
   playing: false,
   buffering: false,
   src: null,
+  remoteUrl: null,
   title: '',
   subtitle: '',
   coverUrl: null,
@@ -67,6 +68,9 @@ function ensureAudio() {
     if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
       state.duration = audioEl.duration;
     }
+    if (!audioEl.paused && state.buffering) {
+      state.buffering = false;
+    }
     emit();
   });
   audioEl.addEventListener('ended', () => {
@@ -88,7 +92,7 @@ function ensureAudio() {
   audioEl.addEventListener('play', () => {
     state.playing = true;
     state.active = true;
-    if (audioEl.readyState >= 3) state.buffering = false;
+    if (audioEl.readyState >= 2) state.buffering = false;
     requestWakeLock();
     emit();
   });
@@ -165,6 +169,7 @@ function syncMediaSession() {
 
 export function playMediaTrack({
   src,
+  remoteUrl = null,
   title = '',
   subtitle = '',
   coverUrl = null,
@@ -178,6 +183,9 @@ export function playMediaTrack({
   const el = ensureAudio();
   const same = state.src === src && String(state.messageId) === String(messageId);
   state.src = src;
+  state.remoteUrl = remoteUrl || state.remoteUrl || null;
+  if (remoteUrl) state.remoteUrl = remoteUrl;
+  else if (!same) state.remoteUrl = null;
   state.title = title;
   state.subtitle = subtitle;
   state.coverUrl = coverUrl || null;

@@ -16,17 +16,14 @@
         >
           <SolarIcon name="skipPrev" class="w-4 h-4" />
         </button>
-        <button
-          v-if="buffering"
-          type="button"
-          class="mini-play mini-play--cancel"
-          :aria-label="$t('messenger.cancel')"
-          :title="$t('messenger.cancel')"
-          @click.stop="cancelDownload"
-        >
-          <span class="mini-buffer" aria-hidden="true" />
-          <SolarIcon name="close" class="w-3.5 h-3.5 relative z-[1]" />
-        </button>
+        <UploadProgressRing
+          v-if="isDownloading"
+          :percent="downloadPercent"
+          size="sm"
+          cancelable
+          :cancel-label="$t('messenger.cancel')"
+          @cancel="cancelDownload"
+        />
         <button v-else type="button" class="mini-play" :aria-label="playing ? 'pause' : 'play'" @click.stop="toggle">
           <SolarIcon v-if="!playing" name="play" class="w-4 h-4 ms-0.5" />
           <SolarIcon v-else name="pause" class="w-4 h-4" />
@@ -100,20 +97,32 @@ import {
 } from './mediaPlayer';
 import { formatDuration, parseAudioTitle } from './mediaHelpers';
 import { downloadMedia, getCachedBlobUrl, isMediaDownloaded, markMediaDownloaded } from './mediaCache';
-import { cancelMediaDownload } from './mediaManager';
+import { cancelMediaDownload, subscribeMediaManager, getMediaTaskState } from './mediaManager';
 import { enqueueBackgroundDownload } from './mediaBackground';
+import UploadProgressRing from './UploadProgressRing.vue';
 import SolarIcon from './SolarIcon.vue';
 
 export default {
   name: 'MediaMiniPlayer',
-  components: { SolarIcon },
+  components: { SolarIcon, UploadProgressRing },
   emits: ['jump-to-message', 'open-playlist'],
   props: {
     /** When true, float over chat without shifting layout. */
     overlay: { type: Boolean, default: false },
+    /** Only one active player instance should auto-advance on track end. */
+    autoAdvance: { type: Boolean, default: true },
+    /** 'chat' (inside ChatArea) | 'sidebar' (top of MessengerSidebar) | 'any'. */
+    placement: { type: String, default: 'any' },
+    /** Currently open conversation id (used on desktop to place player in matching ChatArea vs Sidebar). */
+    conversationId: { type: [Number, String], default: null },
   },
   data() {
     return {
+      isDesktop: typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(min-width: 1024px)').matches
+        : false,
+      _desktopMq: null,
+      _onDesktopChange: null,
       snap: {
         active: false,
         playing: false,
@@ -130,18 +139,57 @@ export default {
       switching: false,
       coverFailed: false,
       unsub: null,
+      mgrUnsub: null,
+      dlTick: 0,
     };
   },
   computed: {
     ...mapState(useMessengerStore, ['messages']),
-    visible() {
+    isTrackActive() {
       return !!this.snap.active && (this.snap.type === 'voice' || this.snap.type === 'audio');
+    },
+    matchesOpenConversation() {
+      return this.conversationId != null
+        && this.snap?.conversationId != null
+        && String(this.conversationId) === String(this.snap.conversationId);
+    },
+    visible() {
+      if (!this.isTrackActive) return false;
+      if (this.isDesktop) {
+        if (this.placement === 'chat') return this.matchesOpenConversation;
+        if (this.placement === 'sidebar') return !this.matchesOpenConversation;
+      }
+      return true;
+    },
+    effectiveAutoAdvance() {
+      if (!this.visible) return false;
+      if (this.isDesktop) return true;
+      return !!this.autoAdvance;
     },
     playing() {
       return !!this.snap.playing;
     },
     buffering() {
       return !!this.snap.buffering;
+    },
+    activeTrackTask() {
+      void this.dlTick;
+      const url = this.snap?.remoteUrl || this.snap?.src || null;
+      return url ? getMediaTaskState(url) : null;
+    },
+    isDownloading() {
+      if (this.activeTrackTask?.downloading) return true;
+      return !!(this.buffering && !this.playing);
+    },
+    downloadPercent() {
+      if (this.activeTrackTask?.downloading) {
+        return this.activeTrackTask.percent || 0;
+      }
+      const p = Number(this.snap?.downloadProgress);
+      if (Number.isFinite(p) && p > 0 && p < 1) {
+        return Math.max(1, Math.min(99, Math.round(p * 100)));
+      }
+      return 0;
     },
     title() {
       return this.snap.title || (this.snap.type === 'voice'
@@ -190,34 +238,78 @@ export default {
     },
   },
   mounted() {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this._desktopMq = window.matchMedia('(min-width: 1024px)');
+      this.isDesktop = !!this._desktopMq.matches;
+      this._onDesktopChange = (e) => { this.isDesktop = !!e.matches; };
+      if (this._desktopMq.addEventListener) {
+        this._desktopMq.addEventListener('change', this._onDesktopChange);
+      } else if (this._desktopMq.addListener) {
+        this._desktopMq.addListener(this._onDesktopChange);
+      }
+    }
     this.unsub = subscribeMediaPlayer((s) => {
       this.snap = s;
     });
-    setMediaPlayerEndedHook(() => {
-      if (this.hasNext) this.playAdjacent(1);
+    this.mgrUnsub = subscribeMediaManager(() => {
+      this.dlTick += 1;
     });
+    this._syncEndedHook();
   },
   watch: {
     coverUrl() {
       this.coverFailed = false;
     },
-    // If the playing message was deleted, close the mini player / preview.
-    playlist() {
+    effectiveAutoAdvance() {
+      this._syncEndedHook();
+    },
+    // Only stop playback if the playing message was previously in the chat list and removed/deleted.
+    playlist(nextList, prevList) {
       if (!this.snap.active || this.snap.messageId == null) return;
-      if (this.currentIndex < 0) {
+      if (!Array.isArray(prevList) || !prevList.length) return;
+      const wasPresent = prevList.some((m) => String(m.id) === String(this.snap.messageId));
+      if (wasPresent && this.currentIndex < 0) {
         stopMediaPlayer();
       }
     },
   },
   beforeUnmount() {
+    if (this._desktopMq && this._onDesktopChange) {
+      if (this._desktopMq.removeEventListener) {
+        this._desktopMq.removeEventListener('change', this._onDesktopChange);
+      } else if (this._desktopMq.removeListener) {
+        this._desktopMq.removeListener(this._onDesktopChange);
+      }
+      this._desktopMq = null;
+      this._onDesktopChange = null;
+    }
     if (this.unsub) this.unsub();
-    setMediaPlayerEndedHook(null);
+    if (this.mgrUnsub) this.mgrUnsub();
+    if (this._ownsEndedHook) {
+      setMediaPlayerEndedHook(null);
+      this._ownsEndedHook = false;
+    }
   },
   methods: {
+    _syncEndedHook() {
+      if (this.effectiveAutoAdvance) {
+        this._ownsEndedHook = true;
+        setMediaPlayerEndedHook(() => {
+          if (this.hasNext) this.playAdjacent(1);
+        });
+      } else if (this._ownsEndedHook) {
+        setMediaPlayerEndedHook(null);
+        this._ownsEndedHook = false;
+      }
+    },
     toggle() {
       toggleMediaPlayer().catch(() => {});
     },
     cancelDownload() {
+      const remoteUrl = this.snap?.remoteUrl;
+      if (remoteUrl && !String(remoteUrl).startsWith('blob:')) {
+        cancelMediaDownload(remoteUrl, { persist: true });
+      }
       const url = this.snap?.src;
       if (url && !String(url).startsWith('blob:')) {
         cancelMediaDownload(url, { persist: true });
@@ -322,6 +414,7 @@ export default {
         ?? getMediaPlayerState().conversationId;
       await playMediaTrack({
         src,
+        remoteUrl: message?.meta?.url || null,
         title: info.title,
         subtitle: info.subtitle,
         coverUrl: info.coverUrl,

@@ -127,11 +127,11 @@
             :key="tp.id"
             type="button"
             :class="['wp-neon-swatch', isTgThemePreset(tp) ? 'is-on' : '']"
-            :style="{ background: `radial-gradient(circle at 30% 30%, ${tp.glow} 0%, ${tp.color} 72%)` }"
+            :style="tgThemeSwatchStyle(tp)"
             :title="tp.label"
             @click="applyTgThemePreset(tp)"
           >
-            <span class="block text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/35 text-white truncate">{{ tp.label }}</span>
+            <span class="block text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/40 text-white truncate">{{ tp.label }}</span>
           </button>
         </div>
 
@@ -449,6 +449,7 @@ import {
   GLOW_COLORS,
   LIGHT_STYLES,
   NEON_PRESETS,
+  THEME_WALLPAPER_PRESETS,
   DEFAULT_WALLPAPER,
   normalizeWallpaper,
   neonWallpaperDefaults,
@@ -458,6 +459,7 @@ import {
   resolvePatternUrl,
   preloadPatternUrl,
   buildWallpaperStyle,
+  buildThemeSwatchStyle,
   buildWallpaperImageStyle,
   buildWallpaperDimStyle,
   buildWallpaperPatternStyle,
@@ -481,14 +483,18 @@ export default {
       patternTextures: PATTERN_IMAGES,
       colors: COLORS,
       glowColors: GLOW_COLORS,
-      tgThemePresets: [
-        { id: 'classic', label: 'کلاسیک', color: '#cfe3d4', glow: '#fff4c8', intensity: 45 },
-        { id: 'day', label: 'روز آبی', color: '#c5daf0', glow: '#b8ecff', intensity: 45 },
-        { id: 'gold', label: 'طلایی', color: '#f0e2c8', glow: '#fde68a', intensity: 50 },
-        { id: 'rose', label: 'رز روشن', color: '#efd0dc', glow: '#ffc1d6', intensity: 45 },
-        { id: 'night', label: 'شب تیره', color: '#0e1621', glow: '#3390ec', intensity: 35 },
-        { id: 'crimson', label: 'مشکی قرمز', color: '#141115', glow: '#ef4444', intensity: 40 },
-      ],
+      tgThemePresets: Object.values(THEME_WALLPAPER_PRESETS).map((p) => {
+        const src = p.alwaysDark || p.id === 'night' ? p.dark : p.light;
+        return {
+          id: p.id,
+          label: p.label,
+          color: src.color,
+          glow: src.glow,
+          light: src.light,
+          rotation: src.rotation,
+          intensity: src.intensity,
+        };
+      }),
       lightStyles: LIGHT_STYLES,
       neonPresets: NEON_PRESETS,
       draft: normalizeWallpaper(null),
@@ -514,6 +520,7 @@ export default {
       return (this.draft.type === 'image' && !this.isPatternTexture) || this.draft.type === 'custom';
     },
     previewStyle() {
+      void this.wallpaperAssetTick;
       return buildWallpaperStyle(this.draft);
     },
     previewImageStyle() {
@@ -526,6 +533,7 @@ export default {
       return buildWallpaperDimStyle(this.draft);
     },
     previewPatternStyle() {
+      void this.wallpaperAssetTick;
       return buildWallpaperPatternStyle(this.draft);
     },
     previewGlowStyle() {
@@ -550,9 +558,11 @@ export default {
     },
   },
   mounted() {
+    document.documentElement.addEventListener('onChangeTheme', this.onThemeChanged);
     this.messengerStore.fetchWallpapers().catch(() => {});
   },
   beforeUnmount() {
+    document.documentElement.removeEventListener('onChangeTheme', this.onThemeChanged);
     this.clearPendingLocal();
     if (this.globalSyncTimer) clearTimeout(this.globalSyncTimer);
   },
@@ -574,11 +584,18 @@ export default {
       this.clearPendingLocal();
       this.draft = normalizeWallpaper(cfg || this.wallpaper);
     },
+    onThemeChanged() {
+      this.wallpaperAssetTick += 1;
+    },
     set(patch) {
       if (patch.type === 'pattern' || patch.type === 'neon' || (patch.type === 'image' && patch.image)) {
         this.clearPendingLocal();
       }
-      this.draft = normalizeWallpaper({ ...this.draft, ...patch });
+      const nextPatch = { ...patch };
+      if (('color' in nextPatch || 'glow' in nextPatch) && !('theme' in nextPatch)) {
+        nextPatch.theme = '';
+      }
+      this.draft = normalizeWallpaper({ ...this.draft, ...nextPatch });
       if (this.draft.type === 'pattern' && this.draft.pattern) {
         preloadPatternUrl(resolvePatternUrl(this.draft.pattern));
       }
@@ -588,6 +605,7 @@ export default {
       this.set({ rotation: nextWallpaperRotation(this.draft.rotation) });
     },
     lightChipStyle(styleId) {
+      void this.wallpaperAssetTick;
       return buildLightSwatchStyle(styleId, this.draft.color, this.draft.glow);
     },
     openPatternTab() {
@@ -632,14 +650,23 @@ export default {
         blur: this.draft.type === 'neon' ? this.draft.blur : 48,
       });
     },
+    tgThemeSwatchStyle(tp) {
+      void this.wallpaperAssetTick;
+      const isDark = typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark');
+      return buildThemeSwatchStyle(tp.id, isDark || tp.id === 'night' || tp.id === 'crimson');
+    },
     isTgThemePreset(tp) {
-      return this.draft.color === tp.color && this.draft.glow === tp.glow;
+      return (this.draft.theme && this.draft.theme === tp.id)
+        || (this.draft.color === tp.color && this.draft.glow === tp.glow);
     },
     applyTgThemePreset(tp) {
       this.set({
         type: 'pattern',
+        theme: tp.id,
         color: tp.color,
         glow: tp.glow,
+        light: tp.light || 'blobs',
+        rotation: tp.rotation ?? 0,
         intensity: tp.intensity,
         pattern: this.draft.pattern && this.draft.pattern !== 'none' ? this.draft.pattern : 'pattern-1',
       });
@@ -803,8 +830,10 @@ export default {
       this.messengerStore.setWallpaper({ ...DEFAULT_WALLPAPER });
     },
     swatchStyle(patternId) {
+      void this.wallpaperAssetTick;
       return buildWallpaperStyle({
         type: 'pattern',
+        theme: this.draft.theme,
         pattern: patternId,
         color: this.draft.color,
         glow: this.draft.glow,
@@ -815,13 +844,16 @@ export default {
       });
     },
     swatchPatternStyle(patternId) {
+      void this.wallpaperAssetTick;
       const base = buildWallpaperPatternStyle({
         type: 'pattern',
+        theme: this.draft.theme,
         pattern: patternId,
         color: this.draft.color,
         glow: this.draft.glow,
         light: this.draft.light,
-        intensity: Math.max(70, this.draft.intensity),
+        rotation: this.draft.rotation,
+        intensity: Math.max(55, this.draft.intensity),
         scale: 55,
       });
       return {

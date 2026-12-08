@@ -15,8 +15,8 @@
       @keydown.enter.prevent="onOpen"
       @keydown.space.prevent="onOpen"
     >
-      <!-- Telegram: circular colored badge + square document glyph -->
-      <span class="doc-icon" :class="{ 'is-error': loadFailed }" :style="loadFailed ? undefined : { background: iconColor }" aria-hidden="true">
+      <!-- Telegram: circular theme-accent badge + square document glyph -->
+      <span class="doc-icon" :class="{ 'is-error': loadFailed }" aria-hidden="true">
         <UploadProgressRing
           v-if="isUploading"
           size="sm"
@@ -81,7 +81,7 @@
 </template>
 
 <script>
-import { fileExtColor, fileExtension, formatBytes } from './mediaHelpers';
+import { fileExtension, formatBytes } from './mediaHelpers';
 import { formatMessageBody } from './messageFormat';
 import { saveMediaToDevice } from './mediaCache';
 import { shapeUiDigits } from './appearance';
@@ -150,9 +150,6 @@ export default {
     },
     extUpper() {
       return this.ext ? shapeUiDigits(String(this.ext).toUpperCase(), 'message') : '';
-    },
-    iconColor() {
-      return fileExtColor(this.ext || 'file');
     },
     sizeLabel() {
       return this.meta.size != null ? formatBytes(this.meta.size) : '';
@@ -265,7 +262,7 @@ export default {
   cursor: default;
 }
 
-/* Circular badge — Telegram file icon */
+/* Circular badge — Telegram theme accent file icon */
 .doc-icon {
   width: 42px;
   height: 42px;
@@ -274,17 +271,26 @@ export default {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #fff;
+  color: var(--tg-on-accent, #fff);
+  background: var(--tg-blue, #3390ec);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.doc-card.is-mine .doc-icon {
+  background: var(--tg-blue-active, var(--tg-blue, #3390ec));
+}
+.dark .doc-card.is-mine .doc-icon {
+  background: var(--tg-blue, #3390ec);
 }
 .doc-icon.is-error {
   background: #e11d48 !important;
+  color: #fff;
 }
 .doc-glyph {
   width: 18px;
   height: 18px;
   display: block;
-  color: #fff;
+  color: inherit;
 }
 
 .doc-name {

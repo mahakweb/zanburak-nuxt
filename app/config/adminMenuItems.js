@@ -338,6 +338,12 @@ export const ADMIN_MENU_ITEMS = [
                     link: "",
                     submenu: [
                         {
+                            key: "messenger-report",
+                            title: "گزارش پیام‌رسان و تماس‌ها",
+                            link: "admin-messenger-report",
+                            icon: ``,
+                        },
+                        {
                             key: "sales-report",
                             title: "گزارش فروش و درآمد",
                             link: "admin-sales-report",

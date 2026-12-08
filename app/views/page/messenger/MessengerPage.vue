@@ -68,6 +68,8 @@
             @exit="exit"
             @request-logout="onRequestLogout"
             @open-message="onOpenSearchMessage"
+            @jump-to-message="onMiniPlayerJump"
+            @open-playlist="onOpenMediaPlaylist"
             @forward-pick-conversation="onForwardPickConversation"
             @forward-pick-user="onForwardPickUser"
             @forward-pick-saved="onForwardPickSaved"
@@ -102,7 +104,6 @@
             :style="wallpaperGlowStyle"
           ></div>
         </div>
-        <div id="zb-media-player-overlay" class="pointer-events-none absolute inset-0 z-30" />
         <ChatArea
           ref="chatArea"
           :conversation="paintConversation"
@@ -151,6 +152,8 @@
           @copied="onCopiedToast"
           @saved-to-saved="onSavedToSavedToast"
           @action-error="onMessengerActionError"
+          @jump-to-message="onMiniPlayerJump"
+          @open-playlist="onOpenMediaPlaylist"
         />
 
         <!-- Chat wallpaper picker (Telegram-style full panel over the chat) -->
@@ -179,14 +182,6 @@
           </div>
         </div>
       </main>
-
-      <Teleport v-if="playerTeleportReady" :to="mediaPlayerTeleportTo">
-        <MediaMiniPlayer
-          :overlay="mediaPlayerOverlay"
-          @jump-to-message="onMiniPlayerJump"
-          @open-playlist="onOpenMediaPlaylist"
-        />
-      </Teleport>
 
       <MediaPlaylistSheet
         :open="playlistSheet.open"
@@ -325,6 +320,8 @@
       @preview-chat="previewChatFromJoinSheet"
     />
 
+    <CallOverlay v-if="!appLocked" />
+
     <!-- Glass toast for multi-recipient forward (stays on list, no navigation) -->
     <transition name="fwd-glass-toast">
       <div
@@ -356,12 +353,12 @@ import { useMessengerStore } from '@/stores/messenger'
 import { mapState, mapActions } from 'pinia'
 import MessengerSidebar from '@/views/components/messenger/MessengerSidebar.vue';
 import ChatArea from '@/views/components/messenger/ChatArea.vue';
-import MediaMiniPlayer from '@/views/components/messenger/MediaMiniPlayer.vue';
 import MediaPlaylistSheet from '@/views/components/messenger/MediaPlaylistSheet.vue';
 import ProfilePanel from '@/views/components/messenger/ProfilePanel.vue';
 import GroupInfoPanel from '@/views/components/messenger/GroupInfoPanel.vue';
 import MessengerEmojiPicker from '@/views/components/messenger/MessengerEmojiPicker.vue';
 import JoinPreviewSheet from '@/views/components/messenger/JoinPreviewSheet.vue';
+import CallOverlay from '@/views/components/messenger/CallOverlay.vue';
 import ResizeHandle from '@/views/components/messenger/ResizeHandle.vue';
 import SolarIcon from '@/views/components/messenger/SolarIcon.vue';
 import {
@@ -388,6 +385,7 @@ import { formatTypingStatus } from '@/views/components/messenger/typingHelpers';
 import { peerDisplayName, conversationPartner, conversationIdentityReady } from '@/utils/messengerPeerName';
 import { shouldPeriodicSync, contactsFromCache } from '@/utils/contactSync';
 import { encodeChatId, decodeChatId } from '@/views/components/messenger/chatIdCodec';
+import { canClearConversationHistory } from '@/views/components/messenger/chatLock';
 import AppLockOverlay from '@/views/components/messenger/AppLockOverlay.vue';
 import {
   subscribeAppLock,
@@ -418,8 +416,8 @@ function loadPanelWidths() {
 export default {
 		setup() { return { authStore: useAuthStore(), messengerStore: useMessengerStore() } },
   components: {
-    MessengerSidebar, ChatArea, MediaMiniPlayer, MediaPlaylistSheet, ProfilePanel, GroupInfoPanel,
-    MessengerEmojiPicker, JoinPreviewSheet, ResizeHandle, SolarIcon, ActionSheet, DeleteMessageSheet,
+    MessengerSidebar, ChatArea, MediaPlaylistSheet, ProfilePanel, GroupInfoPanel,
+    MessengerEmojiPicker, JoinPreviewSheet, CallOverlay, ResizeHandle, SolarIcon, ActionSheet, DeleteMessageSheet,
     WallpaperPicker, WallpaperApplySheet, InputSheet, AppLockOverlay, E2eRecoveryDialog,
   },
   data() {
@@ -462,6 +460,8 @@ export default {
       // Visual viewport tracking so the chat shrinks above the soft keyboard.
       vvHeight: null,
       vvOffsetTop: 0,
+      winWidth: typeof window !== 'undefined' ? window.innerWidth : 1024,
+      winHeight: typeof window !== 'undefined' ? window.innerHeight : 800,
       /** Locks shell height while the mobile emoji panel replaces the soft keyboard. */
       accessoryLock: null,
       // Must start false so SSR and client hydration match; mounted() syncs isAppLocked().
@@ -469,7 +469,6 @@ export default {
       unsubAppLock: null,
       joinPreview: { open: false, conversation: null, inviteCode: null, canPreview: false, busy: false },
       pendingInviteCode: null,
-      playerTeleportReady: false,
       isDesktopLayout: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
       forwardToast: { visible: false, text: '', seconds: 5 },
       forwardToastTimer: null,
@@ -520,13 +519,6 @@ export default {
       if (this.activeConversationId && !this.paintConversation) return true;
       return false;
     },
-    /** Dock full-width under active chat header (+ pinned bar), or sidebar dock when no chat is open. */
-    mediaPlayerTeleportTo() {
-      return this.paintConversation ? '#zb-chat-media-player-slot' : '#zb-media-player-dock';
-    },
-    mediaPlayerOverlay() {
-      return false;
-    },
     /** Live picker draft while editing a chat wallpaper; else resolved effective. */
     displayWallpaper() {
       if (this.wallpaperPanel.open && this.wallpaperLiveDraft) {
@@ -572,21 +564,23 @@ export default {
     // hide the composer behind the keyboard. Pin the shell to the visual
     // viewport instead so the chat area collapses to the remaining space.
     shellViewportStyle() {
-      if (typeof window !== 'undefined' && window.innerWidth >= 1024) return {};
+      const winW = this.winWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
+      if (winW >= 1024) return {};
+      const winH = this.winHeight || (typeof window !== 'undefined' ? window.innerHeight : 0);
+      const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+      const vvTop = Math.max(0, vv ? (vv.offsetTop || 0) : (this.vvOffsetTop || 0));
+      const vvH = vv ? vv.height : (this.vvHeight ?? winH);
+      const kh = Math.max(0, winH - vvH - vvTop);
       const lock = this.accessoryLock;
       // Emoji dock lives INSIDE ChatArea. While it (or the keyboard-pending
-      // spacer) is active, grow the shell so the dock occupies the same band
-      // the soft keyboard used — without jumping `top` from vvOffsetTop → 0
-      // (that was the residual layout jump on iOS).
+      // spacer) is active, keep full shell height so the dock occupies the same
+      // band the soft keyboard used without an iOS layout jump.
       if (lock?.active && typeof window !== 'undefined') {
-        const vvTop = Math.max(0, Math.round(this.vvOffsetTop || 0));
         const lockTop = Number.isFinite(lock.offsetTop)
           ? Math.max(0, Math.round(lock.offsetTop))
-          : vvTop;
-        // Follow the live viewport top downward as the keyboard closes, but
-        // never jump above the captured lock top mid-animation.
-        const offsetTop = Math.min(lockTop, vvTop || lockTop);
-        const height = Math.max(0, Math.round(window.innerHeight - offsetTop));
+          : Math.round(vvTop);
+        const offsetTop = Math.min(lockTop, Math.round(vvTop) || lockTop);
+        const height = Math.max(0, Math.round(winH - offsetTop));
         if (height > 0) {
           return {
             height: `${height}px`,
@@ -595,11 +589,7 @@ export default {
           };
         }
       }
-      if (this.vvHeight == null) return {};
-      const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-      const vvTop = Math.max(0, vv ? (vv.offsetTop || 0) : (this.vvOffsetTop || 0));
-      const vvH = vv ? vv.height : this.vvHeight;
-      const kh = Math.max(0, window.innerHeight - vvH - vvTop);
+      if (this.vvHeight == null && vv == null) return {};
       // Keyboard closed: pin to the layout viewport so a 1–2px visualViewport
       // mismatch cannot flash wallpaper under the composer.
       if (kh < 80 && vvTop < 2) {
@@ -609,15 +599,13 @@ export default {
           height: 'auto',
         };
       }
-      // Keyboard open: pin with top + bottom (not rounded height) so a hairline
-      // gap cannot appear between the composer bar and the soft keyboard.
-      // floor(bottom) grows the shell by <1px into the keyboard band when VV
-      // reports fractional pixels — matches the flush emoji-dock look.
-      const bottomInset = Math.max(0, Math.floor(window.innerHeight - vvTop - vvH));
+      // Keyboard open: pin with explicit `top` + `height` (never `bottom` vs
+      // layout viewport, which drifts below `vvH` when mobile browser toolbars
+      // change layout height) so the composer always sits above the keyboard.
       return {
         top: `${Math.max(0, Math.round(vvTop))}px`,
-        bottom: `${bottomInset}px`,
-        height: 'auto',
+        height: `${Math.max(120, Math.floor(vvH))}px`,
+        bottom: 'auto',
       };
     },
     meId() {
@@ -819,8 +807,10 @@ export default {
     document.addEventListener('mousemove', this.onResizeMove);
     document.addEventListener('mouseup', this.stopResize);
     const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    this.onViewportResize();
+    window.addEventListener('resize', this.onViewportResize);
+    window.addEventListener('focusin', this.onShellFocusViewportSync, true);
     if (vv) {
-      this.onViewportResize();
       vv.addEventListener('resize', this.onViewportResize);
       vv.addEventListener('scroll', this.onViewportResize);
     }
@@ -841,7 +831,6 @@ export default {
     // Block pinch / double-tap / ctrl-wheel zoom while the messenger is open.
     this.disableZoom();
     this.bindDesktopLayoutMq();
-    this.$nextTick(() => { this.playerTeleportReady = true; });
     document.documentElement.addEventListener('onChangeLanguage', this.syncFontsToDirection);
     document.documentElement.addEventListener('onChangeTheme', this.onThemeChanged);
   },
@@ -856,6 +845,9 @@ export default {
     document.removeEventListener('mousemove', this.onResizeMove);
     document.removeEventListener('mouseup', this.stopResize);
     const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    window.removeEventListener('resize', this.onViewportResize);
+    window.removeEventListener('focusin', this.onShellFocusViewportSync, true);
+    this.clearViewportSettleTimers();
     if (vv) {
       vv.removeEventListener('resize', this.onViewportResize);
       vv.removeEventListener('scroll', this.onViewportResize);
@@ -1122,7 +1114,10 @@ export default {
           forBoth: !!forBoth,
         });
         this.closeWallpaperPanel();
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     onRetryMessage(message) {
@@ -1163,11 +1158,34 @@ export default {
       this.wallpaperAssetTick += 1;
     },
 
+    clearViewportSettleTimers() {
+      if (Array.isArray(this._vpSettleTimers)) {
+        this._vpSettleTimers.forEach((id) => clearTimeout(id));
+        this._vpSettleTimers = [];
+      }
+    },
+    onShellFocusViewportSync(e) {
+      if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+      if (!e?.target?.matches?.('textarea, input, [contenteditable="true"]')) return;
+      this.clearViewportSettleTimers();
+      this.onViewportResize();
+      this._vpSettleTimers = [
+        setTimeout(() => this.onViewportResize(), 120),
+        setTimeout(() => this.onViewportResize(), 300),
+      ];
+    },
     onViewportResize() {
+      if (typeof window === 'undefined') return;
+      this.winWidth = window.innerWidth;
+      this.winHeight = window.innerHeight;
       const vv = window.visualViewport;
-      if (!vv) return;
-      this.vvHeight = Math.round(vv.height);
-      this.vvOffsetTop = Math.round(vv.offsetTop || 0);
+      if (vv) {
+        this.vvHeight = Math.round(vv.height);
+        this.vvOffsetTop = Math.round(vv.offsetTop || 0);
+      } else {
+        this.vvHeight = Math.round(window.innerHeight);
+        this.vvOffsetTop = 0;
+      }
       this.$refs.chatArea?.onVisualViewportChange?.();
     },
 
@@ -1332,7 +1350,10 @@ export default {
       if (!this.resizing) return;
       try {
         localStorage.setItem(PANEL_WIDTHS_KEY, JSON.stringify(this.panelWidths));
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
       this.resizing = null;
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
@@ -1535,7 +1556,10 @@ export default {
     async onEdit({ messageId, body }) {
       try {
         await this.editMessageAction({ conversationId: this.activeConversationId, messageId, body });
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     // -------- Confirm / action sheet plumbing --------
@@ -1666,6 +1690,9 @@ export default {
     onRequestClear(conversationId) {
       const id = conversationId || this.activeConversationId;
       if (!id) return;
+      const targetConv = (this.conversations || []).find((c) => String(c.id) === String(id))
+        || (String(this.activeConversation?.id) === String(id) ? this.activeConversation : null);
+      if (targetConv && !canClearConversationHistory(targetConv, this.meId)) return;
       this.openConfirmSheet({
         title: this.$t('messenger.clearConversation'),
         message: this.$t('messenger.confirmClear'),
@@ -1870,7 +1897,10 @@ export default {
       try {
         const conv = await this.openSavedMessages();
         await this.onSelectConversation(conv);
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     async onForwardPickSaved() {
@@ -2237,7 +2267,8 @@ export default {
           busy: false,
         };
       } catch (e) {
-        /* ignore invalid links */
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
       }
     },
 
@@ -2380,6 +2411,8 @@ export default {
         this.closeJoinPreview();
       } catch (e) {
         this.joinPreview.busy = false;
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
       }
     },
 
@@ -2406,7 +2439,10 @@ export default {
           this.messengerStore.upsertConversation({ ...conv, is_preview: false });
           await this.selectConversation(conv.id);
         }
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     onOpenMediaPlaylist(payload) {
@@ -2488,7 +2524,10 @@ export default {
           this.messengerStore.upsertConversation(conv);
           await this.selectConversation(conv.id);
         }
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     async onLeaveCommunity() {
@@ -2590,7 +2629,10 @@ export default {
       if (!id) return;
       try {
         await this.unblockUserAction(id);
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     async onUpdateContact({ contactId, data }) {
@@ -2613,14 +2655,20 @@ export default {
       if (!contactId) return;
       try {
         await this.updateContactAction({ contactId, data: { name: name || null } });
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     async onAddUserContact(user) {
       if (!user?.id) return;
       try {
         await this.addContactAction({ contactUserId: user.id, name: null });
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     async onSaveContactFromProfile({ contactId, userId, name }) {
@@ -2630,7 +2678,10 @@ export default {
         } else if (userId) {
           await this.addContactAction({ contactUserId: userId, name: name || null });
         }
-      } catch (e) { /* noop */ }
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
     },
 
     backToList() {

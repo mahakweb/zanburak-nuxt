@@ -8,7 +8,7 @@
     <div
       v-if="panel === 'list' || panel === 'search'"
       ref="listHeader"
-      class="messenger-list-header flex items-center gap-1.5 px-2 h-14 border-b border-black/[0.05] dark:border-white/5 flex-shrink-0 relative z-20"
+      class="messenger-list-header flex items-center gap-1.5 px-2 h-14 border-b border-black/[0.05] dark:border-white/5 flex-shrink-0 relative z-40"
     >
       <button
         ref="menuBtn"
@@ -211,7 +211,15 @@
     </div>
 
     <!-- Voice/music mini player docks here so conversation tiles sit below it. -->
-    <div id="zb-media-player-dock" class="flex-shrink-0" />
+    <div id="zb-media-player-dock" class="flex-shrink-0">
+      <MediaMiniPlayer
+        placement="sidebar"
+        :conversation-id="activeId"
+        :auto-advance="!activeId"
+        @jump-to-message="$emit('jump-to-message', $event)"
+        @open-playlist="$emit('open-playlist', $event)"
+      />
+    </div>
 
     <!-- ============ BODY: LIST ============ -->
     <div
@@ -795,6 +803,7 @@ import MessengerSkeleton from "./MessengerSkeleton.vue";
 import MessengerAvatar from "./MessengerAvatar.vue";
 import PendingClockIcon from "./PendingClockIcon.vue";
 import ContactOnboardingPanel from "./ContactOnboardingPanel.vue";
+import MediaMiniPlayer from "./MediaMiniPlayer.vue";
 import SuggestedContactsCarousel, {
   buildSuggestedContacts,
 } from "./SuggestedContactsCarousel.vue";
@@ -813,6 +822,7 @@ import {
 import { peerDisplayName, conversationPartner } from "@/utils/messengerPeerName";
 import { cachedSidebarSnippet } from "@/utils/messengerSidebarPreview";
 import { subscribeAppLock, lockAppNow, isAppLockEnabled, isAppLocked } from "./appLock";
+import { canClearConversationHistory } from "./chatLock";
 import { LOCKED_PLACEHOLDER } from "@/crypto/messenger";
 import { LONG_PRESS_MS } from "./motion";
 import {
@@ -850,6 +860,7 @@ export default {
     PendingClockIcon,
     ContactOnboardingPanel,
     SuggestedContactsCarousel,
+    MediaMiniPlayer,
     SolarIcon,
   },
   props: {
@@ -887,6 +898,8 @@ export default {
     "community-created",
     "open-profile",
     "open-message",
+    "jump-to-message",
+    "open-playlist",
     "forward-pick-conversation",
     "forward-pick-user",
     "forward-pick-saved",
@@ -1061,17 +1074,21 @@ export default {
         value: "mute",
       });
       items.push({ divider: true });
-      items.push({
-        label: this.$t("messenger.clearConversation"),
-        icon: "eraser",
-        value: "clear",
-      });
-      items.push({
-        label: this.$t("messenger.deleteConversation"),
-        icon: "trash",
-        value: "delete",
-        danger: true,
-      });
+      if (canClearConversationHistory(c, this.meId)) {
+        items.push({
+          label: this.$t("messenger.clearConversation"),
+          icon: "eraser",
+          value: "clear",
+        });
+      }
+      if (!this.isSaved(c)) {
+        items.push({
+          label: this.$t("messenger.deleteConversation"),
+          icon: "trash",
+          value: "delete",
+          danger: true,
+        });
+      }
       return items;
     },
     entityMenuItems() {
@@ -1627,6 +1644,29 @@ export default {
         const name = meta?.target_name || meta?.actor_name || "";
         const event = meta?.event;
         if (!event) return this.$t("messenger.systemMessage");
+        if (event === "call_log") {
+          const isMine = (meta.caller_id != null && this.meId != null)
+            ? Number(meta.caller_id) === Number(this.meId)
+            : Number(msg.user_id) === Number(this.meId);
+          const isVideo = meta.call_type === "video";
+          const st = meta.status || "ended";
+          const sec = Number(meta.duration_seconds) || 0;
+          const dur = sec > 0
+            ? ` (${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")})`
+            : "";
+          if (isMine) {
+            if (st === "cancelled") return this.$t("messenger.callOutgoingCancelled");
+            if (st === "rejected") return this.$t("messenger.callOutgoingDeclined");
+            if (st === "missed") return this.$t("messenger.callOutgoingMissed");
+            if (st === "failed") return this.$t("messenger.callOutgoingFailed");
+            return `${isVideo ? this.$t("messenger.callOutgoingVideo") : this.$t("messenger.callOutgoingAudio")}${st === "ended" ? dur : ""}`;
+          }
+          if (st === "cancelled") return this.$t("messenger.callIncomingCancelled");
+          if (st === "rejected") return this.$t("messenger.callIncomingDeclined");
+          if (st === "missed") return this.$t("messenger.callIncomingMissed");
+          if (st === "failed") return this.$t("messenger.callIncomingFailed");
+          return `${isVideo ? this.$t("messenger.callIncomingVideo") : this.$t("messenger.callIncomingAudio")}${st === "ended" ? dur : ""}`;
+        }
         if (event === "history_cleared") {
           if (meta.actor_id && this.meId && Number(meta.actor_id) === Number(this.meId)) {
             return this.$t("messenger.historyCleared");
@@ -2610,7 +2650,7 @@ export default {
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
-  z-index: 60;
+  z-index: 80;
 }
 
 .dark .messenger-header-menu {

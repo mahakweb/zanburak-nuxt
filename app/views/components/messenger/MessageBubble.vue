@@ -99,7 +99,7 @@
             : 'max-w-[82%] sm:max-w-[70%]',
           (isSingleEmojiOnly || isSticker)
             ? 'bg-transparent text-gray-900 dark:text-gray-100 p-0'
-            : (isFullBleedMedia || isMedia ? 'p-0.5' : (tight ? 'px-3 py-1' : 'px-3 py-1.5')),
+            : (isFullBleedMedia ? 'p-0.5' : (tight ? 'px-3 py-1' : 'px-3 py-1.5')),
           !isSingleEmojiOnly && !isSticker && (isMine
             ? 'msg-bubble-mine text-gray-900 dark:text-gray-100'
             : 'msg-bubble-other text-gray-900 dark:text-gray-100'),
@@ -145,7 +145,10 @@
         <button
           v-else-if="channelHeader"
           type="button"
-          class="block text-start text-[13px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] mb-px truncate max-w-full hover:underline"
+          :class="[
+            'block text-start text-[13px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] truncate max-w-full hover:underline',
+            isFullBleedMedia ? 'px-2 pt-1.5 pb-1' : 'mb-px',
+          ]"
           @click.stop="onChannelHeaderTap"
         >
           {{ channelHeader }}
@@ -153,7 +156,10 @@
 
         <div
           v-else-if="senderLabel"
-          class="text-[12px] font-bold mb-px truncate"
+          :class="[
+            'text-[12px] font-bold truncate',
+            isFullBleedMedia ? 'px-2 pt-1.5 pb-1' : 'mb-px',
+          ]"
           :style="{ color: senderColor }"
         >
           {{ senderLabel }}
@@ -162,15 +168,57 @@
         <ReplyQuotePreview
           v-if="message.reply_to"
           data-reply-preview
-          :class="(isFullBleedMedia || isMedia) ? 'mx-2 mt-1 mb-1' : 'mb-1'"
+          :class="isFullBleedMedia ? 'mx-2 mt-1 mb-1' : 'mb-1'"
           :message="message.reply_to"
           :show-title="!!message.reply_show_title"
           :embedded="true"
           @click.stop="onReplyTap"
         />
 
+        <!-- Call log bubble (Telegram-style incoming / outgoing / missed / rejected) -->
+        <div
+          v-if="isCallLog"
+          class="msg-call-card"
+          role="button"
+          tabindex="0"
+          @click.stop="onCallBubbleTap"
+          @keydown.enter.prevent="onCallBubbleTap"
+        >
+          <span
+            class="msg-call-badge"
+            :class="callLogIsMissedOrRejected ? 'is-danger' : (isMine ? 'is-mine' : 'is-other')"
+            aria-hidden="true"
+          >
+            <SolarIcon :name="callLogData.call_type === 'video' ? 'videoLinear' : 'phoneBold'" class="w-5 h-5" />
+          </span>
+
+          <div class="msg-call-info">
+            <div class="msg-call-title">{{ callLogTitle }}</div>
+            <div class="msg-call-sub">
+              <span
+                class="msg-call-arrow"
+                :class="callLogIsMissedOrRejected ? 'text-rose-500' : 'text-emerald-500'"
+                aria-hidden="true"
+              >{{ isMine ? '↗' : '↙' }}</span>
+              <span>{{ callLogSubtitle }}</span>
+            </div>
+          </div>
+
+          <MessageMetaBadge
+            variant="bubble"
+            :stacked="false"
+            :is-mine="isMine"
+            :pinned="pinned"
+            :formatted-time="formattedTime"
+            :show-pending-clock="showPendingClock"
+            :show-send-ticks="showSendTicks"
+            :is-read="!!message.read_at"
+            :is-delivered="!!message.delivered_at"
+          />
+        </div>
+
         <!-- Location: padded bubble + inner rounded media (follows bubble curve, keeps حاشیه) -->
-        <div v-if="isLocation" class="msg-body-stack">
+        <div v-else-if="isLocation" class="msg-body-stack">
           <div
             class="msg-media-clip msg-media-stage relative overflow-hidden w-[min(92vw,320px)] sm:w-[320px] max-w-full"
             :style="mediaClipStyle"
@@ -487,7 +535,7 @@ export default {
     /** True when this message is the currently selected search hit. */
     searchCurrent: { type: Boolean, default: false },
   },
-  emits: ['edit', 'delete', 'context', 'reply', 'toggle-select', 'enter-select', 'avatar-click', 'forward-tap', 'forward-chat-tap', 'channel-tap', 'scroll-to-reply', 'bubble-click', 'retry', 'open-link', 'cancel-upload', 'open-lightbox', 'open-sticker-pack'],
+  emits: ['edit', 'delete', 'context', 'reply', 'toggle-select', 'enter-select', 'avatar-click', 'forward-tap', 'forward-chat-tap', 'channel-tap', 'scroll-to-reply', 'bubble-click', 'retry', 'open-link', 'cancel-upload', 'open-lightbox', 'open-sticker-pack', 'call-again'],
   data() {
     return {
       lpTimer: null,
@@ -606,6 +654,64 @@ export default {
       } catch (e) {
         return false;
       }
+    },
+    callLogData() {
+      const m = this.message;
+      if (!m) return null;
+      if (m.meta?.event === 'call_log') {
+        try {
+          const parsed = typeof m.body === 'string' && m.body.startsWith('{') ? JSON.parse(m.body) : {};
+          return { ...m.meta, ...parsed };
+        } catch (e) {
+          return m.meta;
+        }
+      }
+      if (m.type === 'system' && typeof m.body === 'string' && m.body.includes('"call_log"')) {
+        try {
+          const parsed = JSON.parse(m.body);
+          if (parsed?.event === 'call_log') return parsed;
+        } catch (e) { /* noop */ }
+      }
+      return null;
+    },
+    isCallLog() {
+      return !!this.callLogData;
+    },
+    callLogIsMissedOrRejected() {
+      const st = this.callLogData?.status;
+      return st === 'missed' || st === 'rejected' || st === 'cancelled' || st === 'failed';
+    },
+    callLogTitle() {
+      const d = this.callLogData || {};
+      const isVideo = d.call_type === 'video';
+      const st = d.status || 'ended';
+      if (this.isMine) {
+        if (st === 'cancelled') return this.$t('messenger.callOutgoingCancelled');
+        if (st === 'rejected') return this.$t('messenger.callOutgoingDeclined');
+        if (st === 'missed') return this.$t('messenger.callOutgoingMissed');
+        if (st === 'failed') return this.$t('messenger.callOutgoingFailed');
+        return isVideo ? this.$t('messenger.callOutgoingVideo') : this.$t('messenger.callOutgoingAudio');
+      }
+      if (st === 'cancelled') return this.$t('messenger.callIncomingCancelled');
+      if (st === 'rejected') return this.$t('messenger.callIncomingDeclined');
+      if (st === 'missed') return this.$t('messenger.callIncomingMissed');
+      if (st === 'failed') return this.$t('messenger.callIncomingFailed');
+      return isVideo ? this.$t('messenger.callIncomingVideo') : this.$t('messenger.callIncomingAudio');
+    },
+    callLogSubtitle() {
+      const d = this.callLogData || {};
+      const isVideo = d.call_type === 'video';
+      const st = d.status || 'ended';
+      const sec = Number(d.duration_seconds) || 0;
+      if (st === 'ended') {
+        if (sec > 0) {
+          const m = Math.floor(sec / 60);
+          const rem = sec % 60;
+          return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+        }
+        return this.$t('messenger.callEnded');
+      }
+      return isVideo ? this.$t('messenger.callVideoLabel') : this.$t('messenger.callVoiceLabel');
     },
     isLocation() {
       return this.message?.type === 'location'
@@ -737,7 +843,7 @@ export default {
     },
     /** Media / location bubbles use p-0.5 — pad the forward header like Telegram. */
     forwardNeedsPad() {
-      return !!(this.isFullBleedMedia || this.isMedia || this.isLocation);
+      return !!(this.isFullBleedMedia || this.isLocation);
     },
     channelHeader() {
       if (this.chatType !== 'channel') return '';
@@ -1260,6 +1366,10 @@ export default {
     onRetry() {
       this.$emit('retry', this.message);
     },
+    onCallBubbleTap() {
+      if (this.selectionMode) return;
+      this.$emit('call-again', { type: this.callLogData?.call_type === 'video' ? 'video' : 'audio' });
+    },
     onBodyLinkClick(part, event) {
       event.preventDefault();
       event.stopPropagation();
@@ -1505,6 +1615,66 @@ export default {
 
 .dark .msg-search-hit {
   background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.38);
+}
+
+.msg-call-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 215px;
+  max-width: 100%;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.msg-call-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.msg-call-badge.is-other {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
+  color: var(--tg-blue, #3390ec);
+}
+.msg-call-badge.is-mine {
+  background: rgba(16, 185, 129, 0.18);
+  color: var(--tg-blue-out-fg, #3c9b49);
+}
+.dark .msg-call-badge.is-mine {
+  background: rgba(255, 255, 255, 0.16);
+  color: #a7f3d0;
+}
+.msg-call-badge.is-danger {
+  background: rgba(244, 63, 94, 0.15);
+  color: #f43f5e;
+}
+.msg-call-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.msg-call-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg-call-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  opacity: 0.78;
+  margin-top: 2px;
+}
+.msg-call-arrow {
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
 }
 
 .msg-search-current .msg-search-hit {

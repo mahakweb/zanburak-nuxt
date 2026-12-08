@@ -959,9 +959,9 @@
                 :class="chatAppearance.bubbleOut === th.bubbleOut ? 'border-[var(--tg-blue)] bg-[rgba(var(--tg-blue-rgb),0.1)]' : 'border-transparent bg-black/[0.04] dark:bg-white/[0.05]'"
                 @click="applyTelegramChatTheme(th)"
               >
-                <span class="w-full h-7 rounded-lg flex items-center justify-between px-1.5 shadow-inner" :style="{ background: `linear-gradient(135deg, ${th.wpGlow}, ${th.wpColor})` }">
-                  <span class="w-3.5 h-2.5 rounded-full border border-black/10" :style="{ backgroundColor: th.id === 'night' ? th.bubbleInDark : th.bubbleIn }" />
-                  <span class="w-4 h-2.5 rounded-full border border-black/10" :style="{ backgroundColor: th.id === 'night' ? th.bubbleOutDark : th.bubbleOut }" />
+                <span class="w-full h-7 rounded-lg flex items-center justify-between px-1.5 shadow-inner" :style="themeSwatchStyle(th)">
+                  <span class="w-3.5 h-2.5 rounded-full border border-black/10 dark:border-white/15" :style="{ backgroundColor: (th.id === 'night' || isPreviewDark) ? th.bubbleInDark : th.bubbleIn }" />
+                  <span class="w-4 h-2.5 rounded-full border border-black/10 dark:border-white/15" :style="{ backgroundColor: (th.id === 'night' || isPreviewDark) ? th.bubbleOutDark : th.bubbleOut }" />
                 </span>
                 <span class="text-[11px] font-semibold text-gray-700 dark:text-gray-200 truncate w-full text-center">{{ th.label }}</span>
               </button>
@@ -1410,7 +1410,7 @@ import ProfileQrView from './ProfileQrView.vue';
 import { formatPresenceText } from '@/utils/messengerPresence';
 import { shouldPeriodicSync, contactsFromCache } from '@/utils/contactSync';
 import { FONTS, FONT_SLOTS, FONT_SLOT_GROUPS, ACCENT_PRESETS, TELEGRAM_CHAT_THEMES, loadChatAppearance, saveChatAppearance, fontFamily, getFontSlot, defaultFontId, shapeUiDigits } from './appearance';
-import { buildWallpaperStyle, buildWallpaperImageStyle, buildWallpaperDimStyle, buildWallpaperPatternStyle, buildWallpaperGlowStyle, saveWallpaper } from './wallpaper';
+import { buildWallpaperStyle, buildWallpaperImageStyle, buildWallpaperDimStyle, buildWallpaperPatternStyle, buildWallpaperGlowStyle, buildThemeSwatchStyle, saveWallpaper } from './wallpaper';
 import { toSingleLine, onHorizontalWheel } from './textHelpers';
 import { autoDownloadContextSummary } from './autoDownloadSettings';
 import { applyThemePreference } from '@/utils/themePreference';
@@ -1492,6 +1492,7 @@ export default {
       telegramChatThemes: TELEGRAM_CHAT_THEMES,
       chatAppearance: loadChatAppearance(),
       previewTick: 0,
+      nightPrevThemePref: null,
       fontOptions: FONTS,
       fontSlotEdit: null,
       langOptions: [
@@ -1566,7 +1567,6 @@ export default {
       return {
         ...s,
         zIndex: '1',
-        opacity: String(Math.max(0.18, Number(s.opacity) || 0.18)),
         WebkitMaskSize: '165px 357px',
         maskSize: '165px 357px',
       };
@@ -1816,6 +1816,7 @@ export default {
         { key: 'profile_photo', labelKey: 'messenger.privacyProfilePhoto' },
         { key: 'bio', labelKey: 'messenger.privacyBio' },
         { key: 'phone', labelKey: 'messenger.privacyPhone' },
+        { key: 'calls', labelKey: 'messenger.privacyCalls' },
       ];
     },
     myCommunities() {
@@ -1852,6 +1853,7 @@ export default {
           profile_photo: 'messenger.privacyProfilePhoto',
           bio: 'messenger.privacyBio',
           phone: 'messenger.privacyPhone',
+          calls: 'messenger.privacyCalls',
         };
         return this.$t(labels[this.privacyKey] || 'messenger.privacy');
       }
@@ -2032,10 +2034,12 @@ export default {
     if (this.sessionFeedbackTimer) clearTimeout(this.sessionFeedbackTimer);
     if (this.passcodeFeedbackTimer) clearTimeout(this.passcodeFeedbackTimer);
     if (this.indexBubbleTimer) clearTimeout(this.indexBubbleTimer);
+    document.documentElement.removeEventListener('onChangeTheme', this.onThemeChanged);
     if (typeof this.unsubAppLock === 'function') this.unsubAppLock();
     this.unbindContactScroller();
   },
   mounted() {
+    document.documentElement.addEventListener('onChangeTheme', this.onThemeChanged);
     document.addEventListener('click', this.onDocClickHeaderMenu, true);
     this.setupCopyBindings();
     this.unsubAppLock = subscribeAppLock((snap) => { this.appLock = snap; });
@@ -2766,6 +2770,18 @@ export default {
     setMessageFontSize(size) {
       this.chatAppearance = saveChatAppearance({ messageFontSize: size });
     },
+    onThemeChanged() {
+      this.previewTick += 1;
+      try {
+        const stored = localStorage.getItem('theme');
+        if (stored) this.theme = stored;
+      } catch (e) { /* noop */ }
+    },
+    themeSwatchStyle(th) {
+      void this.previewTick;
+      void this.theme;
+      return buildThemeSwatchStyle(th.id, th.id === 'night' || this.isPreviewDark);
+    },
     applyTelegramChatTheme(th) {
       this.chatAppearance = saveChatAppearance({
         accentColor: th.accentColor,
@@ -2775,11 +2791,22 @@ export default {
         bubbleInDark: th.bubbleInDark,
         bubbleRadius: th.bubbleRadius,
       });
-      this.applyTheme(th.id === 'night' ? 'dark' : 'light');
+      const isCurrentlyDark = typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark');
+      if (th.id === 'night') {
+        if (!isCurrentlyDark) {
+          this.nightPrevThemePref = this.theme;
+          this.applyTheme('dark');
+        }
+      } else if (this.nightPrevThemePref != null) {
+        const prev = this.nightPrevThemePref;
+        this.nightPrevThemePref = null;
+        this.applyTheme(prev);
+      }
       const cur = this.messengerStore?.wallpaper || {};
       const nextWp = saveWallpaper({
         type: 'pattern',
-        light: th.wpLight || 'sun',
+        theme: th.wpTheme || th.id,
+        light: th.wpLight || 'blobs',
         rotation: th.wpRotation || 0,
         scale: cur.scale || 88,
         pattern: cur.pattern && cur.pattern !== 'none' ? cur.pattern : 'pattern-1',
@@ -2799,6 +2826,7 @@ export default {
       }
     },
     applyTheme(value) {
+      this.nightPrevThemePref = null;
       this.theme = applyThemePreference(value);
       this.messengerStore.saveSettings({ theme: this.theme });
     },

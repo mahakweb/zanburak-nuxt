@@ -273,6 +273,7 @@ import MessengerAvatar from './MessengerAvatar.vue';
 import PendingClockIcon from './PendingClockIcon.vue';
 import { peerDisplayName, conversationPartner as resolveConversationPartner } from '@/utils/messengerPeerName';
 import { formatPresenceText } from '@/utils/messengerPresence';
+import { canSendInConversation } from './chatLock';
 import { stripFormatMarkers } from './messageFormat';
 import { formatTypingLabel } from './typingHelpers';
 import { shapeUiDigits } from './appearance';
@@ -302,7 +303,7 @@ export default {
     listConversations() {
       const raw = (this.conversations || []).filter((c) => c && c.id !== 'draft');
       const saved = raw.find((c) => c.type === 'saved');
-      const rest = raw.filter((c) => c.type !== 'saved');
+      const rest = raw.filter((c) => c.type !== 'saved' && canSendInConversation(c));
       // Telegram-style: Saved Messages is always the first forward target,
       // even when swipe-hidden / not yet opened (synthetic stub until pick).
       const pinned = saved || {

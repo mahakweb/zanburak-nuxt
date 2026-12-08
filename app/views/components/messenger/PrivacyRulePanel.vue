@@ -122,6 +122,7 @@ const HINT_KEYS = {
   profile_photo: 'messenger.privacyProfilePhotoHint',
   bio: 'messenger.privacyBioHint',
   phone: 'messenger.privacyPhoneHint',
+  calls: 'messenger.privacyCallsHint',
 };
 
 export default {

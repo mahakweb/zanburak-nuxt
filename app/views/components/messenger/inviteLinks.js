@@ -28,6 +28,31 @@ export function userProfileUrl(username) {
   return `${messengerOrigin()}/@${encodeURIComponent(u)}`;
 }
 
+/**
+ * Site registration URL, optionally carrying the current user's referral code.
+ * Preserves the server's canonical invite_link pathname when available.
+ */
+export function siteRegisterUrl(referralCode = '', inviteLinkOverride = '') {
+  const origin = messengerOrigin();
+  const cleanCode = String(referralCode || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '');
+
+  const rawOverride = String(inviteLinkOverride || '').trim();
+  if (rawOverride) {
+    try {
+      const parsed = new URL(rawOverride, origin || 'https://local');
+      if (cleanCode) parsed.searchParams.set('ref', cleanCode);
+      else parsed.searchParams.delete('ref');
+      return origin ? parsed.toString() : `${parsed.pathname}${parsed.search}`;
+    } catch (e) { /* fall back to canonical auth route */ }
+  }
+
+  const path = cleanCode ? `/auth/register?ref=${encodeURIComponent(cleanCode)}` : '/auth/register';
+  return `${origin}${path}`;
+}
+
 /** Parse /messenger/join/X or /messenger/@user or bare code from pasted text. */
 export function parseJoinTarget(raw) {
   const s = String(raw || '').trim();

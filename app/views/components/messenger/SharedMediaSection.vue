@@ -182,12 +182,14 @@
             :class="{ 'is-active': isMediaRowActive(m) }"
             @click="onOpenItem(m)"
           >
-            <button
-              type="button"
+            <div
+              role="button"
+              tabindex="0"
               class="sm-media-btn"
               :class="tab === 'voice' ? 'is-voice' : (coverOf(m) ? 'has-cover' : 'is-audio')"
-              :aria-label="isMediaRowPlaying(m) ? 'pause' : 'play'"
+              :aria-label="isMediaRowPlaying(m) ? 'pause' : (isMediaRowDownloaded(m) ? 'play' : $t('messenger.download'))"
               @click.stop="onOpenItem(m)"
+              @keydown.enter.prevent="onOpenItem(m)"
             >
               <img
                 v-if="tab === 'audio' && coverOf(m)"
@@ -198,7 +200,7 @@
                 draggable="false"
                 @error="onCoverError(m.id)"
               />
-              <span v-if="isMediaRowDownloading(m)" class="sm-media-veil" aria-hidden="true">
+              <span v-if="isMediaRowDownloading(m)" class="sm-media-veil">
                 <UploadProgressRing
                   size="sm"
                   :percent="mediaRowDownloadPercent(m)"
@@ -209,10 +211,11 @@
               </span>
               <span v-else class="sm-media-veil" aria-hidden="true">
                 <SolarIcon v-if="isMediaRowPlaying(m)" name="pause" class="w-4 h-4" />
+                <SolarIcon v-else-if="!isMediaRowDownloaded(m)" name="download" class="w-4 h-4" />
                 <SolarIcon v-else-if="tab === 'voice'" name="voiceLinear" class="w-[18px] h-[18px]" />
                 <SolarIcon v-else name="play" class="w-4 h-4 ms-0.5" />
               </span>
-            </button>
+            </div>
             <div class="sm-row-text">
               <div
                 class="sm-row-title"
@@ -246,7 +249,7 @@
             class="sm-row group"
             @click="onOpenItem(m)"
           >
-            <div class="sm-row-icon is-file" :style="{ background: fileIconColor(m) }">
+            <div class="sm-row-icon is-file">
               <svg class="sm-ico sm-ico--file" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm1 7V3.5L18.5 9H15z"/>
               </svg>
@@ -343,7 +346,7 @@ import MediaViewerOverlay from './MediaViewerOverlay.vue';
 import MessengerSkeleton from './MessengerSkeleton.vue';
 import UploadProgressRing from './UploadProgressRing.vue';
 import SolarIcon from './SolarIcon.vue';
-import { fileExtColor, fileExtension, formatBytes, formatDuration, parseAudioTitle, extractAudioArtwork } from './mediaHelpers';
+import { fileExtension, formatBytes, formatDuration, parseAudioTitle, extractAudioArtwork } from './mediaHelpers';
 import { shapeUiDigits } from './appearance';
 import { playMediaTrack, subscribeMediaPlayer, toggleMediaPlayer, setMediaPlayerBuffering, updateMediaPlayerCover } from './mediaPlayer';
 import { subscribeMediaManager, getMediaTaskState, cancelMediaDownload } from './mediaManager';
@@ -972,8 +975,10 @@ export default {
         if (!src && remote && !requiresBlobPlayback(remote, m)) src = remote;
         if (!src) return;
         const cover = this.coverOf(m);
+        const dlState = remote ? getMediaTaskState(remote) : null;
         playMediaTrack({
           src,
+          remoteUrl: remote || null,
           title: this.audioTitle(m),
           subtitle: this.audioArtist(m) || this.durationOf(m),
           coverUrl: cover || null,
@@ -981,6 +986,7 @@ export default {
           conversationId: this.conversationId,
           type: this.tab === 'voice' ? 'voice' : 'audio',
           duration: meta.duration || 0,
+          downloadProgress: dlState?.complete ? 1 : (dlState?.downloading ? (dlState.progress || 0) : 1),
         }).catch(() => {});
         if (!cover && m.type === 'audio') {
           extractAudioArtwork(src).then((art) => {
@@ -1026,9 +1032,6 @@ export default {
     fileExtLabel(m) {
       const ext = (this.metaOf(m).ext || fileExtension(this.metaOf(m).name || '') || 'FILE').toUpperCase();
       return ext.length > 4 ? ext.slice(0, 4) : ext;
-    },
-    fileIconColor(m) {
-      return fileExtColor(this.metaOf(m).ext || fileExtension(this.metaOf(m).name || ''));
     },
     fileSizeLabel(m) {
       const size = this.metaOf(m).size;
@@ -1111,27 +1114,32 @@ export default {
     },
     isMediaRowDownloaded(m) {
       void this.downloadedTick;
+      if (!m) return false;
       const meta = this.metaOf(m);
-      const url = meta.local_url || meta.url || '';
+      if (this.previewUrls[m.id] || meta.local_url) return true;
+      const url = meta.url || '';
       if (!url) return false;
-      if (String(url).startsWith('blob:') || (m?.id != null && this.previewUrls[m.id])) return true;
-      return isMediaDownloaded(url, m);
+      if (String(url).startsWith('blob:')) return true;
+      const task = getMediaTaskState(url);
+      if (task?.complete || task?.playable) return true;
+      if (isMediaDownloaded(url, m)) return true;
+      return !requiresBlobPlayback(url, m) && !isEncryptedMediaMessage(m);
     },
     isMediaRowDownloading(m) {
       void this.downloadedTick;
       if (!m) return false;
-      if (this.playingLoadingId === m.id) return true;
-      if (this.isMediaRowActive(m) && this.playerSnap?.buffering) return true;
       const url = this.metaOf(m).url || this.metaOf(m).local_url || '';
-      if (!url) return false;
-      return getMediaTaskState(url)?.status === 'downloading';
+      const task = url ? getMediaTaskState(url) : null;
+      if (task?.downloading) return true;
+      if (this.playingLoadingId === m.id) return true;
+      return !!(this.isMediaRowActive(m) && this.playerSnap?.buffering && !this.playerSnap?.playing);
     },
     mediaRowDownloadPercent(m) {
       void this.downloadedTick;
       const url = this.metaOf(m).url || this.metaOf(m).local_url || '';
       if (!url) return 0;
       const task = getMediaTaskState(url);
-      return task?.status === 'downloading' ? Math.round(task.progress || 0) : 0;
+      return task?.downloading ? (task.percent || 0) : 0;
     },
     cancelMediaRowDownload(m) {
       if (!m) return;
@@ -1713,7 +1721,8 @@ export default {
   color: var(--tg-blue-dark, #6ab2f2);
 }
 .sm-row-icon.is-file {
-  color: #fff;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
 }
 .sm-file-ext {
   font-size: 7.5px;
@@ -1756,8 +1765,8 @@ export default {
   color: var(--tg-on-accent, #fff);
 }
 .sm-media-btn.is-voice {
-  background: rgba(255, 45, 85, 0.1);
-  color: #e14b66;
+  background: linear-gradient(135deg, var(--tg-blue, #3390ec), var(--tg-blue-active, #2563eb));
+  color: var(--tg-on-accent, #fff);
 }
 .sm-media-btn.has-cover {
   background: #1c2733;

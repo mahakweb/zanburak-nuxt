@@ -343,7 +343,7 @@
               :cancel-label="$t('messenger.cancel')"
               @cancel="onCancelDownload"
             />
-            <SolarIcon v-else name="play" class="tg-ico w-5 h-5 ms-0.5" />
+            <SolarIcon v-else name="download" class="tg-ico w-5 h-5" />
           </template>
           <template v-else>
             <SolarIcon v-if="!isThisPlaying" name="play" class="tg-ico w-5 h-5 ms-0.5" />
@@ -1327,6 +1327,7 @@ export default {
       const dlState = getMediaTaskState(this.remoteUrl);
       playMediaTrack({
         src,
+        remoteUrl: this.remoteUrl || null,
         title: this.type === 'voice' ? this.$t('messenger.mediaVoice') : this.songTitle,
         subtitle: this.songArtist || this.durationLabel,
         coverUrl: this.resolvedCover || null,
@@ -1867,8 +1868,18 @@ export default {
   background: var(--tg-blue, #3390ec);
 }
 .tg-play.is-dl {
-  background: rgba(15, 23, 42, 0.42);
-  box-shadow: none;
+  background: var(--tg-blue, #3390ec);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.media-card.is-mine .tg-play.is-dl {
+  background: var(--tg-blue-active, var(--tg-blue, #3390ec));
+}
+.dark .media-card.is-mine .tg-play.is-dl {
+  background: var(--tg-blue, #3390ec);
+}
+.tg-play.is-dl.has-cover {
+  background: #1a2332;
+  color: #fff;
 }
 .tg-play.is-err {
   background: #e11d48;
@@ -1958,11 +1969,9 @@ export default {
   overflow: hidden;
 }
 
-/* Custom voice play orb */
+/* Custom voice play orb — synced with theme accent */
 .vplay {
-  --vplay-ink: #152033;
-  --vplay-ink-2: #24364f;
-  --vplay-accent: #5eb1ff;
+  --vplay-accent: var(--tg-blue, #3390ec);
   position: relative;
   flex-shrink: 0;
   width: 46px;
@@ -1977,20 +1986,16 @@ export default {
   -webkit-tap-highlight-color: transparent;
 }
 .media-card--voice.is-mine .vplay {
-  --vplay-ink: #1a2330;
-  --vplay-ink-2: #2a3648;
-  --vplay-accent: #7ec4ff;
+  --vplay-accent: var(--tg-blue-active, var(--tg-blue, #3390ec));
 }
-.dark .media-card--voice.is-other .vplay {
-  --vplay-ink: #0f1724;
-  --vplay-ink-2: #1c2a3d;
-  --vplay-accent: #79bfff;
+.dark .media-card--voice.is-mine .vplay {
+  --vplay-accent: var(--tg-blue, #3390ec);
 }
 .vplay-halo {
   position: absolute;
   inset: 1px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(94, 177, 255, 0.35) 0%, rgba(94, 177, 255, 0) 68%);
+  background: radial-gradient(circle, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.36) 0%, rgba(var(--tg-blue-rgb, 51, 144, 236), 0) 68%);
   opacity: 0;
   transform: scale(0.85);
   pointer-events: none;
@@ -2009,15 +2014,15 @@ export default {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--tg-on-accent, #fff);
   overflow: hidden;
   background:
-    radial-gradient(120% 90% at 30% 18%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 42%),
-    linear-gradient(160deg, var(--vplay-ink-2) 0%, var(--vplay-ink) 55%, #0d1520 100%);
+    radial-gradient(120% 90% at 30% 18%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(155deg, var(--tg-blue-hover, #4ca3f5) 0%, var(--vplay-accent) 62%, var(--tg-blue-active, #1a7ad9) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.28),
-    0 4px 12px rgba(15, 23, 42, 0.18);
+    inset 0 -8px 14px rgba(0, 0, 0, 0.14),
+    0 2px 8px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28);
   transition: transform 0.14s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 .vplay:active .vplay-orb {
@@ -2026,15 +2031,16 @@ export default {
 .vplay.is-playing .vplay-orb {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -10px 18px rgba(0, 0, 0, 0.25),
-    0 0 0 1px rgba(94, 177, 255, 0.22),
-    0 6px 16px rgba(15, 23, 42, 0.22);
+    inset 0 -8px 14px rgba(0, 0, 0, 0.14),
+    0 0 0 1px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28),
+    0 4px 12px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35);
 }
 .vplay.is-dl .vplay-orb {
-  background: linear-gradient(160deg, #334155 0%, #1e293b 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: linear-gradient(155deg, var(--tg-blue, #3390ec) 0%, var(--tg-blue-active, #1a7ad9) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .vplay.is-err .vplay-orb {
+  color: #fff;
   background: linear-gradient(160deg, #f43f5e 0%, #e11d48 55%, #be123c 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
@@ -2059,7 +2065,7 @@ export default {
   width: 19px;
   height: 19px;
   margin-inline-start: 2px;
-  color: #f4f8ff;
+  color: inherit;
 }
 .vplay-eq {
   position: relative;
@@ -2075,7 +2081,8 @@ export default {
   display: block;
   width: 2.5px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #eaf4ff 0%, var(--vplay-accent) 100%);
+  background: currentColor;
+  opacity: 0.92;
   transform-origin: center bottom;
   animation: vplay-eq 0.85s ease-in-out infinite;
 }

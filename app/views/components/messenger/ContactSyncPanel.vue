@@ -132,15 +132,68 @@
         </div>
       </div>
     </template>
+
+    <!-- Ask whether to include current user's referral code before opening OS share sheet -->
+    <Teleport to="body">
+      <div
+        v-if="pendingInviteRow"
+        class="invite-perm-backdrop"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="$t('messenger.inviteReferralPromptTitle')"
+        @click.self="cancelInvitePrompt"
+      >
+        <div class="invite-perm-sheet">
+          <div class="invite-perm-head">
+            <h3 class="invite-perm-title">{{ $t('messenger.inviteReferralPromptTitle') }}</h3>
+            <p class="invite-perm-contact">
+              {{ pendingInviteRow.name }}
+              <span v-if="pendingInviteRow.phone" dir="ltr" class="invite-perm-phone"> · {{ pendingInviteRow.phone }}</span>
+            </p>
+          </div>
+          <p class="invite-perm-desc">{{ $t('messenger.inviteReferralPromptDesc') }}</p>
+          <div v-if="referralCode" class="invite-perm-code-box">
+            <span class="invite-perm-code-label">{{ $t('messenger.inviteReferralCodeLabel') }}</span>
+            <code class="invite-perm-code-val" dir="ltr">{{ referralCode }}</code>
+          </div>
+          <div class="invite-perm-actions">
+            <button
+              type="button"
+              class="invite-perm-btn invite-perm-btn--primary"
+              @click="confirmInviteShare(true)"
+            >
+              {{ $t('messenger.inviteWithReferral') }}
+            </button>
+            <button
+              type="button"
+              class="invite-perm-btn invite-perm-btn--secondary"
+              @click="confirmInviteShare(false)"
+            >
+              {{ $t('messenger.inviteWithoutReferral') }}
+            </button>
+            <button
+              type="button"
+              class="invite-perm-btn invite-perm-btn--cancel"
+              @click="cancelInvitePrompt"
+            >
+              {{ $t('messenger.cancel') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script>
 import { useMessengerStore } from '@/stores/messenger'
+import { useAuthStore } from '@/stores/auth'
 import { mapState } from 'pinia'
+import axiosInstance from '@/store/axiosInstance';
 import MessengerAvatar from './MessengerAvatar.vue';
 import MessengerSkeleton from './MessengerSkeleton.vue';
 import { formatPresenceText } from '@/utils/messengerPresence';
+import { siteRegisterUrl, copyText } from './inviteLinks';
 import {
   contactPickerSupported,
   pickDeviceContacts,
@@ -162,12 +215,18 @@ export default {
       statusMsg: '',
       statusError: false,
       invitingPhone: null,
+      pendingInviteRow: null,
+      referralCode: '',
+      serverInviteLink: '',
+      referralLoaded: false,
+      referralPromise: null,
       query: '',
       pickerSupported: contactPickerSupported(),
     };
   },
   computed: {
     ...mapState(useMessengerStore, ['syncedContacts', 'syncedContactsLoading']),
+    ...mapState(useAuthStore, { authUserInfo: (s) => s.status?.userInfo }),
     loading() {
       return this.syncedContactsLoading || this.busy;
     },
@@ -198,6 +257,7 @@ export default {
   },
   mounted() {
     this.messengerStore.fetchSyncedContacts().catch(() => {});
+    this.loadReferralInfo().catch(() => {});
   },
   methods: {
     filterRows(list) {
@@ -299,29 +359,93 @@ export default {
         this.busy = false;
       }
     },
+    seedReferralFromAuth() {
+      const u = this.authUserInfo?.value || this.authUserInfo;
+      if (u?.referral_code && !this.referralCode) {
+        this.referralCode = String(u.referral_code).trim().toUpperCase();
+      }
+      if (u?.invite_link && !this.serverInviteLink) {
+        this.serverInviteLink = String(u.invite_link).trim();
+      }
+    },
+    async loadReferralInfo() {
+      this.seedReferralFromAuth();
+      if (this.referralCode) {
+        this.referralLoaded = true;
+        return this.referralCode;
+      }
+      if (this.referralPromise) return this.referralPromise;
+      this.referralPromise = axiosInstance
+        .post('panel/profile/invite-info', { page: 1, per_page: 1 })
+        .then((res) => {
+          const data = res?.data || {};
+          if (data.referral_code) {
+            this.referralCode = String(data.referral_code).trim().toUpperCase();
+          }
+          if (data.invite_link) {
+            this.serverInviteLink = String(data.invite_link).trim();
+          }
+          return this.referralCode;
+        })
+        .catch(() => this.referralCode)
+        .finally(() => {
+          this.referralLoaded = true;
+          this.referralPromise = null;
+        });
+      return this.referralPromise;
+    },
     async invite(row) {
-      this.invitingPhone = row.phone;
-      try {
-        const res = await this.messengerStore.inviteContactAction(row.phone);
-        if (res?.throttled) {
-          this.statusError = false;
-          this.statusMsg = this.$t('messenger.inviteThrottled');
-        } else if (res?.status === 'invited' || res?.invited) {
-          this.statusError = false;
-          this.statusMsg = this.$t('messenger.inviteSent', { channel: 'SMS' });
-        } else if (res?.status === 'added') {
-          this.statusError = false;
-          this.statusMsg = this.$t('messenger.contactAdded');
-          await this.messengerStore.fetchSyncedContacts();
-        } else {
-          this.statusError = true;
-          this.statusMsg = this.$t('messenger.inviteFailed');
+      this.statusMsg = '';
+      this.statusError = false;
+      this.seedReferralFromAuth();
+      if (!this.referralCode && !this.referralLoaded) {
+        this.invitingPhone = row.phone;
+        try {
+          await this.loadReferralInfo();
+        } finally {
+          this.invitingPhone = null;
         }
-      } catch {
+      }
+      if (this.referralCode) {
+        this.pendingInviteRow = row;
+        return;
+      }
+      await this.executeNativeShare(false);
+    },
+    cancelInvitePrompt() {
+      this.pendingInviteRow = null;
+    },
+    confirmInviteShare(includeReferral) {
+      this.pendingInviteRow = null;
+      this.executeNativeShare(!!includeReferral);
+    },
+    async executeNativeShare(includeReferral) {
+      const code = includeReferral && this.referralCode ? this.referralCode : '';
+      const url = siteRegisterUrl(code, this.serverInviteLink);
+      const title = this.$t('messenger.inviteShareTitle');
+      const text = code
+        ? this.$t('messenger.inviteShareTextWithRef', { code })
+        : this.$t('messenger.inviteShareText');
+
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title, text, url });
+          this.statusError = false;
+          this.statusMsg = this.$t('messenger.inviteShared');
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      const ok = await copyText(`${text}
+${url}`);
+      if (ok) {
+        this.statusError = false;
+        this.statusMsg = this.$t('messenger.inviteCopiedFallback');
+      } else {
         this.statusError = true;
         this.statusMsg = this.$t('messenger.inviteFailed');
-      } finally {
-        this.invitingPhone = null;
       }
     },
   },
@@ -389,5 +513,133 @@ export default {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 2px 10px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.2);
+}
+
+.invite-perm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+@media (min-width: 640px) {
+  .invite-perm-backdrop {
+    align-items: center;
+  }
+}
+.invite-perm-sheet {
+  width: 100%;
+  max-width: 360px;
+  border-radius: 18px;
+  padding: 18px 16px 14px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #111827;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+:global(.dark) .invite-perm-sheet {
+  background: rgba(23, 33, 43, 0.96);
+  color: #f3f4f6;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.invite-perm-head {
+  margin-bottom: 8px;
+}
+.invite-perm-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.invite-perm-contact {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+:global(.dark) .invite-perm-contact {
+  color: #9ca3af;
+}
+.invite-perm-phone {
+  unicode-bidi: isolate;
+}
+.invite-perm-desc {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #374151;
+}
+:global(.dark) .invite-perm-desc {
+  color: #d1d5db;
+}
+.invite-perm-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
+}
+.invite-perm-code-label {
+  font-size: 12.5px;
+  color: #4b5563;
+}
+:global(.dark) .invite-perm-code-label {
+  color: #cbd5e1;
+}
+.invite-perm-code-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--tg-blue, #3390ec);
+}
+:global(.dark) .invite-perm-code-val {
+  color: var(--tg-blue-dark, #6ab2f2);
+}
+.invite-perm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.invite-perm-btn {
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.1s ease, background-color 0.15s ease;
+}
+.invite-perm-btn:active {
+  transform: scale(0.985);
+}
+.invite-perm-btn--primary {
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
+}
+.invite-perm-btn--primary:hover {
+  background: var(--tg-blue-hover, #3d9aef);
+}
+.invite-perm-btn--secondary {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
+  color: var(--tg-blue, #3390ec);
+}
+:global(.dark) .invite-perm-btn--secondary {
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.16);
+  color: var(--tg-blue-dark, #6ab2f2);
+}
+.invite-perm-btn--cancel {
+  background: transparent;
+  color: #6b7280;
+}
+:global(.dark) .invite-perm-btn--cancel {
+  color: #9ca3af;
 }
 </style>

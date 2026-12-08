@@ -1153,6 +1153,71 @@ export async function deleteStickerPackApi(uuid) {
   return r.data;
 }
 
+// -------------------------------------------------------------------------
+// 1-to-1 Voice & Video Calls (WebRTC + Coturn)
+// -------------------------------------------------------------------------
+
+export async function getCallIceServers() {
+  const r = await axiosInstance.get('/messenger/calls/ice-servers');
+  return r.data;
+}
+
+export async function initiateCall(conversationId, type = 'audio') {
+  const r = await axiosInstance.post('/messenger/calls/initiate', {
+    conversation_id: conversationId,
+    type,
+  });
+  return r.data;
+}
+
+export async function acceptCall(callUuid) {
+  const r = await axiosInstance.post(`/messenger/calls/${encodeURIComponent(callUuid)}/accept`);
+  return r.data;
+}
+
+export async function rejectCall(callUuid, reason = 'rejected') {
+  const r = await axiosInstance.post(`/messenger/calls/${encodeURIComponent(callUuid)}/reject`, { reason });
+  return r.data;
+}
+
+export async function endCall(callUuid, reason = 'ended') {
+  const r = await axiosInstance.post(`/messenger/calls/${encodeURIComponent(callUuid)}/end`, { reason });
+  return r.data;
+}
+
+export async function sendCallSignal(callUuid, signalType, payload) {
+  const r = await axiosInstance.post(`/messenger/calls/${encodeURIComponent(callUuid)}/signal`, {
+    signal_type: signalType,
+    payload,
+  });
+  return r.data;
+}
+
+export async function sendCallMediaState(callUuid, state) {
+  const r = await axiosInstance.post(`/messenger/calls/${encodeURIComponent(callUuid)}/media-state`, state);
+  return r.data;
+}
+
+export async function getCallPolicy() {
+  const r = await axiosInstance.get('/messenger/calls/policy');
+  return r.data;
+}
+
+export async function updateCallPolicy(audio, video) {
+  const r = await axiosInstance.put('/messenger/calls/policy', {
+    audio,
+    video,
+  });
+  return r.data;
+}
+
+export async function searchCallPolicyUsers(query = '') {
+  const r = await axiosInstance.get('/messenger/calls/policy/users', {
+    params: { q: query },
+  });
+  return r.data;
+}
+
 export default {
   getConversations,
   createConversation,

@@ -1812,7 +1812,11 @@ const state = {
     prompt: null
   },
   /** Local composer drafts keyed by conversation id (not synced). */
-  drafts: loadAllDrafts()
+  drafts: loadAllDrafts(),
+  /** Active 1-to-1 WebRTC call state */
+  activeCall: null,
+  callMinimized: false,
+  pendingCallSignals: []
 };
 
 
@@ -6983,6 +6987,30 @@ const actions = {
     return res;
   },
 
+  setActiveCall(call) {
+    this.$state.activeCall = call ? { ...call } : null;
+    if (!call) {
+      this.$state.callMinimized = false;
+      this.$state.pendingCallSignals = [];
+    }
+  },
+  setCallMinimized(val) {
+    this.$state.callMinimized = !!val;
+  },
+  consumeCallSignals(callUuid) {
+    const all = Array.isArray(this.$state.pendingCallSignals) ? this.$state.pendingCallSignals : [];
+    const matched = all.filter((s) => s.call_uuid === callUuid);
+    if (matched.length) {
+      this.$state.pendingCallSignals = all.filter((s) => s.call_uuid !== callUuid);
+    }
+    return matched;
+  },
+  clearActiveCall() {
+    this.$state.activeCall = null;
+    this.$state.callMinimized = false;
+    this.$state.pendingCallSignals = [];
+  },
+
   async syncContactsAction(contacts) {const piniaStore = this;
     piniaStore._apply_SET_SYNCED_CONTACTS_LOADING(true);
     try {
@@ -7883,6 +7911,91 @@ const actions = {
                 console.warn('[e2e] rotate on membership failed', err);
               });
             }
+          }
+          break;
+        }
+      case 'call.incoming':{
+          const c = data.call;
+          if (!c?.call_uuid) break;
+          // Ignore if already in another call.
+          if (st.activeCall && st.activeCall.call_uuid !== c.call_uuid && ['ringing', 'active'].includes(st.activeCall.status)) {
+            break;
+          }
+          piniaStore.setCallMinimized(false);
+          piniaStore.setActiveCall({
+            ...c,
+            direction: 'incoming',
+            peer: c.caller || null,
+            ice_servers: Array.isArray(data.ice_servers) ? data.ice_servers : [],
+            ring_timeout_seconds: Number(data.ring_timeout_seconds) || 45,
+            peer_muted: false,
+            peer_video_enabled: c.type === 'video',
+          });
+          break;
+        }
+      case 'call.accepted':{
+          const c = data.call;
+          if (c?.call_uuid && st.activeCall?.call_uuid === c.call_uuid) {
+            piniaStore.setActiveCall({
+              ...st.activeCall,
+              status: 'active',
+              answered_at: c.answered_at || new Date().toISOString(),
+            });
+          }
+          break;
+        }
+      case 'call.ended':{
+          const c = data.call;
+          if (c?.call_uuid && st.activeCall?.call_uuid === c.call_uuid) {
+            piniaStore.setActiveCall({
+              ...st.activeCall,
+              status: c.status || 'ended',
+              ended_at: c.ended_at || new Date().toISOString(),
+              duration_seconds: Number(c.duration_seconds || 0),
+            });
+          }
+          break;
+        }
+      case 'call.signal':{
+          if (data?.call_uuid && data?.signal_type) {
+            st.pendingCallSignals = [...(st.pendingCallSignals || []), {
+              call_uuid: data.call_uuid,
+              signal_type: data.signal_type,
+              payload: data.payload || {},
+              from_user_id: data.from_user_id,
+              _ts: Date.now(),
+            }];
+          }
+          break;
+        }
+      case 'call.media_state':{
+          if (data?.call_uuid && st.activeCall?.call_uuid === data.call_uuid) {
+            piniaStore.setActiveCall({
+              ...st.activeCall,
+              peer_muted: !!data.muted,
+              peer_video_enabled: !!data.video_enabled,
+            });
+          }
+          break;
+        }
+      case 'call.policy_updated':{
+          if (st.systemConfig) {
+            const audioAllowed = data.audio_allowed !== undefined ? !!data.audio_allowed : !!data.allowed;
+            const videoAllowed = data.video_allowed !== undefined ? !!data.video_allowed : !!data.allowed;
+            st.systemConfig = {
+              ...st.systemConfig,
+              features: {
+                ...(st.systemConfig.features || {}),
+                calls: audioAllowed || videoAllowed,
+              },
+              calls: {
+                ...(st.systemConfig.calls || {}),
+                audio_allowed: audioAllowed,
+                video_allowed: videoAllowed,
+                audio_mode: data.audio_mode || st.systemConfig.calls?.audio_mode || 'none',
+                video_mode: data.video_mode || st.systemConfig.calls?.video_mode || 'none',
+              },
+            };
           }
           break;
         }

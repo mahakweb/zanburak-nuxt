@@ -121,7 +121,7 @@
               <SolarIcon name="forward" class="w-[21px] h-[21px]" />
             </button>
             <button
-              v-if="selectionAllMine || canDeleteOthersMessages"
+              v-if="(selectionAllMine && canDeleteOwnMessages) || canDeleteOthersMessages"
               type="button"
               class="sel-action sel-action--danger"
               :disabled="!selectedCount"
@@ -260,6 +260,75 @@
                 </p>
               </div>
             </div>
+            <!-- Desktop: separate voice & video call buttons -->
+            <div v-if="canPlaceAudioCall || canPlaceVideoCall" class="hidden sm:flex items-center">
+              <button
+                v-if="canPlaceAudioCall"
+                type="button"
+                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 transition"
+                :title="$t('messenger.voiceCall')"
+                :aria-label="$t('messenger.voiceCall')"
+                @click="startCall('audio')"
+              >
+                <SolarIcon name="phone" class="w-5 h-5" />
+              </button>
+              <button
+                v-if="canPlaceVideoCall"
+                type="button"
+                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 transition"
+                :title="$t('messenger.videoCall')"
+                :aria-label="$t('messenger.videoCall')"
+                @click="startCall('video')"
+              >
+                <SolarIcon name="videoLinear" class="w-5 h-5" />
+              </button>
+            </div>
+
+            <!-- Mobile: single Telegram-style call button opening a frosted glass dropdown -->
+            <div v-if="canPlaceAudioCall || canPlaceVideoCall" ref="callMenuWrap" class="relative sm:hidden">
+              <button
+                ref="callMenuBtn"
+                type="button"
+                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 transition"
+                :title="$t('messenger.voiceCall')"
+                :aria-label="$t('messenger.voiceCall')"
+                @click.stop="toggleCallMenu"
+              >
+                <SolarIcon name="phone" class="w-5 h-5" />
+              </button>
+              <Teleport to="body">
+                <div
+                  v-if="callMenuOpen"
+                  ref="callMenuPanel"
+                  class="tg-menu fixed"
+                  :style="callMenuStyle"
+                  @click.stop
+                >
+                  <button
+                    v-if="canPlaceAudioCall"
+                    type="button"
+                    class="tg-menu-item"
+                    @click="callMenuOpen = false; startCall('audio')"
+                  >
+                    <span class="tg-menu-item-glyph" aria-hidden="true">
+                      <SolarIcon name="phone" class="tg-menu-item-icon" />
+                    </span>
+                    <span class="tg-menu-item-label">{{ $t('messenger.voiceCall') }}</span>
+                  </button>
+                  <button
+                    v-if="canPlaceVideoCall"
+                    type="button"
+                    class="tg-menu-item"
+                    @click="callMenuOpen = false; startCall('video')"
+                  >
+                    <span class="tg-menu-item-glyph" aria-hidden="true">
+                      <SolarIcon name="videoLinear" class="tg-menu-item-icon" />
+                    </span>
+                    <span class="tg-menu-item-label">{{ $t('messenger.videoCall') }}</span>
+                  </button>
+                </div>
+              </Teleport>
+            </div>
             <button
               type="button"
               class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500"
@@ -279,6 +348,19 @@
                   class="tg-menu fixed"
                   :style="headerMenuStyle"
                   @click.stop>
+                <button v-if="canPlaceAudioCall" type="button" @click="headerAction('call-audio')" class="tg-menu-item">
+                  <span class="tg-menu-item-glyph" aria-hidden="true">
+                    <SolarIcon name="phone" class="tg-menu-item-icon" />
+                  </span>
+                  <span class="tg-menu-item-label">{{ $t('messenger.voiceCall') }}</span>
+                </button>
+                <button v-if="canPlaceVideoCall" type="button" @click="headerAction('call-video')" class="tg-menu-item">
+                  <span class="tg-menu-item-glyph" aria-hidden="true">
+                    <SolarIcon name="videoLinear" class="tg-menu-item-icon" />
+                  </span>
+                  <span class="tg-menu-item-label">{{ $t('messenger.videoCall') }}</span>
+                </button>
+                <div v-if="canPlaceAudioCall || canPlaceVideoCall" class="tg-menu-divider" />
                 <button type="button" @click="headerAction('profile')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
                     <SolarIcon name="edit" class="tg-menu-item-icon" />
@@ -304,13 +386,13 @@
                   <span class="tg-menu-item-label">{{ $t('messenger.chatBackground') }}</span>
                 </button>
                 <div class="tg-menu-divider" />
-                <button type="button" @click="headerAction('clear')" class="tg-menu-item">
+                <button v-if="canClearHistory" type="button" @click="headerAction('clear')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
                     <SolarIcon name="eraser" class="tg-menu-item-icon" />
                   </span>
                   <span class="tg-menu-item-label">{{ $t('messenger.clearConversation') }}</span>
                 </button>
-                <button type="button" @click="headerAction('delete')" class="tg-menu-item is-danger">
+                <button v-if="!isSaved" type="button" @click="headerAction('delete')" class="tg-menu-item is-danger">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
                     <SolarIcon name="trash" class="tg-menu-item-icon" />
                   </span>
@@ -385,7 +467,15 @@
           <div
             id="zb-chat-media-player-slot"
             class="chat-media-player-slot relative pointer-events-none"
-          />
+          >
+            <MediaMiniPlayer
+              placement="chat"
+              :conversation-id="conversation?.id ?? null"
+              :auto-advance="true"
+              @jump-to-message="$emit('jump-to-message', $event)"
+              @open-playlist="$emit('open-playlist', $event)"
+            />
+          </div>
         </div>
       </div>
 
@@ -548,7 +638,7 @@
             @delete="onDelete" @reply="onReply" @context="openMsgMenu" @toggle-select="toggleSelect"
             @enter-select="onEnterSelect" @avatar-click="onAvatarClick" @forward-tap="onForwardTap"
             @forward-chat-tap="onForwardChatTap" @channel-tap="onChannelHeaderTap"
-            @scroll-to-reply="onScrollToReply" @retry="onRetryMessage" @cancel-upload="onCancelUpload" @open-lightbox="onOpenLightbox" @open-link="$emit('open-link', $event)" @open-sticker-pack="onOpenStickerPack" />
+            @scroll-to-reply="onScrollToReply" @retry="onRetryMessage" @cancel-upload="onCancelUpload" @open-lightbox="onOpenLightbox" @open-link="$emit('open-link', $event)" @open-sticker-pack="onOpenStickerPack" @call-again="(p) => startCall(p?.type || 'audio')" />
         </template>
         </div>
       </div>
@@ -664,7 +754,7 @@
         </div>
       </div>
       <div
-        v-else-if="canSend || pendingForward"
+        v-else-if="canSend"
         :class="['composer-bar chat-chrome flex-shrink-0 bg-[#f4f4f5] dark:bg-[#0e1621] relative overflow-visible', chromeEdgeClassTop, { 'z-40': composerLift || composerFormatBarVisible || showStickerSuggestOverlay }]"
         >
           <div class="chat-column overflow-visible">
@@ -1221,7 +1311,7 @@
            Not in document flow — reserved via root paddingBottom so total height stays exact.
            Picker stays mounted (v-show) so the second tap is instant. -->
       <div
-        v-if="isMobileEmojiMode && conversation && (canSend || pendingForward)"
+        v-if="isMobileEmojiMode && conversation && canSend"
         class="emoji-keyboard-dock"
         :class="{
           'is-switching': pendingKeyboardInset && !emojiOpen,
@@ -1355,6 +1445,8 @@
       <PinMessageSheet
         :open="pinChoice.open"
         :partner-name="partnerName"
+        :conversation-type="conversation?.type || 'private'"
+        :can-pin-for-all="canPinForAll"
         @close="cancelPin"
         @confirm="onPinSheetConfirm"
       />
@@ -1450,7 +1542,7 @@
         v-show="emojiHoverOpen && !isMobileEmojiMode && !emojiSidebarOpen"
         v-if="emojiHoverMounted"
         ref="emojiPopover"
-        class="fixed z-[2000000020] w-[min(360px,calc(100vw-1rem))] h-[380px] rounded-2xl overflow-hidden shadow-2xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#17212b]"
+        class="fixed z-[2000000020] w-[min(360px,calc(100vw-1rem))] h-[440px] max-h-[calc(100vh-5.5rem)] rounded-2xl overflow-hidden shadow-2xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#17212b]"
         :style="emojiPopoverStyle"
         @mouseenter="onEmojiPopoverEnter"
         @mouseleave="onEmojiPopoverLeave"
@@ -1545,7 +1637,7 @@ import CameraCaptureSheet from './CameraCaptureSheet.vue';
 import ReplyQuotePreview from './ReplyQuotePreview.vue';
 import SolarIcon from './SolarIcon.vue';
 import { openAfterPointerSettled } from './interactionManagers';
-import { isChatLockedNow, isCommunityStaffRole } from './chatLock';
+import { isChatLockedNow, isCommunityStaffRole, canClearConversationHistory, canPinConversationMessage, canPinForEveryone, hasCommunityPermission, canSendInConversation } from './chatLock';
 import { applyFormatMarker, stripFormatMarkers } from './messageFormat';
 import {
   SEARCH_MIN_CHARS,
@@ -1553,7 +1645,8 @@ import {
   searchCachedMessages,
   mergeMessageSearchHits,
 } from './searchHelpers';
-import { recordMessageViews, searchMessages, getSharedMedia } from '@/services/messenger';
+import { recordMessageViews, searchMessages, getSharedMedia, initiateCall, endCall } from '@/services/messenger';
+import { primeCallMedia, clearPrimedCallMedia } from './callMedia';
 import { decryptMessageList } from '@/crypto/messenger';
 import { GEO_ERROR, locationBody, mapsUrl } from './geolocation';
 import {
@@ -1584,6 +1677,7 @@ import MessengerEmojiPicker from './MessengerEmojiPicker.vue';
 import StickerPackSheet from './StickerPackSheet.vue';
 import StickerComposerSheet from './StickerComposerSheet.vue';
 import StickerSettingsSheet from './StickerSettingsSheet.vue';
+import MediaMiniPlayer from './MediaMiniPlayer.vue';
 import {
   addGifToLibrary,
   deleteLastGrapheme,
@@ -1654,6 +1748,7 @@ export default {
     StickerPackSheet,
     StickerComposerSheet,
     StickerSettingsSheet,
+    MediaMiniPlayer,
     SolarIcon,
   },
   props: {
@@ -1682,7 +1777,7 @@ export default {
       consumeChatAccessoryTap: () => this.consumeChatAccessoryTap(),
     };
   },
-  emits: ['send', 'send-media', 'edit', 'request-delete', 'request-delete-selected', 'typing', 'clear', 'delete-conversation', 'mute', 'load-more', 'back', 'open-forward', 'confirm-forward', 'open-profile', 'open-chat-with-user', 'open-community', 'reveal-message', 'retry-message', 'delete-failed-message', 'cancel-upload', 'join-community', 'open-link', 'accessory-change', 'open-wallpaper', 'composer-lift', 'emoji-sidebar-change', 'sticker-packs-changed'],
+  emits: ['send', 'send-media', 'edit', 'request-delete', 'request-delete-selected', 'typing', 'clear', 'delete-conversation', 'mute', 'load-more', 'back', 'open-forward', 'confirm-forward', 'open-profile', 'open-chat-with-user', 'open-community', 'reveal-message', 'retry-message', 'delete-failed-message', 'cancel-upload', 'join-community', 'open-link', 'accessory-change', 'open-wallpaper', 'composer-lift', 'emoji-sidebar-change', 'sticker-packs-changed', 'jump-to-message', 'open-playlist'],
   data() {
     return {
       text: '',
@@ -1691,6 +1786,8 @@ export default {
       forwardMenuStyle: {},
       showMenu: false,
       headerMenuStyle: {},
+      callMenuOpen: false,
+      callMenuStyle: {},
       searchMode: false,
       searchQuery: '',
       searchActiveQuery: '',
@@ -1998,7 +2095,7 @@ export default {
       const dockOn = this.isMobileEmojiMode
         && this.mobileEmojiDockVisible
         && this.conversation
-        && (this.canSend || this.pendingForward);
+        && this.canSend;
       if (dockOn) {
         return {
           ...swipe,
@@ -2252,31 +2349,37 @@ export default {
       return this.$t('messenger.userInfo');
     },
     canSend() {
-      if (this.conversation?.is_preview) return false;
-      if (!this.isCommunity) return true;
-      const role = this.conversation?.my_role || this.conversation?.pivot?.role;
-      const isStaff = isCommunityStaffRole(role);
-
-      if (this.isChannel) {
-        return ['owner', 'admin'].includes(role);
-      }
-
-      const mutedUntil = this.conversation?.pivot?.muted_until;
-      if (mutedUntil && new Date(mutedUntil) > new Date()) return false;
-
       void this.lockClock;
-      if (isChatLockedNow(this.conversation, new Date(this.lockClock)) && !isStaff) return false;
-
-      if (this.conversation?.who_can_send === 'admins' && !isStaff) return false;
-
-      return true;
+      return canSendInConversation(this.conversation, this.meId, new Date(this.lockClock));
     },
-    /** Admins/mods/owners can delete others' messages in communities. */
+    /** Admins/mods/owners (or permitted members) can delete others' messages in communities. */
     canDeleteOthersMessages() {
       if (!this.isCommunity) return false;
       if (!this.canMessengerFeature('delete_messages')) return false;
-      const role = this.conversation?.my_role || this.conversation?.pivot?.role;
-      return isCommunityStaffRole(role);
+      return hasCommunityPermission(this.conversation, 'delete_others_messages', this.meId);
+    },
+    canDeleteOwnMessages() {
+      if (!this.canMessengerFeature('delete_messages')) return false;
+      if (!this.isCommunity) return true;
+      return hasCommunityPermission(this.conversation, 'delete_own_messages', this.meId);
+    },
+    canPinForAll() {
+      return canPinForEveryone(this.conversation, this.meId);
+    },
+    canClearHistory() {
+      return canClearConversationHistory(this.conversation, this.meId);
+    },
+    canPlaceCallBase() {
+      if (!this.conversation?.id || this.conversation.is_preview) return false;
+      if (this.isCommunity || this.isSaved) return false;
+      if (this.partnerBlockedBetween) return false;
+      return true;
+    },
+    canPlaceAudioCall() {
+      return this.canPlaceCallBase && !!this.messengerStore.systemConfig?.calls?.audio_allowed;
+    },
+    canPlaceVideoCall() {
+      return this.canPlaceCallBase && !!this.messengerStore.systemConfig?.calls?.video_allowed;
     },
     chatLockedForMembers() {
       if (!this.isCommunity || this.isChannel) return false;
@@ -2292,6 +2395,9 @@ export default {
         return this.$t('messenger.chatLocked');
       }
       if (this.conversation?.who_can_send === 'admins') return this.$t('messenger.adminsOnlySend');
+      if (!hasCommunityPermission(this.conversation, 'send_messages', this.meId)) {
+        return this.$t('messenger.noPermissionToSend');
+      }
       return this.$t('messenger.mutedCannotSend');
     },
     partner() {
@@ -2462,7 +2568,14 @@ export default {
           items.push({ label: this.$t('messenger.addGif'), icon: 'gif', value: 'add-gif' });
         }
       }
-      if (this.canMessengerFeature('pin_messages') && !m.deleted_at && !m.pending && !m.failed && /^\d+$/.test(String(m.id ?? ''))) {
+      if (
+        this.canMessengerFeature('pin_messages')
+        && canPinConversationMessage(this.conversation, this.meId)
+        && !m.deleted_at
+        && !m.pending
+        && !m.failed
+        && /^\d+$/.test(String(m.id ?? ''))
+      ) {
         if (this.isPinned(m.id)) {
           items.push({ label: this.$t('messenger.unpin'), icon: 'unpin', value: 'unpin' });
         } else {
@@ -2471,9 +2584,10 @@ export default {
       }
       if (mine && !m.deleted_at) {
         const canEdit = this.canMessengerFeature('edit_messages')
+          && (!this.isCommunity || hasCommunityPermission(this.conversation, 'edit_own_messages', this.meId))
           && this.isWithinEditWindow(m)
           && (canEditText || canEditCaption);
-        const canDelete = this.canMessengerFeature('delete_messages');
+        const canDelete = this.canDeleteOwnMessages;
         if (canEdit || canDelete) {
           items.push({ divider: true });
         }
@@ -2778,7 +2892,7 @@ export default {
     if (!this.isMobileEmojiMode) this.emojiHoverMounted = true;
     this.lockClockTimer = setInterval(() => {
       this.lockClock = Date.now();
-    }, 15000);
+    }, 1000);
     if (this.composerLift) this.$emit('composer-lift', true);
   },
   beforeUnmount() {
@@ -2791,6 +2905,10 @@ export default {
     }
     if (this.draftTimer) clearTimeout(this.draftTimer);
     if (this.chatOpenTimer) clearTimeout(this.chatOpenTimer);
+    if (this.lockClockTimer) {
+      clearInterval(this.lockClockTimer);
+      this.lockClockTimer = null;
+    }
     this.clearInsetFallback();
     this.pendingKeyboardInset = false;
     this.surfaceTransition = null;
@@ -3013,7 +3131,7 @@ export default {
       let i = 0;
       while (i < raw.length) {
         const m = raw[i];
-        if (m.type === 'system') {
+        if (m.type === 'system' && !this.isCallLogMessage(m)) {
           const d = m.created_at ? new Date(m.created_at) : null;
           const dayKey = d ? d.toDateString() : '';
           if (dayKey !== lastDate) {
@@ -3044,7 +3162,7 @@ export default {
           let aj = i + 1;
           while (aj < raw.length) {
             const n = raw[aj];
-            if (!n || n.type === 'system') break;
+            if (!n || (n.type === 'system' && !this.isCallLogMessage(n))) break;
             if (this.authorKey(n) !== this.authorKey(m)) break;
             if (n.type === 'photo' || n.type === 'video') {
               if (String(n.meta?.album_id || '') !== String(albumId)) break;
@@ -3058,7 +3176,7 @@ export default {
             let sawSameAlbum = false;
             while (peek < raw.length) {
               const p = raw[peek];
-              if (!p || p.type === 'system') break;
+              if (!p || (p.type === 'system' && !this.isCallLogMessage(p))) break;
               if (this.authorKey(p) !== this.authorKey(m)) break;
               if (p.type === 'photo' || p.type === 'video') {
                 sawSameAlbum = String(p.meta?.album_id || '') === String(albumId);
@@ -5283,7 +5401,7 @@ export default {
     // with a checkbox to also pin for the partner; Saved Messages pins directly.
     requestPin(m) {
       if (!m || !this.conversation) return;
-      if (!this.isSaved && this.partner) {
+      if (!this.isSaved && (this.partner || this.isCommunity)) {
         this.msgMenu.visible = false;
         const msg = m;
         this.$nextTick(() => {
@@ -5393,6 +5511,7 @@ export default {
       return this.msgMenu.visible
         || this.inputMenu.visible
         || this.showMenu
+        || this.callMenuOpen
         || this.forwardMenuOpen
         || !!this.pendingForward
         || this.searchMode
@@ -5618,6 +5737,8 @@ export default {
     },
     headerAction(type) {
       this.showMenu = false;
+      if (type === 'call-audio') { this.startCall('audio'); return; }
+      if (type === 'call-video') { this.startCall('video'); return; }
       // Same target as clicking the header: conversation for groups/channels, partner for DMs.
       if (type === 'profile') {
         this.$emit('open-profile', (this.isCommunity || this.isSaved) ? this.conversation : this.partner);
@@ -5636,17 +5757,40 @@ export default {
         const inMenu = menu && menu.contains(e.target);
         if (!inWrap && !inMenu) this.forwardMenuOpen = false;
       }
+      if (this.callMenuOpen) {
+        const cWrap = this.$refs.callMenuWrap;
+        const cPanel = this.$refs.callMenuPanel;
+        if (!(cWrap && cWrap.contains(e.target)) && !(cPanel && cPanel.contains(e.target))) {
+          this.callMenuOpen = false;
+        }
+      }
       if (!this.showMenu) return;
       const wrap = this.$refs.headerMenuWrap;
       const panel = this.$refs.headerMenuPanel;
       if ((wrap && wrap.contains(e.target)) || (panel && panel.contains(e.target))) return;
       this.showMenu = false;
     },
+    toggleCallMenu() {
+      if (this.callMenuOpen) {
+        this.callMenuOpen = false;
+        return;
+      }
+      this.showMenu = false;
+      this.callMenuStyle = this.computeMenuStyle(this.$refs.callMenuBtn, this.$refs.callMenuPanel);
+      this.callMenuOpen = true;
+      this.$nextTick(() => {
+        this.callMenuStyle = this.computeMenuStyle(this.$refs.callMenuBtn, this.$refs.callMenuPanel);
+        requestAnimationFrame(() => {
+          this.callMenuStyle = this.computeMenuStyle(this.$refs.callMenuBtn, this.$refs.callMenuPanel);
+        });
+      });
+    },
     toggleHeaderMenu() {
       if (this.showMenu) {
         this.showMenu = false;
         return;
       }
+      this.callMenuOpen = false;
       this.positionHeaderMenu();
       this.showMenu = true;
       this.$nextTick(() => {
@@ -5654,11 +5798,9 @@ export default {
         requestAnimationFrame(() => this.positionHeaderMenu());
       });
     },
-    positionHeaderMenu() {
-      const btn = this.$refs.headerMenuBtn;
-      if (!btn || typeof window === 'undefined') return;
+    computeMenuStyle(btn, panel) {
+      if (!btn || typeof window === 'undefined') return {};
       const rect = btn.getBoundingClientRect();
-      const panel = this.$refs.headerMenuPanel;
       const pad = 10;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -5668,8 +5810,6 @@ export default {
       const menuH = panel?.offsetHeight || 240;
       const rtl = document.documentElement.dir === 'rtl';
 
-      // Open inward: in RTL the 3-dot button is on the left, so grow right (left = rect.left);
-      // in LTR the button is on the right, so grow left (left = rect.right - menuW).
       let left = rtl ? rect.left : rect.right - menuW;
       left = Math.max(pad, Math.min(left, vw - menuW - pad));
 
@@ -5678,7 +5818,7 @@ export default {
         top = Math.max(pad, rect.top - menuH - 6);
       }
 
-      this.headerMenuStyle = {
+      return {
         position: 'fixed',
         left: `${Math.round(left)}px`,
         top: `${Math.round(top)}px`,
@@ -5686,6 +5826,9 @@ export default {
         bottom: 'auto',
         zIndex: 2000000150,
       };
+    },
+    positionHeaderMenu() {
+      this.headerMenuStyle = this.computeMenuStyle(this.$refs.headerMenuBtn, this.$refs.headerMenuPanel);
     },
     toggleForwardMenu() {
       if (this.forwardMenuOpen) {
@@ -5801,10 +5944,19 @@ export default {
       if (typeof window === 'undefined') return;
       const vv = window.visualViewport;
       if (!vv) return;
+      if (this._baseVpWidth !== window.innerWidth) {
+        this._baseVpWidth = window.innerWidth;
+        this._baseVpHeight = window.innerHeight;
+      } else if (document.activeElement !== this.$refs.input && !this.pendingKeyboardInset) {
+        this._baseVpHeight = window.innerHeight;
+      } else {
+        this._baseVpHeight = Math.max(this._baseVpHeight || 0, window.innerHeight);
+      }
       const offsetTop = Math.round(vv.offsetTop || 0);
-      const kh = Math.round(window.innerHeight - vv.height - offsetTop);
+      const refHeight = Math.max(window.innerHeight, this._baseVpHeight || 0);
+      const kh = Math.round(refHeight - vv.height - offsetTop);
       this.keyboardOpen = kh > 80;
-      if (kh > 120 && kh < window.innerHeight * 0.75) {
+      if (kh > 120 && kh < refHeight * 0.75) {
         this.emojiPanelHeight = kh;
         this.lastKeyboardOffsetTop = offsetTop;
         try {
@@ -5843,7 +5995,8 @@ export default {
       if (!vv) return;
 
       const offsetTop = Math.round(vv.offsetTop || 0);
-      const kh = Math.round(window.innerHeight - vv.height - offsetTop);
+      const refHeight = Math.max(window.innerHeight, this._baseVpHeight || 0);
+      const kh = Math.round(refHeight - vv.height - offsetTop);
       if (!(this.emojiOpen || this.pendingKeyboardInset)) {
         this.keyboardOpen = kh > 80;
       }
@@ -5861,31 +6014,27 @@ export default {
       if (!this.pendingKeyboardInset) return;
       // Wait until the keyboard has meaningfully risen AND the parent vvHeight
       // already reflects the shrink before dropping the spacer.
-      const target = Math.max(120, this.emojiPanelHeight * 0.75);
-      if (kh > target) {
+      const target = Math.min(Math.max(100, this.emojiPanelHeight * 0.65), 160);
+      if (kh >= target) {
         this.clearInsetFallback();
         this.lastKeyboardOffsetTop = offsetTop;
-        // Drop the spacer only after vvHeight has been updated by the parent
-        // (onViewportResize runs before this). Two rAFs avoid a 1-frame gap on
-        // slower Android WebViews.
         requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (!this.pendingKeyboardInset) return;
-            const vv2 = window.visualViewport;
-            if (!vv2) return;
-            const ot2 = Math.round(vv2.offsetTop || 0);
-            const kh2 = Math.round(window.innerHeight - vv2.height - ot2);
-            if (kh2 < target) return;
-            this.lastKeyboardOffsetTop = ot2;
-            this.keyboardOpen = true;
-            this.pendingKeyboardInset = false;
-            if (this.surfaceTransition === 'to-keyboard') {
-              this.surfaceTransition = null;
-            }
-            this.clearInsetFallback();
-            this.emitAccessoryState();
-            this.pinScrollToBottomForKeyboard();
-          });
+          if (!this.pendingKeyboardInset) return;
+          const vv2 = window.visualViewport;
+          if (!vv2) return;
+          const ot2 = Math.round(vv2.offsetTop || 0);
+          const ref2 = Math.max(window.innerHeight, this._baseVpHeight || 0);
+          const kh2 = Math.round(ref2 - vv2.height - ot2);
+          if (kh2 < target) return;
+          this.lastKeyboardOffsetTop = ot2;
+          this.keyboardOpen = true;
+          this.pendingKeyboardInset = false;
+          if (this.surfaceTransition === 'to-keyboard') {
+            this.surfaceTransition = null;
+          }
+          this.clearInsetFallback();
+          this.emitAccessoryState();
+          this.pinScrollToBottomForKeyboard();
         });
       }
     },
@@ -5924,8 +6073,8 @@ export default {
       if (!btn || typeof window === 'undefined') return;
       const rect = btn.getBoundingClientRect();
       const panelW = Math.min(360, window.innerWidth - 16);
-      const panelH = 380;
       const margin = 8;
+      const panelH = Math.min(440, Math.max(320, window.innerHeight - 88));
       // Open toward the chat (inward): RTL emoji is left → grow right; LTR emoji is right → grow left.
       const rtl = document.documentElement.dir === 'rtl';
       let left = rtl ? rect.left : rect.right - panelW;
@@ -5937,9 +6086,13 @@ export default {
       if (top < margin) {
         top = rect.bottom + margin;
       }
+      if (top + panelH > window.innerHeight - margin) {
+        top = Math.max(margin, window.innerHeight - panelH - margin);
+      }
       this.emojiPopoverStyle = {
         top: `${Math.round(top)}px`,
         left: `${Math.round(left)}px`,
+        height: `${Math.round(panelH)}px`,
       };
     },
     clearEmojiHoverTimers() {
@@ -6680,6 +6833,7 @@ export default {
       if (this.msgMenu.visible) { this.msgMenu.visible = false; return true; }
       if (this.inputMenu.visible) { this.closeInputMenu(); return true; }
       if (this.showMenu) { this.showMenu = false; return true; }
+      if (this.callMenuOpen) { this.callMenuOpen = false; return true; }
       if (this.forwardMenuOpen) { this.forwardMenuOpen = false; return true; }
       if (this.pendingForward) { this.cancelPendingForward(); return true; }
       if (this.searchMode) { this.exitSearchMode(); return true; }
@@ -6825,9 +6979,60 @@ export default {
       if (!this.selectedCount) return;
       this.$emit('open-forward', { messageIds: [...this.selectedIds], dropAuthor: false });
     },
+    async startCall(type = 'audio') {
+      const allowed = type === 'video' ? this.canPlaceVideoCall : this.canPlaceAudioCall;
+      if (!allowed || this.messengerStore.activeCall) return;
+      // Trigger getUserMedia synchronously inside the user click gesture so browsers
+      // open the native permission prompt whenever permissions are in 'prompt' state.
+      primeCallMedia(type);
+      const tempUuid = `pending-${Date.now()}`;
+      this.messengerStore.setCallMinimized(false);
+      this.messengerStore.setActiveCall({
+        call_uuid: tempUuid,
+        conversation_id: this.conversation.id,
+        type,
+        status: 'ringing',
+        direction: 'outgoing',
+        peer: this.partner || null,
+        ice_servers: [],
+        ring_timeout_seconds: 45,
+        peer_muted: false,
+        peer_video_enabled: type === 'video',
+        _optimistic: true,
+      });
+      try {
+        const res = await initiateCall(this.conversation.id, type);
+        const cur = this.messengerStore.activeCall;
+        if (!cur || cur.call_uuid !== tempUuid) {
+          // User already hung up while initiateCall was in flight.
+          if (res?.call?.call_uuid) {
+            endCall(res.call.call_uuid, 'cancelled').catch(() => {});
+          }
+          return;
+        }
+        if (res?.call) {
+          this.messengerStore.setActiveCall({
+            ...cur,
+            ...res.call,
+            direction: 'outgoing',
+            peer: this.partner || res.call.callee || null,
+            ice_servers: Array.isArray(res.ice_servers) ? res.ice_servers : [],
+            ring_timeout_seconds: Number(res.ring_timeout_seconds) || 45,
+            _optimistic: false,
+          });
+        }
+      } catch (e) {
+        clearPrimedCallMedia();
+        if (this.messengerStore.activeCall?.call_uuid === tempUuid) {
+          this.messengerStore.clearActiveCall();
+        }
+        const msg = e?.response?.data?.message || this.$t('messenger.callConnectionFailed');
+        this.$emit('action-error', msg);
+      }
+    },
     deleteSelected() {
       if (!this.selectedCount) return;
-      if (!this.selectionAllMine && !this.canDeleteOthersMessages) return;
+      if (!(this.selectionAllMine && this.canDeleteOwnMessages) && !this.canDeleteOthersMessages) return;
       this.$emit('request-delete-selected', [...this.selectedIds]);
     },
     copyText(text) {
@@ -7242,6 +7447,11 @@ export default {
         return { type: 'text', text: p };
       });
     },
+    isCallLogMessage(m) {
+      if (!m) return false;
+      if (m.meta?.event === 'call_log') return true;
+      return m.type === 'system' && typeof m.body === 'string' && m.body.includes('"call_log"');
+    },
     systemParts(message) {
       if (message?.system_kind === 'cleared') {
         const text = (!message.system_by_me && message.system_actor)
@@ -7344,6 +7554,23 @@ export default {
             : { type: 'text', text: target },
         };
         return { clickable: false, segments: this.buildSystemSegments(tpl, tokenMap) };
+      }
+
+      if (event === 'call_log') {
+        const isVideo = meta.call_type === 'video';
+        const kindLabel = isVideo ? this.$t('messenger.videoCall') : this.$t('messenger.voiceCall');
+        const st = meta.status || 'ended';
+        if (st === 'ended' && Number(meta.duration_seconds) > 0) {
+          const sec = Number(meta.duration_seconds);
+          const m = Math.floor(sec / 60);
+          const rem = sec % 60;
+          const dur = `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+          return { clickable: false, text: `${kindLabel} (${dur})` };
+        }
+        if (st === 'missed') return { clickable: false, text: `${kindLabel} · ${this.$t('messenger.callMissed')}` };
+        if (st === 'rejected') return { clickable: false, text: `${kindLabel} · ${this.$t('messenger.callDeclined')}` };
+        if (st === 'cancelled') return { clickable: false, text: `${kindLabel} · ${this.$t('messenger.callCancelled')}` };
+        return { clickable: false, text: `${kindLabel} · ${this.$t('messenger.callEnded')}` };
       }
 
       const name = meta.target_name || actorName || '';
