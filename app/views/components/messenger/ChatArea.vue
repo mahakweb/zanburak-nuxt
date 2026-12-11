@@ -280,7 +280,7 @@
                 :aria-label="$t('messenger.videoCall')"
                 @click="startCall('video')"
               >
-                <SolarIcon name="videoLinear" class="w-5 h-5" />
+                <SolarIcon name="videoLinear" class="w-6 h-6" />
               </button>
             </div>
 
@@ -1542,7 +1542,7 @@
         v-show="emojiHoverOpen && !isMobileEmojiMode && !emojiSidebarOpen"
         v-if="emojiHoverMounted"
         ref="emojiPopover"
-        class="fixed z-[2000000020] w-[min(360px,calc(100vw-1rem))] h-[440px] max-h-[calc(100vh-5.5rem)] rounded-2xl overflow-hidden shadow-2xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#17212b]"
+        class="fixed z-[2000000020] w-[min(360px,calc(100vw-1rem))] h-[440px] max-h-[calc(100vh-5.5rem)] rounded-2xl overflow-hidden shadow-2xl  border-black/8 dark:border-white/10 bg-white/60 dark:bg-[#17212b]/80 backdrop-blur-sm"
         :style="emojiPopoverStyle"
         @mouseenter="onEmojiPopoverEnter"
         @mouseleave="onEmojiPopoverLeave"

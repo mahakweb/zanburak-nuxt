@@ -185,11 +185,11 @@
   max-width: min(256px, calc(100vw - 1.5rem));
   padding: 5px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.76);
   -webkit-backdrop-filter: blur(26px) saturate(1.85);
   backdrop-filter: blur(26px) saturate(1.85);
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 0px solid rgba(15, 23, 42, 0.08);
   color: var(--tg-text);
   user-select: none;
   box-sizing: border-box;
@@ -206,7 +206,7 @@
 /* Message / composer context menu — Telegram Desktop proportions */
 .tg-menu--context {
   width: max-content;
-  min-width: 212px;
+  min-width: 200px!important;
   max-width: min(256px, calc(100vw - 1.5rem));
   padding: 5px;
   border-radius: 14px;

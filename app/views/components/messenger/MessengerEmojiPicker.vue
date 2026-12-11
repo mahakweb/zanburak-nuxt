@@ -1,6 +1,6 @@
 <template>
   <div
-    class="messenger-emoji-picker relative flex flex-col h-full min-h-0 bg-white dark:bg-[#17212b]"
+    class="messenger-emoji-picker relative flex flex-col h-full min-h-0"
     :class="{
       'messenger-emoji-picker--mobile': mobile,
       'messenger-emoji-picker--sidebar': isSidebar,
@@ -103,7 +103,7 @@
     <!-- ===== GIF ===== -->
     <div v-if="mountedModes.gif" v-show="mode === 'gif'" class="messenger-emoji-picker__mode-pane flex flex-col flex-1 min-h-0">
       <div class="messenger-emoji-picker__gif-toolbar flex-shrink-0 flex items-center gap-2 px-2 py-1.5">
-        <div class="messenger-emoji-picker__search flex-1 min-w-0 flex items-center gap-1.5 rounded-xl bg-[#f1f3f5] dark:bg-[#0e1621] px-2.5 h-9">
+        <div class="messenger-emoji-picker__search flex-1 min-w-0 flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#232932] px-2.5 h-9">
           <svg class="w-4 h-4 text-[#707579] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path stroke-linecap="round" d="M20 20l-3-3" />
@@ -2357,7 +2357,7 @@ export default {
   width: 46%;
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1.8px dashed rgba(var(--tg-blue-rgb, 51, 144, 236), 0.85);
+  border: 0px dashed rgba(var(--tg-blue-rgb, 51, 144, 236), 0.85);
   color: var(--tg-blue, #3390ec);
   display: grid;
   place-items: center;
@@ -2480,11 +2480,11 @@ export default {
 /* ===== Sidebar (Telegram Web right rail) ===== */
 .messenger-emoji-picker--sidebar {
   --dock-clearance: 0px;
-  background: var(--tg-bg-panel, #ffffff);
+  /* background: var(--tg-bg-panel, #ffffff); */
 }
 .dark .messenger-emoji-picker--sidebar,
 :global(.dark) .messenger-emoji-picker--sidebar {
-  background: #17212b;
+  /* background: #17212b; */
 }
 .messenger-emoji-picker--sidebar .messenger-emoji-picker__grid {
   padding-bottom: 8px;
@@ -2518,20 +2518,12 @@ export default {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--tg-text-secondary, #707579);
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.96) 60%,
-    rgba(255, 255, 255, 0)
-  );
+  
 }
 .dark .messenger-emoji-picker__section-title,
 :global(.dark) .messenger-emoji-picker__section-title {
   color: #8b98a5;
-  background: linear-gradient(
-    to bottom,
-    rgba(23, 33, 43, 0.96) 60%,
-    rgba(23, 33, 43, 0)
-  );
+  
 }
 .messenger-emoji-picker__cat-tip {
   position: absolute;

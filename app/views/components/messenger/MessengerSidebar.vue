@@ -120,7 +120,7 @@
               tabindex="0"
               :aria-hidden="!searchExpanded"
               :placeholder="$t('messenger.searchEverywhere')"
-              class="messenger-search-input messenger-search-expand-input w-full h-10 rtl:pr-9 ltr:pl-9 pe-9 text-[13px] rounded-full bg-white dark:bg-[#17212b] border-0 focus:outline-none focus:ring-2 focus:ring-[rgba(var(--tg-blue-rgb),0.35)] text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
+              class="messenger-search-input messenger-search-expand-input w-full h-10 rtl:pr-9 ltr:pl-9 pe-9 text-[13px] rounded-full bg-white dark:bg-[#17212b] border-0 focus:outline-none focus:ring-0 focus:ring-[rgba(var(--tg-blue-rgb),0.35)] text-gray-800 dark:text-gray-100 placeholder:text-[#a2acb4]"
               @input="onSearchInput"
               @keydown.esc.prevent="collapseSearch"
             />
@@ -224,14 +224,14 @@
     <!-- ============ BODY: LIST ============ -->
     <div
       v-show="panel === 'list'"
-      class="flex-1 min-h-0 relative"
+      class="flex-1 min-h-0 relative tg-card mx-3 my-2"
     >
       <div
         ref="scrollBox"
         @scroll="onListScroll"
         class="absolute inset-0 overflow-y-auto custom-scrollbar tg-scroll"
       >
-        <div class="conv-list-shell pt-1 pb-24">
+        <div class="conv-list-shell">
           <MessengerSkeleton v-if="loading || emptyStatePending" variant="conversations" />
           <!-- Scenario 1: new user — contact onboarding -->
           <ContactOnboardingPanel
@@ -2102,19 +2102,19 @@ export default {
 }
 
 .messenger-sidebar {
-  background: #ffffff;
+  /* background: #ffffff; */
 }
 
 .dark .messenger-sidebar {
-  background: #0e1621;
+  /* background: #0e1621; */
 }
 
 .messenger-list-header {
-  background: #ffffff;
+  /* background: #ffffff; */
 }
 
 .dark .messenger-list-header {
-  background: #0e1621;
+  /* background: #0e1621; */
 }
 
 .conv-list-shell {
@@ -2645,16 +2645,16 @@ export default {
   min-width: 205px;
   padding: 6px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(18px) saturate(1.4);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(26px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 0px solid rgba(15, 23, 42, 0.08);
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
   z-index: 80;
 }
 
 .dark .messenger-header-menu {
-  background: rgba(23, 33, 43, 0.96);
+  background: rgba(23, 33, 43, 0.86);
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }

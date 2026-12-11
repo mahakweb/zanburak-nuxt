@@ -91,7 +91,7 @@
         <div
           v-if="showMore && !isMobile"
           ref="more"
-          class="tg-menu absolute"
+          class="ltr:ms-1.5 rtl:-me-1.5 mt-1.5 tg-menu absolute"
           :style="moreStyle"
           @click.stop
           @mouseenter="keepMore"

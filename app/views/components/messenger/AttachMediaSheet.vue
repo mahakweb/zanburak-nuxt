@@ -241,7 +241,7 @@ export default {
 /* Unscoped — classes land on BottomSheetDrawer teleported nodes */
 .attach-sheet-panel.messenger-sheet-panel {
   padding: 0 !important;
-  border-radius: 1.15rem 1.15rem 0 0 !important;
+  /* border-radius: 1.15rem 1.15rem 0 0 !important; */
   /* Glass tokens come from messenger-theme.css (.messenger-sheet-panel) */
 }
 

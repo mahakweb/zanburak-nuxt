@@ -1,5 +1,5 @@
 <template>
-  <div class="messenger-shell fixed inset-0 flex items-stretch p-0 min-[1921px]:items-center min-[1921px]:justify-center min-[1921px]:p-4 z-[60]" :style="[fontStyle, shellViewportStyle]" @keydown="onKeydown" @contextmenu="onShellContextMenu" tabindex="-1" ref="shell">
+  <div class="messenger-shell fixed inset-0 bg-[#f4f4f5] dark:bg-[#0e1621] flex items-stretch p-0 min-[1921px]:items-center min-[1921px]:justify-center min-[1921px]:p-4 z-[60]" :style="[fontStyle, shellViewportStyle]" @keydown="onKeydown" @contextmenu="onShellContextMenu" tabindex="-1" ref="shell">
     <div
       v-if="accessBlocked"
       class="absolute inset-0 z-[80] flex items-center justify-center bg-white/90 dark:bg-[#0e1621]/92 backdrop-blur-sm p-6"

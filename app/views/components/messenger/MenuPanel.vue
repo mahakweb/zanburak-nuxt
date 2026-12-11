@@ -1,7 +1,7 @@
 <template>
-  <div class="flex flex-col h-full bg-[#f4f4f5] dark:bg-[#0e1621] relative messenger-settings-panel">
+  <div class="flex flex-col h-full relative messenger-settings-panel">
     <!-- Header with contextual back -->
-    <div class="flex items-center gap-1 px-2 h-14 border-b border-black/[0.06] dark:border-white/5 flex-shrink-0 bg-white dark:bg-[#17212b]">
+    <div class="flex items-center gap-1 px-2 h-14 border-b border-black/[0.06] dark:border-white/5 flex-shrink-0 ">
       <button
         @click="back"
         class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] transition active:scale-90 flex-shrink-0"
