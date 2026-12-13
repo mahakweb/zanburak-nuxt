@@ -180,7 +180,7 @@
             data-msg-font="header"
             class="chat-chrome-panel absolute inset-0 flex items-center gap-2 px-3 chat-chrome bg-[#f4f4f5] dark:bg-[#0e1621]"
           >
-            <button @click="$emit('back')"
+            <button @click="onHeaderBack"
               class="lg:hidden p-1.5 -ms-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500">
               <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
             </button>
@@ -284,51 +284,6 @@
               </button>
             </div>
 
-            <!-- Mobile: single Telegram-style call button opening a frosted glass dropdown -->
-            <div v-if="canPlaceAudioCall || canPlaceVideoCall" ref="callMenuWrap" class="relative sm:hidden">
-              <button
-                ref="callMenuBtn"
-                type="button"
-                class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 transition"
-                :title="$t('messenger.voiceCall')"
-                :aria-label="$t('messenger.voiceCall')"
-                @click.stop="toggleCallMenu"
-              >
-                <SolarIcon name="phone" class="w-5 h-5" />
-              </button>
-              <Teleport to="body">
-                <div
-                  v-if="callMenuOpen"
-                  ref="callMenuPanel"
-                  class="tg-menu fixed"
-                  :style="callMenuStyle"
-                  @click.stop
-                >
-                  <button
-                    v-if="canPlaceAudioCall"
-                    type="button"
-                    class="tg-menu-item"
-                    @click="callMenuOpen = false; startCall('audio')"
-                  >
-                    <span class="tg-menu-item-glyph" aria-hidden="true">
-                      <SolarIcon name="phone" class="tg-menu-item-icon" />
-                    </span>
-                    <span class="tg-menu-item-label">{{ $t('messenger.voiceCall') }}</span>
-                  </button>
-                  <button
-                    v-if="canPlaceVideoCall"
-                    type="button"
-                    class="tg-menu-item"
-                    @click="callMenuOpen = false; startCall('video')"
-                  >
-                    <span class="tg-menu-item-glyph" aria-hidden="true">
-                      <SolarIcon name="videoLinear" class="tg-menu-item-icon" />
-                    </span>
-                    <span class="tg-menu-item-label">{{ $t('messenger.videoCall') }}</span>
-                  </button>
-                </div>
-              </Teleport>
-            </div>
             <button
               type="button"
               class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500"
@@ -638,7 +593,7 @@
             @delete="onDelete" @reply="onReply" @context="openMsgMenu" @toggle-select="toggleSelect"
             @enter-select="onEnterSelect" @avatar-click="onAvatarClick" @forward-tap="onForwardTap"
             @forward-chat-tap="onForwardChatTap" @channel-tap="onChannelHeaderTap"
-            @scroll-to-reply="onScrollToReply" @retry="onRetryMessage" @cancel-upload="onCancelUpload" @open-lightbox="onOpenLightbox" @open-link="$emit('open-link', $event)" @open-sticker-pack="onOpenStickerPack" @call-again="(p) => startCall(p?.type || 'audio')" />
+            @scroll-to-reply="onScrollToReply" @retry="onRetryMessage" @cancel-upload="onCancelUpload" @open-lightbox="onOpenLightbox" @open-link="$emit('open-link', $event)" @link-context="openLinkMenu" @open-sticker-pack="onOpenStickerPack" @call-again="(p) => startCall(p?.type || 'audio')" />
         </template>
         </div>
       </div>
@@ -695,6 +650,16 @@
 
       <ContextMenu :visible="msgMenu.visible" :x="msgMenu.x" :y="msgMenu.y" :items="msgMenuItems"
         icon-set="solar" @select="onMsgMenuSelect" @close="onMsgMenuClose" />
+
+      <ContextMenu
+        :visible="linkMenu.visible"
+        :x="linkMenu.x"
+        :y="linkMenu.y"
+        :items="linkMenuItems"
+        icon-set="solar"
+        @select="onLinkMenuSelect"
+        @close="closeLinkMenu"
+      />
 
       <ContextMenu
         v-if="inputMenu.mode === 'format'"
@@ -772,6 +737,7 @@
               :show-title="true"
               :title-prefix="$t('messenger.reply')"
               :embedded="false"
+              :me-id="meId"
             />
             <button @click="cancelReply"
               class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
@@ -817,6 +783,7 @@
                 :message="forwardPreviewMessage"
                 :show-title="!pendingForward.dropAuthor"
                 :embedded="false"
+                :me-id="meId"
               />
             </div>
             <button
@@ -828,14 +795,135 @@
             </button>
           </div>
 
-          <!-- Edit bar -->
-          <div v-else-if="editingMessage" class="flex items-center justify-between px-3 pt-2 pb-1.5">
-            <div class="flex items-center gap-2 min-w-0">
-              <SolarIcon name="edit" class="w-4 h-4 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0" />
-              <span class="text-xs text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] truncate">{{ formatPreview(editingMessage) }}</span>
+          <!-- Edit bar (Telegram-style: supports adding/editing/replacing media) -->
+          <div v-else-if="editingMessage" class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <!-- Text-only message: combined edit+attach button on start -->
+              <button
+                v-if="!isMediaType(editingMessage.type)"
+                type="button"
+                class="relative inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-[rgba(var(--tg-blue-rgb),0.1)] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0 transition"
+                :title="$t('messenger.addMediaToMessage')"
+                :aria-label="$t('messenger.addMediaToMessage')"
+                @click="openEditMediaPicker"
+              >
+                <SolarIcon name="edit" class="w-4 h-4" />
+                <span
+                  class="absolute bottom-0.5 end-0.5 w-[13px] h-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] flex items-center justify-center pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <SolarIcon name="paperclip" class="w-[9.5px] h-[9.5px]" />
+                </span>
+              </button>
+              <SolarIcon
+                v-else
+                name="edit"
+                class="w-4 h-4 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] flex-shrink-0"
+              />
+
+              <div
+                class="min-w-0 flex-1 leading-tight"
+                :class="!isMediaType(editingMessage.type) ? 'cursor-pointer' : ''"
+                @click="!isMediaType(editingMessage.type) && openEditMediaPicker()"
+              >
+                <div class="text-[11px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] truncate">
+                  {{ $t('messenger.editMessage') }}
+                </div>
+                <div class="text-xs text-gray-600 dark:text-gray-300 truncate mt-0.5">
+                  <template v-if="!isMediaType(editingMessage.type)">
+                    {{ formatPreview(editingMessage) }} · <span class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-medium">{{ $t('messenger.addMediaToMessage') }}</span>
+                  </template>
+                  <template v-else>
+                    {{ formatPreview(editingMessage) }}
+                  </template>
+                </div>
+              </div>
             </div>
+
+            <!-- Media message edit actions: Edit current photo/video + Replace -->
+            <div v-if="isMediaType(editingMessage.type)" class="flex items-center gap-1 flex-shrink-0">
+              <button
+                v-if="editingMessage.type === 'photo' || editingMessage.type === 'video'"
+                type="button"
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] bg-[rgba(var(--tg-blue-rgb),0.1)] hover:bg-[rgba(var(--tg-blue-rgb),0.18)] transition"
+                :title="editingMessage.type === 'video' ? $t('messenger.editCurrentVideo') : $t('messenger.editCurrentPhoto')"
+                @click="openCurrentMediaEditor"
+              >
+                <SolarIcon name="pen" class="w-3.5 h-3.5" />
+                <span class="hidden sm:inline">{{ editingMessage.type === 'video' ? $t('messenger.editCurrentVideo') : $t('messenger.editCurrentPhoto') }}</span>
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] bg-[rgba(var(--tg-blue-rgb),0.1)] hover:bg-[rgba(var(--tg-blue-rgb),0.18)] transition"
+                :title="$t('messenger.replaceMedia')"
+                @click="openEditMediaPicker"
+              >
+                <SolarIcon name="refresh" class="w-3.5 h-3.5" />
+                <span class="hidden sm:inline">{{ $t('messenger.replaceMedia') }}</span>
+              </button>
+            </div>
+
             <button @click="cancelEdit"
               class="p-1 rounded-full hover:bg-[rgba(var(--tg-blue-rgb),0.1)] dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
+              <SolarIcon name="close" class="w-4 h-4" />
+            </button>
+          </div>
+
+          <!-- Live link preview bar (Telegram-style while typing/pasting/editing a URL) -->
+          <div v-if="composerLinkPreviewVisible" class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5 relative">
+            <div class="flex items-stretch gap-2 min-w-0 flex-1">
+              <div ref="linkPreviewMenuWrap" class="relative flex-shrink-0 self-center">
+                <button
+                  ref="linkPreviewMenuBtn"
+                  type="button"
+                  class="relative inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-[rgba(var(--tg-blue-rgb),0.1)] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] transition"
+                  :title="$t('messenger.linkPreviewSettings')"
+                  :aria-label="$t('messenger.linkPreviewSettings')"
+                  @click.stop="toggleComposerLinkMenu"
+                >
+                  <SolarIcon name="link" class="w-5 h-5" />
+                  <span
+                    class="absolute top-0.5 end-0.5 w-[13px] h-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] flex items-center justify-center pointer-events-none"
+                    aria-hidden="true"
+                  >
+                    <SolarIcon name="settings" class="w-[10px] h-[10px]" />
+                  </span>
+                </button>
+              </div>
+              <div class="reply-quote reply-quote--bar flex items-stretch gap-2 min-w-0 flex-1">
+                <div class="flex-shrink-0 self-stretch w-[3px] rounded-full bg-[var(--tg-blue)] dark:bg-[var(--tg-blue-dark)]" aria-hidden="true" />
+                <img
+                  v-if="composerLinkPreview.preview?.image && !composerLinkImgFailed"
+                  :src="composerLinkPreview.preview.image"
+                  alt=""
+                  class="w-[34px] h-[34px] rounded-[4px] object-cover flex-shrink-0 bg-black/10 dark:bg-white/10"
+                  referrerpolicy="no-referrer"
+                  @error="composerLinkImgFailed = true"
+                />
+                <div class="min-w-0 flex-1 leading-tight">
+                  <div class="flex items-center gap-1 min-w-0 font-bold text-[11px] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">
+                    <img
+                      v-if="composerLinkPreview.preview?.favicon && !composerLinkFavFailed"
+                      :src="composerLinkPreview.preview.favicon"
+                      alt=""
+                      class="w-3 h-3 rounded-[2px] object-contain flex-shrink-0"
+                      referrerpolicy="no-referrer"
+                      @error="composerLinkFavFailed = true"
+                    />
+                    <span class="truncate">{{ composerLinkPreview.preview?.site_name || composerLinkHost }}</span>
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-300 truncate mt-0.5">
+                    {{ composerLinkPreview.preview?.title || composerLinkPreview.preview?.description }}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
+              :title="$t('messenger.removeLinkPreview')"
+              @click="suppressComposerLinkPreview"
+            >
               <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
@@ -904,7 +992,7 @@
               :aria-hidden="composerHasContent ? 'true' : 'false'"
               class="composer-attach flex-shrink-0 self-end flex items-center justify-center rounded-full text-[#707579] dark:text-[#8b98a5] hover:text-[var(--tg-blue)] dark:hover:text-[var(--tg-blue-dark)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               :class="{ 'composer-attach--hidden': composerHasContent }"
-              @click="attachSheet.open = true"
+              @click="attachSheet = { open: true, editMediaMode: false }"
             >
               <SolarIcon name="paperclip" class="w-5 h-5" />
             </button>
@@ -1057,10 +1145,10 @@
                 name="keyboard"
                 class="w-[22px] h-[22px]"
               />
-              <!-- Telegram-style smile (panel destination remembered separately) -->
+              <!-- Last active panel icon (emoji / gif / stickers) -->
               <SolarIcon
                 v-else
-                name="emoji"
+                :name="composerPanelIconName"
                 class="w-[22px] h-[22px]"
               />
             </button>
@@ -1474,6 +1562,7 @@
 
     <AttachMediaSheet
       :open="attachSheet.open"
+      :edit-media-mode="!!attachSheet.editMediaMode"
       @close="onAttachSheetClose"
       @select="onAttachSelect"
     />
@@ -1490,12 +1579,14 @@
       :width="mediaCompose.width"
       :height="mediaCompose.height"
       :items="mediaCompose.items"
+      :initial-caption="mediaCompose.initialCaption || ''"
       @close="closeMediaCompose"
       @send="confirmMediaCompose"
       @send-batch="confirmMediaBatch"
     />
 
     <MediaViewerOverlay
+      ref="mediaViewerOverlay"
       :open="mediaViewer.open"
       :src="mediaViewer.src"
       :media-type="mediaViewer.type"
@@ -1617,6 +1708,23 @@
         </button>
       </div>
     </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="composerLinkPreview.menuOpen"
+        ref="linkPreviewMenuPanel"
+        class="tg-menu forward-menu-pop fixed py-1"
+        :style="composerLinkPreview.menuStyle"
+        @click.stop
+      >
+        <button type="button" class="tg-menu-item is-danger" @click="suppressComposerLinkPreview">
+          <span class="tg-menu-item-glyph" aria-hidden="true">
+            <SolarIcon name="eyeOff" class="tg-menu-item-icon" />
+          </span>
+          <span class="tg-menu-item-label">{{ $t('messenger.removeLinkPreview') }}</span>
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -1639,6 +1747,8 @@ import SolarIcon from './SolarIcon.vue';
 import { openAfterPointerSettled } from './interactionManagers';
 import { isChatLockedNow, isCommunityStaffRole, canClearConversationHistory, canPinConversationMessage, canPinForEveryone, hasCommunityPermission, canSendInConversation } from './chatLock';
 import { applyFormatMarker, stripFormatMarkers } from './messageFormat';
+import { classifyMessageHref, extractFirstLink } from './messageLinks';
+import { fetchLinkPreview } from './linkPreview';
 import {
   SEARCH_MIN_CHARS,
   meetsSearchMin,
@@ -1647,7 +1757,14 @@ import {
 } from './searchHelpers';
 import { recordMessageViews, searchMessages, getSharedMedia, initiateCall, endCall } from '@/services/messenger';
 import { primeCallMedia, clearPrimedCallMedia } from './callMedia';
+import {
+  parseCallLogData,
+  isCallLogMessage as checkCallLogMessage,
+  isCallLogMine,
+  getCallLogSummary,
+} from './callLogHelpers';
 import { decryptMessageList } from '@/crypto/messenger';
+import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
 import { GEO_ERROR, locationBody, mapsUrl } from './geolocation';
 import {
   AUDIO_ACCEPT,
@@ -1777,7 +1894,7 @@ export default {
       consumeChatAccessoryTap: () => this.consumeChatAccessoryTap(),
     };
   },
-  emits: ['send', 'send-media', 'edit', 'request-delete', 'request-delete-selected', 'typing', 'clear', 'delete-conversation', 'mute', 'load-more', 'back', 'open-forward', 'confirm-forward', 'open-profile', 'open-chat-with-user', 'open-community', 'reveal-message', 'retry-message', 'delete-failed-message', 'cancel-upload', 'join-community', 'open-link', 'accessory-change', 'open-wallpaper', 'composer-lift', 'emoji-sidebar-change', 'sticker-packs-changed', 'jump-to-message', 'open-playlist'],
+  emits: ['send', 'send-media', 'edit', 'edit-media', 'request-delete', 'request-delete-selected', 'typing', 'clear', 'delete-conversation', 'mute', 'load-more', 'back', 'open-forward', 'confirm-forward', 'open-profile', 'open-chat-with-user', 'open-community', 'reveal-message', 'retry-message', 'delete-failed-message', 'cancel-upload', 'join-community', 'open-link', 'accessory-change', 'open-wallpaper', 'composer-lift', 'emoji-sidebar-change', 'sticker-packs-changed', 'jump-to-message', 'open-playlist'],
   data() {
     return {
       text: '',
@@ -1813,6 +1930,18 @@ export default {
         && window.matchMedia('(min-width: 1024px)').matches,
       draftTimer: null,
       msgMenu: { visible: false, x: 0, y: 0, message: null, albumMessageIds: null, albumMessages: null },
+      linkMenu: { visible: false, x: 0, y: 0, href: '', label: '', message: null },
+      composerLinkPreview: {
+        href: '',
+        preview: null,
+        suppressed: false,
+        suppressedHref: '',
+        menuOpen: false,
+        menuStyle: {},
+      },
+      composerLinkImgFailed: false,
+      composerLinkFavFailed: false,
+      composerLinkTimer: null,
       inputMenu: { visible: false, x: 0, y: 0, mode: 'format' },
       inputSel: { start: 0, end: 0 },
       clipCanPaste: false,
@@ -1860,7 +1989,7 @@ export default {
       locationSheet: { open: false, lat: null, lng: null, accuracy: null },
       locationDenied: { open: false, message: '', title: '', kind: '' },
       previewContactsExpanded: false,
-      attachSheet: { open: false },
+      attachSheet: { open: false, editMediaMode: false },
       cameraSheet: { open: false, loading: false, facingMode: 'environment' },
       mediaCompose: {
         open: false,
@@ -2162,11 +2291,25 @@ export default {
     composerExpanded() {
       return !!this.editingMessage
         || (!!this.replyTo && !this.editingMessage && !this.pendingForward)
-        || !!this.pendingForward;
+        || !!this.pendingForward
+        || this.composerLinkPreviewVisible;
     },
     /** Escape overflow:hidden ancestors so mic waves / lock rail paint above chat. */
+    composerLinkPreviewVisible() {
+      if (this.replyTo || this.pendingForward) return false;
+      const p = this.composerLinkPreview?.preview;
+      if (!p || this.composerLinkPreview?.suppressed) return false;
+      return !!(p.title || p.description || p.image);
+    },
+    composerLinkHost() {
+      try {
+        return new URL(this.composerLinkPreview?.href || '').hostname.replace(/^www\./i, '');
+      } catch (e) {
+        return '';
+      }
+    },
     composerLift() {
-      return !!(this.voiceRecording || this.forwardMenuOpen);
+      return !!(this.voiceRecording || this.forwardMenuOpen || this.composerLinkPreview.menuOpen);
     },
     forwardPreviewMessage() {
       const msgs = this.pendingForward?.messages || [];
@@ -2224,6 +2367,12 @@ export default {
     showComposerKeyboardIcon() {
       if (!this.isMobileEmojiMode) return false;
       return !!(this.emojiOpen || this.surfaceTransition === 'to-keyboard');
+    },
+    /** Icon shown on the composer toggle when keyboard/closed: matches last active panel tab. */
+    composerPanelIconName() {
+      if (this.lastEmojiPanelMode === 'gif') return 'gif';
+      if (this.lastEmojiPanelMode === 'stickers') return 'stickers';
+      return 'emoji';
     },
     composerPanelBtnTitle() {
       if (this.showComposerKeyboardIcon || this.emojiPanelActive) {
@@ -2496,6 +2645,18 @@ export default {
       list.sort(compareMessages);
       return this.groupMessages(list, true);
     },
+    linkMenuItems() {
+      if (!this.linkMenu?.href) return [];
+      const items = [
+        { label: this.$t('messenger.openLink'), icon: 'link', value: 'open' },
+        { label: this.$t('messenger.copyLink'), icon: 'copy', value: 'copy-link' },
+      ];
+      if (this.linkMenu.message && !this.isChannel) {
+        items.push({ divider: true });
+        items.push({ label: this.$t('messenger.reply'), icon: 'reply', value: 'reply' });
+      }
+      return items;
+    },
     msgMenuItems() {
       const m = this.msgMenu.message;
       if (!m) return [];
@@ -2503,9 +2664,15 @@ export default {
       const isLocalId = !isServerId(m.id);
       if (m.failed || isLocalId && (m.pending || m.awaiting_server || m.send_status === 'queued' || m.send_status === 'sending')) {
         const albumFail = Array.isArray(this.msgMenu.albumMessages) && this.msgMenu.albumMessages.length > 1;
+        const sticker = isStickerMessage(m);
+        const media = isMediaType(m.type);
+        const canCopy = !sticker && !media && !albumFail && (m.type === 'text' || m.type === 'location');
         const items = [];
         if (m.failed || this.isStalePending(m)) {
           items.push({ label: this.$t('messenger.retry'), icon: 'retry', value: 'retry-failed' });
+        }
+        if (canCopy) {
+          items.push({ label: this.$t('messenger.copy'), icon: 'copy', value: 'copy' });
         }
         items.push({
           label: m.failed
@@ -2515,6 +2682,27 @@ export default {
           value: 'delete-failed',
           danger: true,
         });
+        return items;
+      }
+
+      const callData = parseCallLogData(m);
+      if (callData) {
+        const callMine = isCallLogMine(m, this.meId, callData);
+        const items = [];
+        if (callMine && !this.isChannel) {
+          items.push({
+            label: this.$t('messenger.callAgain'),
+            icon: callData.call_type === 'video' ? 'videoLinear' : 'phone',
+            value: 'call-again',
+          });
+        }
+        if (!this.isChannel) {
+          items.push({ label: this.$t('messenger.reply'), icon: 'reply', value: 'reply' });
+        }
+        if (callMine && !m.deleted_at && this.canDeleteOwnMessages) {
+          if (items.length) items.push({ divider: true });
+          items.push({ label: this.$t('messenger.delete'), icon: 'trash', value: 'delete', danger: true });
+        }
         return items;
       }
 
@@ -2529,8 +2717,8 @@ export default {
       // Stickers never download; other media/files/voice can when a URL exists.
       const mediaUrl = m.meta?.url || m.meta?.local_url || m.meta?.cdn_url;
       const canDownload = !sticker && media && !!mediaUrl;
-      // Caption edit for all non-sticker media (photo/video/file/audio/voice).
-      const canEditCaption = media && !sticker;
+      // Caption edit for media with captions (photo/video/file/audio) — never stickers or voice.
+      const canEditCaption = media && !sticker && m.type !== 'voice';
       const canEditText = m.type === 'text';
 
       const items = [];
@@ -2815,6 +3003,10 @@ export default {
       });
     },
     text(val) {
+      this.scheduleComposerLinkPreview(val);
+      if (!val) {
+        this.$nextTick(() => this.autoResize());
+      }
       const cid = this.conversation?.id;
       if (!cid || cid === 'draft' || this.editingMessage) return;
       if (this.draftTimer) clearTimeout(this.draftTimer);
@@ -3363,6 +3555,10 @@ export default {
         if (isStickerMessage(view)) {
           return this.$t('messenger.mediaSticker');
         }
+        const callData = parseCallLogData(view);
+        if (callData) {
+          return getCallLogSummary(this.$t.bind(this), callData, isCallLogMine(view, this.meId, callData));
+        }
         if (view.type === 'location') return this.$t('messenger.location');
         if (isMediaType(view.type)) {
           const raw = stripFormatMarkers(view.body || '').trim();
@@ -3491,7 +3687,12 @@ export default {
     },
     async onComposerPaste(e) {
       const files = Array.from(e?.clipboardData?.files || []);
-      if (!files.length) return;
+      if (!files.length) {
+        this.$nextTick(() => {
+          this.scheduleComposerLinkPreview(this.text, { immediate: true });
+        });
+        return;
+      }
       e.preventDefault();
       await this.openFilesComposer(files, { forceFile: false });
     },
@@ -3521,12 +3722,24 @@ export default {
       const editingMedia = this.editingMessage && isMediaType(this.editingMessage.type);
       if (!body && !editingMedia) return;
       if (this.editingMessage) {
-        this.$emit('edit', { messageId: this.editingMessage.id, body });
+        const hasLink = !!extractFirstLink(body);
+        const noLinkPreview = hasLink ? !!this.composerLinkPreview?.suppressed : false;
+        this.$emit('edit', {
+          messageId: this.editingMessage.id,
+          body,
+          noLinkPreview,
+        });
         this.editingMessage = null;
+        this.resetComposerLinkPreview();
       } else {
         const chunks = this.splitForSend(body);
-        // One chunk → keep the plain-string payload; many → send an array.
-        this.$emit('send', chunks.length > 1 ? chunks : chunks[0]);
+        const suppressPreview = !!(this.composerLinkPreview?.suppressed && extractFirstLink(body));
+        const toSend = suppressPreview
+          ? chunks.map((c) => ({ body: c, meta: { no_link_preview: true } }))
+          : chunks;
+        // One chunk → keep the plain-string/object payload; many → send an array.
+        this.$emit('send', toSend.length > 1 ? toSend : toSend[0]);
+        this.resetComposerLinkPreview();
         // Our own send should always snap to the latest message.
         this.atBottom = true;
       }
@@ -3784,7 +3997,16 @@ export default {
           width: probed.width,
           height: probed.height,
           items: [],
+          initialCaption: this.editingMessage ? (this.text || '') : '',
+          editMessageId: this.editingMessage ? this.editingMessage.id : null,
+          editNoLinkPreview: !!(this.editingMessage && this.composerLinkPreview?.suppressed && extractFirstLink(this.text || '')),
         };
+        if (this.editingMessage) {
+          this.editingMessage = null;
+          this.text = '';
+          this.resetComposerLinkPreview();
+          this.$nextTick(() => this.autoResize());
+        }
         return;
       }
 
@@ -3806,7 +4028,7 @@ export default {
       // Gallery / mixed drop path
       await this.openFilesComposer(list, { forceFile: false });
     },
-    async openFilesComposer(fileList, { forceFile = false, forceVideo = false } = {}) {
+    async openFilesComposer(fileList, { forceFile = false, forceVideo = false, initialCaption: optsInitialCaption = null, editMessageId: optsEditId = null } = {}) {
       const list = Array.from(fileList || []).filter(Boolean);
       if (!list.length) return;
 
@@ -3851,6 +4073,20 @@ export default {
       }
       if (!finalItems.length) return;
 
+      const editCtx = optsEditId ? {
+        initialCaption: optsInitialCaption != null ? optsInitialCaption : (this.text || ''),
+        editMessageId: optsEditId,
+        editNoLinkPreview: !!(this.composerLinkPreview?.suppressed && extractFirstLink(this.text || '')),
+      } : (this.editingMessage ? {
+        initialCaption: this.text || '',
+        editMessageId: this.editingMessage.id,
+        editNoLinkPreview: !!(this.composerLinkPreview?.suppressed && extractFirstLink(this.text || '')),
+      } : {
+        initialCaption: '',
+        editMessageId: null,
+        editNoLinkPreview: false,
+      });
+
       // Single audio from mixed drop → compact audio sheet with cover probe.
       if (finalItems.length === 1 && finalItems[0].type === 'audio' && !forceFile) {
         const it = finalItems[0];
@@ -3869,11 +4105,18 @@ export default {
           width: it.width,
           height: it.height,
           items: [],
+          ...editCtx,
         };
+        if (editCtx.editMessageId) {
+          this.editingMessage = null;
+          this.text = '';
+          this.resetComposerLinkPreview();
+          this.$nextTick(() => this.autoResize());
+        }
         return;
       }
 
-      if (finalItems.length === 1) {
+      if (finalItems.length === 1 || editCtx.editMessageId) {
         const it = finalItems[0];
         this.mediaCompose = {
           open: true,
@@ -3888,7 +4131,14 @@ export default {
           width: it.width,
           height: it.height,
           items: [],
+          ...editCtx,
         };
+        if (editCtx.editMessageId) {
+          this.editingMessage = null;
+          this.text = '';
+          this.resetComposerLinkPreview();
+          this.$nextTick(() => this.autoResize());
+        }
         return;
       }
 
@@ -3921,6 +4171,9 @@ export default {
         width: null,
         height: null,
         items: [],
+        initialCaption: '',
+        editMessageId: null,
+        editNoLinkPreview: false,
       };
     },
     closeMediaCompose() {
@@ -3945,11 +4198,35 @@ export default {
         const ext = (data.coverBlob.type || '').includes('png') ? 'png' : 'jpg';
         coverFile = new File([data.coverBlob], `cover.${ext}`, { type: data.coverBlob.type || 'image/jpeg' });
       }
+      const caption = sheet.caption || data.caption || '';
+      if (data.editMessageId) {
+        this.$emit('edit-media', {
+          messageId: data.editMessageId,
+          file: data.file,
+          type: data.type,
+          caption,
+          duration: data.duration,
+          width: data.width,
+          height: data.height,
+          coverFile,
+          localUrl: data.previewUrl || this.mediaCompose.previewUrl,
+          localCover: data.coverUrl || this.mediaCompose.coverUrl || null,
+          silent: !!sheet.silent,
+          animation: !!sheet.animation,
+          noLinkPreview: !!data.editNoLinkPreview,
+        });
+        this.editingMessage = null;
+        this.text = '';
+        this.resetComposerLinkPreview();
+        this.mediaCompose = this.emptyMediaCompose();
+        this.$nextTick(() => this.autoResize());
+        return;
+      }
       this.pulseUploadActivity(data.type);
       this.$emit('send-media', {
         file: data.file,
         type: data.type,
-        caption: sheet.caption || data.caption || '',
+        caption,
         duration: data.duration,
         width: data.width,
         height: data.height,
@@ -5148,7 +5425,24 @@ export default {
       this.messengerStore.setReply(null);
       this.messengerStore.clearPendingForward();
       this.editingMessage = message;
-      this.text = message.body || '';
+      const bodyText = message.body || '';
+      const initialHref = extractFirstLink(bodyText);
+      if (message?.meta?.no_link_preview && initialHref) {
+        this.composerLinkPreview = {
+          href: initialHref,
+          preview: null,
+          suppressed: true,
+          suppressedHref: initialHref,
+          menuOpen: false,
+          menuStyle: {},
+        };
+      } else {
+        this.resetComposerLinkPreview();
+      }
+      this.text = bodyText;
+      if (!message?.meta?.no_link_preview && initialHref) {
+        this.scheduleComposerLinkPreview(bodyText);
+      }
       this.$nextTick(() => {
         this.scheduleComposerFocus({ openKeyboard: true });
         this.autoResize();
@@ -5191,6 +5485,8 @@ export default {
     cancelEdit() {
       this.editingMessage = null;
       this.text = '';
+      this.resetComposerLinkPreview();
+      this.$nextTick(() => this.autoResize());
       this.focusInput(false);
     },
     onInput() {
@@ -5509,20 +5805,32 @@ export default {
     // parent's back-button handler can treat the chat as "not at root".
     hasOverlay() {
       return this.msgMenu.visible
+        || this.linkMenu.visible
+        || this.composerLinkPreview.menuOpen
         || this.inputMenu.visible
         || this.showMenu
         || this.callMenuOpen
         || this.forwardMenuOpen
+        || this.emojiHoverOpen
         || !!this.pendingForward
         || this.searchMode
+        || this.selectionMode
         || this.pinnedSheetOpen
         || this.pinChoice.open
+        || this.unpinAllConfirmOpen
         || this.attachSheet.open
         || this.mediaCompose.open
         || this.mediaViewer.open
         || this.locationSheet.open
+        || this.locationDenied.open
+        || this.cameraSheet.open
+        || this.stickerPackSheet.open
+        || this.stickerComposer.open
+        || this.stickerSettingsOpen
         || this.voiceRecording
         || this.emojiOpen
+        || this.pendingKeyboardInset
+        || this.surfaceTransition
         || this.emojiSidebarOpen;
     },
     enterSearchMode() {
@@ -5756,6 +6064,13 @@ export default {
         const inWrap = wrap && wrap.contains(e.target);
         const inMenu = menu && menu.contains(e.target);
         if (!inWrap && !inMenu) this.forwardMenuOpen = false;
+      }
+      if (this.composerLinkPreview.menuOpen) {
+        const lWrap = this.$refs.linkPreviewMenuWrap;
+        const lPanel = this.$refs.linkPreviewMenuPanel;
+        if (!(lWrap && lWrap.contains(e.target)) && !(lPanel && lPanel.contains(e.target))) {
+          this.composerLinkPreview.menuOpen = false;
+        }
       }
       if (this.callMenuOpen) {
         const cWrap = this.$refs.callMenuWrap;
@@ -6046,6 +6361,14 @@ export default {
         // Stale transition (dismiss / opposite toggle / conversation change).
         if (expected !== this._composerSurfaceGen) return;
         if (!this.pendingKeyboardInset || this.surfaceTransition !== 'to-keyboard') return;
+        // If input holds focus for typing (e.g. floating/hardware KB or no viewport shrink),
+        // complete the transition instead of yanking back to the emoji panel.
+        if (this.$refs.input && document.activeElement === this.$refs.input && this.composerInputMode === 'text') {
+          this.pendingKeyboardInset = false;
+          this.surfaceTransition = null;
+          this.emitAccessoryState();
+          return;
+        }
         // Soft keyboard never rose (focus blocked / slow). Restore the last
         // panel at the same height instead of collapsing the chat.
         this.pendingKeyboardInset = false;
@@ -6711,11 +7034,146 @@ export default {
         }
       });
     },
+    openLinkMenu({ event, href, label, message = null }) {
+      if (!href) return;
+      this.closeInputMenu();
+      this.msgMenu.visible = false;
+      const x = Number(event?.clientX);
+      const y = Number(event?.clientY);
+      this.linkMenu = {
+        visible: true,
+        x: Number.isFinite(x) ? x : Math.round(window.innerWidth / 2),
+        y: Number.isFinite(y) ? y : Math.round(window.innerHeight / 2),
+        href,
+        label: label || href,
+        message,
+      };
+    },
+    closeLinkMenu() {
+      this.linkMenu.visible = false;
+    },
+    scheduleComposerLinkPreview(val, { immediate = false } = {}) {
+      if (this.composerLinkTimer) {
+        clearTimeout(this.composerLinkTimer);
+        this.composerLinkTimer = null;
+      }
+      const href = extractFirstLink(val || '');
+      if (!href || !/^https?:\/\//i.test(href)) {
+        this.resetComposerLinkPreview();
+        return;
+      }
+      if (this.composerLinkPreview.suppressed && this.composerLinkPreview.suppressedHref === href) {
+        return;
+      }
+      if (this.composerLinkPreview.href === href && this.composerLinkPreview.preview) {
+        return;
+      }
+      if (this.composerLinkPreview.href && this.composerLinkPreview.href !== href) {
+        this.composerLinkPreview.preview = null;
+      }
+      if (immediate) {
+        this.loadComposerLinkPreview(href);
+        return;
+      }
+      this.composerLinkTimer = setTimeout(() => {
+        this.loadComposerLinkPreview(href);
+      }, 350);
+    },
+    async loadComposerLinkPreview(href) {
+      if (!href) return;
+      this.composerLinkPreview.href = href;
+      this.composerLinkPreview.suppressed = false;
+      this.composerLinkImgFailed = false;
+      this.composerLinkFavFailed = false;
+      try {
+        const preview = await fetchLinkPreview(href);
+        if (extractFirstLink(this.text || '') !== href) return;
+        if (this.composerLinkPreview.suppressed && this.composerLinkPreview.suppressedHref === href) return;
+        this.composerLinkPreview.preview = preview || null;
+      } catch (e) {
+        if (this.composerLinkPreview.href === href) {
+          this.composerLinkPreview.preview = null;
+        }
+      }
+    },
+    suppressComposerLinkPreview() {
+      const href = this.composerLinkPreview?.href || extractFirstLink(this.text || '');
+      this.composerLinkPreview = {
+        href,
+        preview: null,
+        suppressed: true,
+        suppressedHref: href,
+        menuOpen: false,
+        menuStyle: {},
+      };
+    },
+    resetComposerLinkPreview() {
+      if (this.composerLinkTimer) {
+        clearTimeout(this.composerLinkTimer);
+        this.composerLinkTimer = null;
+      }
+      this.composerLinkPreview = {
+        href: '',
+        preview: null,
+        suppressed: false,
+        suppressedHref: '',
+        menuOpen: false,
+        menuStyle: {},
+      };
+      this.composerLinkImgFailed = false;
+      this.composerLinkFavFailed = false;
+    },
+    toggleComposerLinkMenu() {
+      if (this.composerLinkPreview.menuOpen) {
+        this.composerLinkPreview.menuOpen = false;
+        return;
+      }
+      this.positionComposerLinkMenu();
+      this.composerLinkPreview.menuOpen = true;
+      this.$nextTick(() => {
+        this.positionComposerLinkMenu();
+        requestAnimationFrame(() => this.positionComposerLinkMenu());
+      });
+    },
+    positionComposerLinkMenu() {
+      const btn = this.$refs.linkPreviewMenuBtn;
+      if (!btn || typeof btn.getBoundingClientRect !== 'function') return;
+      const r = btn.getBoundingClientRect();
+      const vw = window.innerWidth || 360;
+      const panelW = 196;
+      const pad = 12;
+      const left = Math.min(Math.max(r.left, pad), Math.max(pad, vw - panelW - pad));
+      const bottom = Math.max(pad, (window.innerHeight || 640) - r.top + 6);
+      this.composerLinkPreview.menuStyle = {
+        left: `${Math.round(left)}px`,
+        bottom: `${Math.round(bottom)}px`,
+        zIndex: 2000000220,
+      };
+    },
+    onLinkMenuSelect(item) {
+      const href = this.linkMenu?.href;
+      const msg = this.linkMenu?.message;
+      if (!href) return;
+      if (item.value === 'open') {
+        const info = classifyMessageHref(href);
+        if (info.kind === 'invite' || info.kind === 'community') {
+          this.$emit('open-link', info);
+        } else if (info.kind === 'internal') {
+          this.$router.push(info.href).catch(() => {
+            window.location.assign(info.href);
+          });
+        } else {
+          const win = window.open(info.href, '_blank', 'noopener,noreferrer');
+          if (win) win.opener = null;
+        }
+      } else if (item.value === 'copy-link') {
+        this.copyText(href);
+      } else if (item.value === 'reply' && msg) {
+        this.onReply(msg);
+      }
+    },
     openMsgMenu({ event, message, albumMessageIds = null, albumMessages = null }) {
-      // Keyboard / emoji / GIF / sticker panel: first tap only dismisses.
-      if (this.consumeChatAccessoryTap()) return;
-      // Soft keyboard must dismiss before the menu paints (Telegram mobile).
-      this.blurComposer();
+      // Keep keyboard / emoji / sticker panel open & input focused (Telegram-style).
       this.closeInputMenu();
       const ids = Array.isArray(albumMessageIds) ? albumMessageIds.filter(Boolean) : null;
       const x = Number(event?.clientX);
@@ -6739,6 +7197,10 @@ export default {
         this.pinnedSheetOpen = false;
       }
       if (item.value === 'reply') this.onReply(m);
+      else if (item.value === 'call-again') {
+        const callData = parseCallLogData(m);
+        this.startCall(callData?.call_type === 'video' ? 'video' : 'audio');
+      }
       else if (item.value === 'copy') {
         const text = this.formatMessageForCopy(m);
         if (text) this.copyText(text);
@@ -6827,24 +7289,43 @@ export default {
       this.messengerStore.setSelectionMode(true);
       list.forEach((id) => this.messengerStore.toggleSelect(id));
     },
+    onHeaderBack() {
+      if (this.handleBack()) return;
+      this.$emit('back');
+    },
     // Close transient overlays on a back-button press. Returns true if one was open.
     handleBack() {
-      // Message context menu first (OS back should dismiss it immediately).
+      // Highest priority: blocking modals / confirm dialogs / media sheets.
+      if (this.unpinAllConfirmOpen) { this.unpinAllConfirmOpen = false; return true; }
+      if (this.locationDenied.open) { this.locationDenied.open = false; return true; }
+      if (this.cameraSheet.open) { this.closeCameraSheet(); return true; }
+      if (this.stickerComposer.open) { this.stickerComposer.open = false; return true; }
+      if (this.stickerSettingsOpen) { this.stickerSettingsOpen = false; return true; }
+      if (this.stickerPackSheet.open) { this.closeStickerPackSheet(); return true; }
+      if (this.mediaViewer.open) {
+        if (this.$refs.mediaViewerOverlay?.handleBack?.()) return true;
+        this.closeMediaViewer();
+        return true;
+      }
+      if (this.pinChoice.open) { this.cancelPin(); return true; }
+      // Media editor / attach / location pickers must close before leaving the chat.
+      if (this.mediaCompose.open) { this.closeMediaCompose(); return true; }
+      if (this.attachSheet.open) { this.attachSheet.open = false; return true; }
+      if (this.locationSheet.open) { this.locationSheet.open = false; return true; }
+      // Context menus and dropdown popups.
+      if (this.linkMenu.visible) { this.closeLinkMenu(); return true; }
+      if (this.composerLinkPreview.menuOpen) { this.composerLinkPreview.menuOpen = false; return true; }
       if (this.msgMenu.visible) { this.msgMenu.visible = false; return true; }
       if (this.inputMenu.visible) { this.closeInputMenu(); return true; }
       if (this.showMenu) { this.showMenu = false; return true; }
       if (this.callMenuOpen) { this.callMenuOpen = false; return true; }
       if (this.forwardMenuOpen) { this.forwardMenuOpen = false; return true; }
-      if (this.pendingForward) { this.cancelPendingForward(); return true; }
+      if (this.emojiHoverOpen) { this.emojiHoverOpen = false; return true; }
+      // In-chat panels and modes.
+      if (this.pinnedSheetOpen) { this.pinnedSheetOpen = false; return true; }
       if (this.searchMode) { this.exitSearchMode(); return true; }
       if (this.selectionMode) { this.exitSelection(); return true; }
-      if (this.pinChoice.open) { this.cancelPin(); return true; }
-      // Media editor / attach must close before leaving the chat.
-      if (this.mediaCompose.open) { this.closeMediaCompose(); return true; }
-      if (this.attachSheet.open) { this.attachSheet.open = false; return true; }
-      if (this.mediaViewer.open) { this.closeMediaViewer(); return true; }
-      if (this.locationSheet.open) { this.locationSheet.open = false; return true; }
-      if (this.pinnedSheetOpen) { this.pinnedSheetOpen = false; return true; }
+      if (this.pendingForward) { this.cancelPendingForward(); return true; }
       if (this.voiceRecording) {
         try { this.cancelVoiceRecord?.(); } catch (e) { /* noop */ }
         return true;
@@ -7150,13 +7631,62 @@ export default {
       this.msgMenu.visible = false;
       this.scheduleComposerFocus({ openKeyboard: false });
     },
+    openEditMediaPicker() {
+      if (!this.editingMessage) return;
+      this.attachSheet = { open: true, editMediaMode: true };
+    },
+    async openCurrentMediaEditor() {
+      const msg = this.editingMessage;
+      if (!msg || !isMediaType(msg.type)) return;
+      const localUrl = msg.meta?.local_url || '';
+      const remoteUrl = msg.meta?.url || msg.meta?.media_url || '';
+      if (!localUrl && !remoteUrl) {
+        this.openEditMediaPicker();
+        return;
+      }
+      try {
+        let src = '';
+        if (localUrl && localUrl.startsWith('blob:')) {
+          src = localUrl;
+        } else {
+          const targetUrl = remoteUrl || localUrl;
+          const cached = await getCachedBlobUrl(targetUrl, msg).catch(() => null);
+          if (cached) {
+            src = cached;
+          } else {
+            const dl = await downloadMedia(targetUrl, { message: msg, waitForComplete: true });
+            src = dl?.blobUrl || resolveRenderableAssetUrl(targetUrl) || targetUrl;
+          }
+        }
+        if (!src) throw new Error('no-media-src');
+        const res = await fetch(src, src.startsWith('blob:') ? undefined : { credentials: 'include' });
+        if (!res.ok) throw new Error('fetch-failed');
+        const blob = await res.blob();
+        if (!blob || !blob.size) throw new Error('empty-blob');
+        const fallbackMime = msg.type === 'video' ? 'video/mp4' : 'image/jpeg';
+        const mime = (blob.type && blob.type !== 'application/octet-stream')
+          ? blob.type
+          : (msg.meta?.mime && msg.meta.mime !== 'application/octet-stream' ? msg.meta.mime : fallbackMime);
+        const fallbackExt = msg.type === 'video' ? 'mp4' : (mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg');
+        const rawName = msg.meta?.name || `media.${fallbackExt}`;
+        const name = /\.[a-z0-9]+$/i.test(rawName) ? rawName : `${rawName}.${fallbackExt}`;
+        const file = new File([blob], name, { type: mime });
+        await this.openFilesComposer([file], {
+          forceFile: false,
+          initialCaption: this.text || '',
+          editMessageId: msg.id,
+        });
+      } catch (e) {
+        this.openEditMediaPicker();
+      }
+    },
     onAttachSheetClose() {
-      this.attachSheet.open = false;
+      this.attachSheet = { open: false, editMediaMode: false };
       this.scheduleComposerFocus({ openKeyboard: false });
     },
     onChatSurfacePointerDown(e) {
       this._accScrollGesture = false;
-      if (this.isChatChromeTarget(e?.target)) {
+      if (this.isChatChromeTarget(e?.target) || this.isMessageBubbleTarget(e?.target)) {
         this._accPtr = null;
         return;
       }
@@ -7186,8 +7716,12 @@ export default {
         this._accScrollGesture = true;
         return;
       }
-      if (this.isChatChromeTarget(e?.target)) return;
+      if (this.isChatChromeTarget(e?.target) || this.isMessageBubbleTarget(e?.target)) return;
       this.consumeChatAccessoryTap();
+    },
+    isMessageBubbleTarget(t) {
+      if (!t || typeof t.closest !== 'function') return false;
+      return !!t.closest('[data-msg-bubble], .msg-album, .sticker-msg');
     },
     isChatChromeTarget(t) {
       if (!t || typeof t.closest !== 'function') return false;
@@ -7231,6 +7765,10 @@ export default {
     },
     onChatSurfaceClick(e) {
       if (this.isChatChromeTarget(e?.target)) return;
+      // Tapping a message bubble (to open its context menu or act on it) must NOT
+      // dismiss the open keyboard / emoji / sticker panel; only empty-space taps do.
+      if (this.msgMenu?.visible) return;
+      if (this.isMessageBubbleTarget(e?.target)) return;
       if (this.consumeChatAccessoryTap()) {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
@@ -7448,9 +7986,7 @@ export default {
       });
     },
     isCallLogMessage(m) {
-      if (!m) return false;
-      if (m.meta?.event === 'call_log') return true;
-      return m.type === 'system' && typeof m.body === 'string' && m.body.includes('"call_log"');
+      return checkCallLogMessage(m);
     },
     systemParts(message) {
       if (message?.system_kind === 'cleared') {

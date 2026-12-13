@@ -245,7 +245,10 @@
             </svg>
           </button>
         </div>
-        <div class="messenger-emoji-picker__grid flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <div
+          class="messenger-emoji-picker__grid flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain"
+          @scroll.passive="onStickerScroll"
+        >
           <div class="messenger-emoji-picker__sticker-cells">
             <button
               v-if="packViewCanAdd"
@@ -366,6 +369,7 @@
         <div
           ref="stickerGrid"
           class="messenger-emoji-picker__grid flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain"
+          @scroll.passive="onStickerScroll"
         >
           <section
             v-for="sec in stickerSections"
@@ -558,51 +562,53 @@
     </div>
 
     <!-- Bottom glass dock: floats over content (Telegram) — width hug, centered -->
-    <div v-else class="messenger-emoji-picker__dock">
-      <button
-        v-if="mode === 'stickers'"
-        type="button"
-        class="messenger-emoji-picker__settings-pill"
-        :title="settingsLabel"
-        :aria-label="settingsLabel"
-        @pointerdown.prevent
-        @click.stop.prevent="openStickerSettings"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12.22 2h-.44a2 2 0 00-2 2v.18a2 2 0 01-1 1.73l-.43.25a2 2 0 01-2 0l-.15-.08a2 2 0 00-2.73.73l-.22.38a2 2 0 00.73 2.73l.15.1a2 2 0 011 1.72v.51a2 2 0 01-1 1.74l-.15.09a2 2 0 00-.73 2.73l.22.38a2 2 0 002.73.73l.15-.08a2 2 0 012 0l.43.25a2 2 0 011 1.73V20a2 2 0 002 2h.44a2 2 0 002-2v-.18a2 2 0 011-1.73l.43-.25a2 2 0 012 0l.15.08a2 2 0 002.73-.73l.22-.39a2 2 0 00-.73-2.73l-.15-.08a2 2 0 01-1-1.74v-.5a2 2 0 011-1.74l.15-.09a2 2 0 00.73-2.73l-.22-.38a2 2 0 00-2.73-.73l-.15.08a2 2 0 01-2 0l-.43-.25a2 2 0 01-1-1.73V4a2 2 0 00-2-2z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-      </button>
-      <div class="messenger-emoji-picker__mode-pill" role="tablist">
+    <transition v-else name="dock-pop">
+      <div v-show="dockVisible" class="messenger-emoji-picker__dock">
         <button
-          v-for="m in modes"
-          :key="m.id"
+          v-if="mode === 'stickers'"
           type="button"
-          role="tab"
-          class="messenger-emoji-picker__mode-chip"
-          :class="{ 'is-active': mode === m.id }"
-          :aria-selected="mode === m.id"
+          class="messenger-emoji-picker__settings-pill"
+          :title="settingsLabel"
+          :aria-label="settingsLabel"
           @pointerdown.prevent
-          @click.stop.prevent="setMode(m.id)"
+          @click.stop.prevent="openStickerSettings"
         >
-          {{ m.label }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.22 2h-.44a2 2 0 00-2 2v.18a2 2 0 01-1 1.73l-.43.25a2 2 0 01-2 0l-.15-.08a2 2 0 00-2.73.73l-.22.38a2 2 0 00.73 2.73l.15.1a2 2 0 011 1.72v.51a2 2 0 01-1 1.74l-.15.09a2 2 0 00-.73 2.73l.22.38a2 2 0 002.73.73l.15-.08a2 2 0 012 0l.43.25a2 2 0 011 1.73V20a2 2 0 002 2h.44a2 2 0 002-2v-.18a2 2 0 011-1.73l.43-.25a2 2 0 012 0l.15.08a2 2 0 002.73-.73l.22-.39a2 2 0 00-.73-2.73l-.15-.08a2 2 0 01-1-1.74v-.5a2 2 0 011-1.74l.15-.09a2 2 0 00.73-2.73l-.22-.38a2 2 0 00-2.73-.73l-.15.08a2 2 0 01-2 0l-.43-.25a2 2 0 01-1-1.73V4a2 2 0 00-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+        <div class="messenger-emoji-picker__mode-pill" role="tablist">
+          <button
+            v-for="m in modes"
+            :key="m.id"
+            type="button"
+            role="tab"
+            class="messenger-emoji-picker__mode-chip"
+            :class="{ 'is-active': mode === m.id }"
+            :aria-selected="mode === m.id"
+            @pointerdown.prevent
+            @click.stop.prevent="setMode(m.id)"
+          >
+            {{ m.label }}
+          </button>
+        </div>
+        <button
+          v-if="mode === 'emoji'"
+          type="button"
+          class="messenger-emoji-picker__backspace-pill"
+          :title="backspaceLabel"
+          :aria-label="backspaceLabel"
+          @pointerdown.stop.prevent="onBackspaceDown"
+          @pointerup.stop.prevent="onBackspaceUp"
+          @pointerleave="onBackspaceLeave"
+          @pointercancel="onBackspaceCancel"
+          @contextmenu.prevent
+        >
+          <SolarIcon name="backspace" />
         </button>
       </div>
-      <button
-        v-if="mode === 'emoji'"
-        type="button"
-        class="messenger-emoji-picker__backspace-pill"
-        :title="backspaceLabel"
-        :aria-label="backspaceLabel"
-        @pointerdown.stop.prevent="onBackspaceDown"
-        @pointerup.stop.prevent="onBackspaceUp"
-        @pointerleave="onBackspaceLeave"
-        @pointercancel="onBackspaceCancel"
-        @contextmenu.prevent
-      >
-        <SolarIcon name="backspace" />
-      </button>
-    </div>
+    </transition>
 
     <StickerSettingsSheet
       :open="stickerSettingsOpen"
@@ -744,6 +750,8 @@ export default {
         stickers: mode === 'stickers',
       },
       activeCategory: 'Smileys',
+      dockVisible: true,
+      dockLastScrollTop: 0,
       recentEmojis: [],
       /** How many emoji categories are currently in the DOM. */
       emojiRevealCount: EMOJI_REVEAL_INITIAL,
@@ -1173,6 +1181,8 @@ export default {
       this.saveModeScroll();
       this.mountedModes[id] = true;
       this.mode = id;
+      this.dockVisible = true;
+      this.dockLastScrollTop = 0;
       this.packViewId = null;
       this.closeHoldOverlay();
       if (id === 'gif') this.loadGifs();
@@ -1263,8 +1273,25 @@ export default {
         /* noop */
       }
     },
-    onEmojiScroll() {
-      /* IntersectionObserver handles active category */
+    updateDockOnScroll(e) {
+      const el = e?.target;
+      if (!el) return;
+      const st = el.scrollTop;
+      const noScroll = el.scrollHeight <= el.clientHeight + 4;
+      if (noScroll || st <= 0) {
+        this.dockVisible = true;
+      } else if (st > this.dockLastScrollTop + 4) {
+        this.dockVisible = false;
+      } else if (st < this.dockLastScrollTop - 4) {
+        this.dockVisible = true;
+      }
+      this.dockLastScrollTop = st;
+    },
+    onEmojiScroll(e) {
+      this.updateDockOnScroll(e);
+    },
+    onStickerScroll(e) {
+      this.updateDockOnScroll(e);
     },
     loadRecent() {
       try {
@@ -1460,6 +1487,7 @@ export default {
       }
     },
     onGifScroll(e) {
+      this.updateDockOnScroll(e);
       const el = e?.target;
       if (!el || this.gifLoadingMore || this.gifBooting) return;
       if (el.scrollTop + el.clientHeight < el.scrollHeight - 80) return;
@@ -2053,6 +2081,16 @@ export default {
   margin: 0;
   pointer-events: none;
   background: transparent;
+}
+.dock-pop-enter-active,
+.dock-pop-leave-active {
+  transition: opacity var(--tg-dur-normal, 200ms) ease,
+    transform var(--tg-dur-normal, 200ms) var(--tg-ease-spring, cubic-bezier(0.34, 1.3, 0.64, 1));
+}
+.dock-pop-enter-from,
+.dock-pop-leave-to {
+  opacity: 0;
+  transform: translateX(-50%) scale(0.72) translateY(8px);
 }
 .messenger-emoji-picker__mode-pill,
 .messenger-emoji-picker__backspace-pill,

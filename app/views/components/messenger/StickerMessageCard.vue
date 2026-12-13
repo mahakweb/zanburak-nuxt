@@ -1,10 +1,13 @@
 <template>
-  <button
-    type="button"
+  <div
+    role="button"
+    tabindex="0"
     class="sticker-msg"
     :class="{ 'is-mine': isMine, 'is-loading': !isGreetingSticker && !ready }"
     :aria-label="$t('messenger.panelStickers')"
-    @click.stop="onTap"
+    @touchstart.passive="onStickerTouchStart"
+    @click="onTap"
+    @keydown.enter.prevent="onTap"
     @contextmenu.prevent="onContextMenu"
   >
     <GreetingStickerArt
@@ -30,8 +33,7 @@
     <div v-if="isUploading" class="sticker-msg__upload">
       <UploadProgressRing size="sm" :percent="uploadPercent" />
     </div>
-    <div v-else-if="message.failed" class="sticker-msg__failed" :title="$t('messenger.sendError')">!</div>
-  </button>
+  </div>
 </template>
 
 <script>
@@ -64,6 +66,7 @@ export default {
     message: { type: Object, required: true },
     isMine: { type: Boolean, default: false },
     autoUnlock: { type: Boolean, default: true },
+    selectionMode: { type: Boolean, default: false },
   },
   emits: ['open-pack', 'open-menu', 'cancel-upload'],
   data() {
@@ -72,6 +75,7 @@ export default {
       ready: false,
       objectUrl: null,
       loadToken: 0,
+      lastTouchAt: 0,
     };
   },
   computed: {
@@ -133,8 +137,11 @@ export default {
     this.revoke();
   },
   methods: {
+    onStickerTouchStart() {
+      this.lastTouchAt = Date.now();
+    },
     onContextMenu(event) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
+      if (this.selectionMode) return;
       this.$emit('open-menu', { event, message: this.message });
     },
     revoke() {
@@ -269,7 +276,15 @@ export default {
       this.ready = false;
       this.displaySrc = null;
     },
-    onTap() {
+    onTap(event) {
+      if (this.selectionMode) return;
+      // On mobile / touch, tapping a sticker opens the message context menu
+      // (handled by MessageBubble.onTouchEnd), not the add-sticker-pack modal.
+      const isTouch = event?.pointerType === 'touch'
+        || (Date.now() - (this.lastTouchAt || 0) < 900)
+        || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      if (isTouch) return;
+      if (event) event.stopPropagation();
       if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       this.$emit('open-pack', {
         packId: this.meta.sticker_pack_id || null,
@@ -335,21 +350,6 @@ export default {
   justify-content: center;
   background: rgba(0, 0, 0, 0.18);
   border-radius: 12px;
-}
-.sticker-msg__failed {
-  position: absolute;
-  top: 6px;
-  inset-inline-end: 6px;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: #ef4444;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.45);
 }
 
 @keyframes sticker-skel {

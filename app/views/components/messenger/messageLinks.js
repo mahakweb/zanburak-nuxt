@@ -7,22 +7,50 @@ import { messengerOrigin, parseJoinTarget } from './inviteLinks';
  * Match http(s), www., app /messenger/join|@ paths, and bare domains
  * (e.g. example.com/path) when they appear alone or mixed with other text.
  */
-const URL_PATTERN = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|\/messenger\/(?:join\/[^\s<>"']+|@[^\s<>"']+)|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24})(?::\d{2,5})?(?:\/[^\s<>"']*)?/gi;
+const URL_PATTERN = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|\/messenger\/(?:join\/[^\s<>"']+|@[^\s<>"']+)|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24})(?::\d{2,5})?(?:[\/?#][^\s<>"']*)?/gi;
 
-const TRAILING_PUNCT = /[)\].,;:!?،؛»"'…]+$/;
+const TRAILING_PUNCT = /[.,;:!?،؛»"'…]+$/;
+
+const NON_WEB_FILE_EXT = new Set([
+  'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico', 'avif',
+  'mp4', 'mov', 'avi', 'mkv', 'webm', 'mp3', 'ogg', 'wav', 'm4a', 'flac',
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'rtf',
+  'zip', 'rar', '7z', 'tar', 'gz', 'apk', 'exe', 'dmg', 'iso',
+  'js', 'mjs', 'cjs', 'ts', 'jsx', 'tsx', 'css', 'scss', 'html', 'json', 'xml', 'vue', 'php', 'py',
+]);
 
 /** Reject bare "words.with.dots" that are not plausible hosts (no TLD digits-only, etc.). */
 const BARE_HOST_OK = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/i;
 
 function trimTrailingPunct(raw) {
-  return String(raw || '').replace(TRAILING_PUNCT, '');
+  let s = String(raw || '').replace(TRAILING_PUNCT, '');
+  // Strip unmatched trailing ')' / ']' unless balanced inside the URL (e.g. Wikipedia).
+  while (s.endsWith(')')) {
+    const opens = (s.match(/\(/g) || []).length;
+    const closes = (s.match(/\)/g) || []).length;
+    if (closes > opens) s = s.slice(0, -1).replace(TRAILING_PUNCT, '');
+    else break;
+  }
+  while (s.endsWith(']')) {
+    const opens = (s.match(/\[/g) || []).length;
+    const closes = (s.match(/\]/g) || []).length;
+    if (closes > opens) s = s.slice(0, -1).replace(TRAILING_PUNCT, '');
+    else break;
+  }
+  return s;
 }
 
 function isPlausibleBareUrl(token) {
   const t = String(token || '');
   if (/^https?:\/\//i.test(t) || /^www\./i.test(t) || t.startsWith('/')) return true;
-  const host = t.split('/')[0].split(':')[0];
-  return BARE_HOST_OK.test(host);
+  const host = t.split('/')[0].split('?')[0].split('#')[0].split(':')[0];
+  if (!BARE_HOST_OK.test(host)) return false;
+  // Avoid false positives on bare filenames like photo.jpg or report.pdf when there is no path/query.
+  if (!t.includes('/') && !t.includes('?') && !t.includes('#')) {
+    const tld = host.split('.').pop()?.toLowerCase() || '';
+    if (NON_WEB_FILE_EXT.has(tld)) return false;
+  }
+  return true;
 }
 
 /**
@@ -61,6 +89,13 @@ export function withLinkFlag(meta, body) {
   return Object.keys(base).length ? base : null;
 }
 
+/** First detectable normalized href in body (for link previews), or ''. */
+export function extractFirstLink(body) {
+  const parts = linkifyMessageBody(body);
+  const hit = parts.find((p) => p?.type === 'link' && p.href);
+  return hit?.href || '';
+}
+
 /**
  * Split message body into [{ type: 'text', text } | { type: 'link', text, href }].
  */
@@ -75,12 +110,15 @@ export function linkifyMessageBody(body) {
   while (m) {
     const full = m[0];
     const start = m.index;
+    // Do not linkify the domain part of an email address (e.g. user@example.com).
+    const prevChar = start > 0 ? text[start - 1] : '';
+    const isEmailDomain = prevChar === '@' && !/^https?:\/\//i.test(full);
     const trimmed = trimTrailingPunct(full);
     const end = start + trimmed.length;
     if (start > last) {
       parts.push({ type: 'text', text: text.slice(last, start) });
     }
-    if (trimmed && isPlausibleBareUrl(trimmed)) {
+    if (!isEmailDomain && trimmed && isPlausibleBareUrl(trimmed)) {
       parts.push({ type: 'link', text: trimmed, href: normalizeHref(trimmed) });
     } else if (trimmed) {
       // Keep rejected bare tokens as plain text (false-positive domains).

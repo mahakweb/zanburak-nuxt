@@ -124,16 +124,19 @@
     </div>
 
     <!-- Comfortable Caption + Solar Send button -->
-    <div class="flex items-end gap-2">
+    <div
+      class="mc-sheet-caption-bar flex items-end gap-2 transition-all duration-200"
+      :class="{ 'is-caption-focused': captionFocused }"
+    >
       <textarea
         ref="captionInput"
         v-model="caption"
         v-no-autofill="'strong'"
         name="messenger-caption"
-        rows="2"
+        rows="1"
         :dir="captionDir"
         :placeholder="$t('messenger.captionPlaceholder')"
-        class="flex-1 min-w-0 min-h-[54px] max-h-32 resize-none rounded-2xl px-3.5 py-2.5 text-[14px] leading-5 bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] focus:border-[rgba(var(--tg-blue-rgb),0.55)] focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition"
+        class="mc-sheet-caption custom-scrollbar flex-1 min-w-0 min-h-[40px] max-h-[88px] resize-none rounded-2xl px-3.5 py-2 text-[14px] leading-[1.35] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] focus:border-[rgba(var(--tg-blue-rgb),0.55)] focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition"
         enterkeyhint="send"
         @focus="onCaptionFocus"
         @blur="onCaptionBlur"
@@ -141,7 +144,7 @@
       />
       <button
         type="button"
-        class="flex-shrink-0 w-11 h-11 mb-0.5 flex items-center justify-center rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] active:scale-95 transition shadow-md shadow-[rgba(var(--tg-blue-rgb),0.25)]"
+        class="flex-shrink-0 w-10 h-10 mb-0.5 flex items-center justify-center rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] active:scale-95 transition shadow-md shadow-[rgba(var(--tg-blue-rgb),0.25)]"
         :title="$t('messenger.send')"
         :aria-label="$t('messenger.send')"
         @click="onSendSimple"
@@ -622,7 +625,8 @@
             rows="1"
             :dir="captionDir"
             :placeholder="$t('messenger.captionPlaceholder')"
-            class="mc-caption w-full min-w-0 resize-none border-0 focus:outline-none max-h-24"
+            class="mc-caption custom-scrollbar w-full min-w-0 resize-none border-0 focus:outline-none max-h-[88px]"
+            :class="{ 'is-focused-mobile': captionFocused }"
             enterkeyhint="send"
             @focus="onCaptionFocus"
             @blur="onCaptionBlur"
@@ -796,6 +800,7 @@ export default {
     height: { type: Number, default: null },
     /** Multi gallery items: { id, type, file, fileName, previewUrl, size, duration, width, height } */
     items: { type: Array, default: () => [] },
+    initialCaption: { type: String, default: '' },
   },
   emits: ['close', 'send', 'send-batch'],
   data() {
@@ -1179,11 +1184,17 @@ export default {
     },
     onCaptionFocus() {
       this.captionFocused = true;
-      this.$nextTick(() => this.syncVisualViewport());
+      this.$nextTick(() => {
+        this.syncVisualViewport();
+        this.syncCaptionHeight();
+      });
     },
     onCaptionBlur() {
       this.captionFocused = false;
-      this.$nextTick(() => this.syncVisualViewport());
+      this.$nextTick(() => {
+        this.syncVisualViewport();
+        this.syncCaptionHeight();
+      });
     },
     formatDuration,
     formatBytes,
@@ -1243,7 +1254,7 @@ export default {
       this.qualityOpen = false;
     },
     resetEditor() {
-      this.caption = '';
+      this.caption = this.initialCaption || '';
       this.busy = false;
       this.exportPct = 0;
       this.busyLabel = '';
@@ -1262,6 +1273,7 @@ export default {
       this.draftItems = this.buildDraftItems();
       this.activeIndex = 0;
       this.loadActiveDraft();
+      this.$nextTick(() => this.syncCaptionHeight());
     },
     buildDraftItems() {
       if (Array.isArray(this.items) && this.items.length) {
@@ -1930,11 +1942,23 @@ export default {
     unbindTrim() {
       this.trimming = null;
     },
-    autoGrowCaption(e) {
-      const el = e?.target;
+    syncCaptionHeight() {
+      [this.$refs.captionInput, this.$refs.captionInputFs].forEach((el) => {
+        if (!el) return;
+        this.resizeCaptionEl(el);
+      });
+    },
+    resizeCaptionEl(el) {
       if (!el) return;
+      const maxH = 88;
       el.style.height = 'auto';
-      el.style.height = `${Math.min(96, el.scrollHeight)}px`;
+      const sh = el.scrollHeight || 40;
+      const nextH = Math.min(maxH, sh);
+      el.style.height = `${nextH}px`;
+      el.style.overflowY = sh > maxH ? 'auto' : 'hidden';
+    },
+    autoGrowCaption(e) {
+      this.resizeCaptionEl(e?.target);
     },
     photoOpts() {
       return this.compress ? PHOTO_QUALITY_COMPRESSED : PHOTO_QUALITY_ORIGINAL;
@@ -2439,9 +2463,40 @@ export default {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
   caret-color: var(--tg-blue-dark, #6ab2f2);
+  transition: background-color 180ms ease, backdrop-filter 180ms ease, border-color 180ms ease;
 }
 .mc-caption::placeholder {
   color: rgba(255, 255, 255, 0.32);
+}
+@media (max-width: 767px) {
+  .mc-caption.is-focused-mobile {
+    position: relative;
+    z-index: 30;
+    background: rgba(20, 26, 36, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+  }
+  .mc-sheet-caption-bar.is-caption-focused {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    padding: 6px;
+    margin: -6px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  }
+  :global(.dark) .mc-sheet-caption-bar.is-caption-focused,
+  :global(html.dark) .mc-sheet-caption-bar.is-caption-focused {
+    background: rgba(23, 33, 43, 0.58);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  }
 }
 .mc-quality-sheet {
   border-radius: 18px;

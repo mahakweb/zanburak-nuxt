@@ -360,16 +360,33 @@ export function mergeMessageMeta(prev, incoming) {
     if (prev && !String(prev).startsWith('blob:')) return prev;
     return next || prev || null;
   };
+  const mediaReplaced = !!(
+    incoming?.pending_edit === true ||
+    incoming?.pending_edit === false ||
+    (nextMeta.media_id && prevMeta.media_id && Number(nextMeta.media_id) !== Number(prevMeta.media_id)) ||
+    (nextMeta.media_uuid && prevMeta.media_uuid && nextMeta.media_uuid !== prevMeta.media_uuid) ||
+    (nextMeta.local_url && prevMeta.local_url && nextMeta.local_url !== prevMeta.local_url)
+  );
   return {
     ...prevMeta,
     ...nextMeta,
-    // Always keep local blob previews until a durable URL is painted — losing
-    // these blanks the bubble when the next send re-renders the list.
-    local_url: prevMeta.local_url || nextMeta.local_url || null,
-    local_cover: prevMeta.local_cover || nextMeta.local_cover || null,
-    cover_url: nextMeta.cover_url || prevMeta.cover_url || null,
-    url: pickUrl(nextMeta.url, prevMeta.url),
-    thumb_url: nextMeta.thumb_url || prevMeta.thumb_url || null,
+    // Always keep local blob previews until a durable URL is painted — unless
+    // the message's media was explicitly replaced/edited.
+    local_url: mediaReplaced
+      ? (nextMeta.local_url ?? prevMeta.local_url ?? null)
+      : (prevMeta.local_url || nextMeta.local_url || null),
+    local_cover: mediaReplaced
+      ? (nextMeta.local_cover ?? prevMeta.local_cover ?? null)
+      : (prevMeta.local_cover || nextMeta.local_cover || null),
+    cover_url: incoming?.pending_edit
+      ? (nextMeta.cover_url || null)
+      : (nextMeta.cover_url || prevMeta.cover_url || null),
+    url: incoming?.pending_edit
+      ? (nextMeta.url || nextMeta.local_url || null)
+      : pickUrl(nextMeta.url, prevMeta.url),
+    thumb_url: incoming?.pending_edit
+      ? (nextMeta.thumb_url || null)
+      : (nextMeta.thumb_url || (mediaReplaced ? null : prevMeta.thumb_url || null)),
     width: nextMeta.width || prevMeta.width || null,
     height: nextMeta.height || prevMeta.height || null,
     duration: nextMeta.duration || prevMeta.duration || null,
@@ -378,12 +395,12 @@ export function mergeMessageMeta(prev, incoming) {
     album_count: nextMeta.album_count ?? prevMeta.album_count ?? null,
     // E2E restores real mime/name from the envelope — don't let server
     // application/octet-stream wipe them on echo / list reconcile.
-    mime: (prevMeta.encrypted || nextMeta.encrypted)
+    mime: (prevMeta.encrypted || nextMeta.encrypted) && !mediaReplaced
       ? (prevMeta.mime && prevMeta.mime !== 'application/octet-stream'
         ? prevMeta.mime
         : (nextMeta.mime || prevMeta.mime || null))
       : (nextMeta.mime || prevMeta.mime || null),
-    name: (prevMeta.encrypted || nextMeta.encrypted)
+    name: (prevMeta.encrypted || nextMeta.encrypted) && !mediaReplaced
       ? (prevMeta.name || nextMeta.name || null)
       : (nextMeta.name || prevMeta.name || null),
     encrypted: !!(nextMeta.encrypted || prevMeta.encrypted),

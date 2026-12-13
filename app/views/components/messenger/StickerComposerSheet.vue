@@ -1,7 +1,7 @@
 <template>
   <teleport to="body">
     <transition name="stk-sheet">
-      <div v-if="open" class="stk-root fixed inset-0 z-[2000000400] flex items-end justify-center" @click.self="close">
+      <div v-if="open" class="stk-root fixed inset-0 z-[2000000400] flex items-end justify-center md:px-4 md:pb-5" @click.self="close">
         <section class="stk-sheet" role="dialog" aria-modal="true" @click.stop>
           <div class="stk-handle" />
           <header class="stk-header">
@@ -647,41 +647,63 @@ export default {
 </script>
 
 <style scoped>
-.stk-root{background:rgba(3,10,18,.56);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.stk-root{background:rgba(3,10,18,.48);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .stk-sheet {
-  --stk-bg: rgba(255, 255, 255, 0.92);
+  --stk-bg: rgba(255, 255, 255, 0.78);
   --stk-border: rgba(15, 23, 42, 0.08);
-  --stk-fg: #111827;
+  --stk-fg: #0f172a;
   --stk-muted: #64748b;
-  --stk-surface: rgba(15, 23, 42, 0.06);
+  --stk-surface: rgba(15, 23, 42, 0.055);
   --stk-surface-hover: rgba(15, 23, 42, 0.1);
   --stk-input-bg: rgba(15, 23, 42, 0.05);
   --stk-handle: rgba(15, 23, 42, 0.22);
   --stk-accent: var(--tg-blue, #3390ec);
-  width: min(100%, 440px);
-  max-height: 90vh;
+  --stk-checker-a: #e2e8f0;
+  --stk-checker-b: #f8fafc;
+  width: min(100%, 460px);
+  max-height: 92vh;
   overflow-y: auto;
-  border-radius: 22px 22px 0 0;
-  padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 24px 24px 0 0;
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
   background: var(--stk-bg);
   -webkit-backdrop-filter: blur(28px) saturate(1.85);
   backdrop-filter: blur(28px) saturate(1.85);
   border-top: 1px solid var(--stk-border);
-  box-shadow: 0 -12px 42px rgba(15, 23, 42, 0.2);
+  box-shadow: 0 -12px 42px rgba(15, 23, 42, 0.22), 0 1px 0 rgba(255, 255, 255, 0.65) inset;
   color: var(--stk-fg);
   font-family: 'YekanBakh', 'MsgUiDigits', var(--msg-font-ui, system-ui), -apple-system, sans-serif;
 }
+:global(html.dark) .stk-sheet,
 :global(.dark) .stk-sheet {
-  --stk-bg: rgba(23, 33, 43, 0.92);
-  --stk-border: rgba(255, 255, 255, 0.1);
+  --stk-bg: rgba(22, 32, 43, 0.84);
+  --stk-border: rgba(255, 255, 255, 0.12);
   --stk-fg: #f8fafc;
   --stk-muted: #94a3b8;
-  --stk-surface: rgba(255, 255, 255, 0.1);
-  --stk-surface-hover: rgba(255, 255, 255, 0.16);
-  --stk-input-bg: rgba(0, 0, 0, 0.24);
+  --stk-surface: rgba(255, 255, 255, 0.08);
+  --stk-surface-hover: rgba(255, 255, 255, 0.15);
+  --stk-input-bg: rgba(255, 255, 255, 0.07);
   --stk-handle: rgba(255, 255, 255, 0.28);
   --stk-accent: var(--tg-blue-dark, #6ab2f2);
-  box-shadow: 0 -14px 46px rgba(0, 0, 0, 0.55);
+  --stk-checker-a: #1e293b;
+  --stk-checker-b: #283548;
+  box-shadow: 0 -14px 46px rgba(0, 0, 0, 0.56), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
+@media (min-width: 768px) {
+  .stk-sheet {
+    width: min(100%, 620px);
+    max-height: 88vh;
+    border-radius: 24px;
+    border: 1px solid var(--stk-border);
+    padding: 16px 22px 22px;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28), 0 1px 0 rgba(255, 255, 255, 0.65) inset;
+  }
+  :global(html.dark) .stk-sheet,
+  :global(.dark) .stk-sheet {
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.62), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  }
+  .stk-handle {
+    display: none;
+  }
 }
 .stk-handle{width:38px;height:4px;border-radius:99px;background:var(--stk-handle);margin:4px auto 8px}
 .stk-header{display:flex;align-items:center;gap:8px;padding:4px 4px 10px}
@@ -713,12 +735,19 @@ export default {
 .stk-empty{width:min(280px,74vw);aspect-ratio:1;border:1.5px dashed var(--stk-border);border-radius:20px;background:var(--stk-surface);color:var(--stk-fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:13px;font-weight:650;cursor:pointer;transition:background .15s ease}
 .stk-empty:hover{background:var(--stk-surface-hover)}
 .stk-empty svg{width:38px;height:38px;color:var(--stk-accent)}
-.stk-canvas-box{position:relative;width:min(320px,78vw);height:min(320px,78vw);max-height:42vh;border-radius:18px;overflow:hidden;border:1px solid var(--stk-border);background:
-  linear-gradient(45deg,#cfd6dd 25%,transparent 25%) 0 0/16px 16px,
-  linear-gradient(-45deg,#cfd6dd 25%,transparent 25%) 0 8px/16px 16px,
-  linear-gradient(45deg,transparent 75%,#cfd6dd 75%) 8px -8px/16px 16px,
-  linear-gradient(-45deg,transparent 75%,#cfd6dd 75%) -8px 0/16px 16px,
-  #eef2f6}
+.stk-canvas-box{position:relative;width:min(320px,78vw);height:min(320px,78vw);max-height:42vh;border-radius:20px;overflow:hidden;border:1px solid var(--stk-border);box-shadow:0 12px 32px rgba(15,23,42,.14);background:
+  linear-gradient(45deg,var(--stk-checker-a) 25%,transparent 25%) 0 0/16px 16px,
+  linear-gradient(-45deg,var(--stk-checker-a) 25%,transparent 25%) 0 8px/16px 16px,
+  linear-gradient(45deg,transparent 75%,var(--stk-checker-a) 75%) 8px -8px/16px 16px,
+  linear-gradient(-45deg,transparent 75%,var(--stk-checker-a) 75%) -8px 0/16px 16px,
+  var(--stk-checker-b)}
+@media (min-width: 768px) {
+  .stk-canvas-box {
+    width: min(380px, 72vw);
+    height: min(380px, 72vw);
+    max-height: 46vh;
+  }
+}
 .stk-canvas{width:100%;height:100%;touch-action:none;background:transparent}
 .stk-canvas.is-drawing{cursor:crosshair}
 .stk-crop{position:absolute;border:2px dashed var(--tg-blue,#3390ec);box-shadow:0 0 0 200vmax rgba(0,0,0,.35);pointer-events:none}
@@ -758,8 +787,8 @@ export default {
 .stk-dial-needle{stroke:var(--stk-accent);stroke-width:3;stroke-linecap:round}
 .stk-dial-hub{fill:var(--stk-fg)}
 .stk-hidden{display:none}
-.stk-sheet-enter-active,.stk-sheet-leave-active{transition:opacity .2s ease}
-.stk-sheet-enter-active .stk-sheet,.stk-sheet-leave-active .stk-sheet{transition:transform .24s cubic-bezier(.22,1,.36,1)}
+.stk-sheet-enter-active,.stk-sheet-leave-active{transition:opacity .26s ease}
+.stk-sheet-enter-active .stk-sheet,.stk-sheet-leave-active .stk-sheet{transition:transform .28s cubic-bezier(.22,1,.36,1)}
 .stk-sheet-enter-from,.stk-sheet-leave-to{opacity:0}
-.stk-sheet-enter-from .stk-sheet,.stk-sheet-leave-to .stk-sheet{transform:translateY(28px)}
+.stk-sheet-enter-from .stk-sheet,.stk-sheet-leave-to .stk-sheet{transform:translateY(100%)}
 </style>

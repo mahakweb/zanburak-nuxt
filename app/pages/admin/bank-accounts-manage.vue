@@ -22,7 +22,7 @@ definePageMeta({
             </button>
         </template>
 
-        <div class="w-full max-w-screen-xl mx-auto px-2 md:px-4 min-w-0 space-y-5 pb-10">
+        <div class="min-w-0 space-y-5 pb-10">
             <!-- Header & Tabs -->
             <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/90 dark:border-gray-800 p-4 sm:p-5 shadow-sm">
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">

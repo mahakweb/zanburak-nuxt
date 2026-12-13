@@ -804,6 +804,7 @@ import MessengerAvatar from "./MessengerAvatar.vue";
 import PendingClockIcon from "./PendingClockIcon.vue";
 import ContactOnboardingPanel from "./ContactOnboardingPanel.vue";
 import MediaMiniPlayer from "./MediaMiniPlayer.vue";
+import { isCallLogMine, getCallLogSummary } from "./callLogHelpers";
 import SuggestedContactsCarousel, {
   buildSuggestedContacts,
 } from "./SuggestedContactsCarousel.vue";
@@ -905,6 +906,7 @@ export default {
     "forward-pick-saved",
     "forward-send-targets",
     "forward-cancel",
+    "panel-change",
   ],
   data() {
     return {
@@ -1144,6 +1146,11 @@ export default {
       ];
     },
   },
+  watch: {
+    panel(next) {
+      this.$emit("panel-change", next);
+    },
+  },
   beforeUnmount() {
     this.lpClear();
     document.removeEventListener("pointerdown", this.onDocPointerDown, true);
@@ -1235,6 +1242,7 @@ export default {
       return (
         this.panel === "list" &&
         !this.searchExpanded &&
+        !this.headerMenuOpen &&
         !this.accountMenuOpen &&
         !this.convMenu.visible &&
         !this.entityMenu.visible
@@ -1272,7 +1280,7 @@ export default {
         return true;
       }
       if (this.searchExpanded || this.panel === "search") {
-        this.closeSearch();
+        this.collapseSearch();
         return true;
       }
       return false;
@@ -1645,27 +1653,8 @@ export default {
         const event = meta?.event;
         if (!event) return this.$t("messenger.systemMessage");
         if (event === "call_log") {
-          const isMine = (meta.caller_id != null && this.meId != null)
-            ? Number(meta.caller_id) === Number(this.meId)
-            : Number(msg.user_id) === Number(this.meId);
-          const isVideo = meta.call_type === "video";
-          const st = meta.status || "ended";
-          const sec = Number(meta.duration_seconds) || 0;
-          const dur = sec > 0
-            ? ` (${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")})`
-            : "";
-          if (isMine) {
-            if (st === "cancelled") return this.$t("messenger.callOutgoingCancelled");
-            if (st === "rejected") return this.$t("messenger.callOutgoingDeclined");
-            if (st === "missed") return this.$t("messenger.callOutgoingMissed");
-            if (st === "failed") return this.$t("messenger.callOutgoingFailed");
-            return `${isVideo ? this.$t("messenger.callOutgoingVideo") : this.$t("messenger.callOutgoingAudio")}${st === "ended" ? dur : ""}`;
-          }
-          if (st === "cancelled") return this.$t("messenger.callIncomingCancelled");
-          if (st === "rejected") return this.$t("messenger.callIncomingDeclined");
-          if (st === "missed") return this.$t("messenger.callIncomingMissed");
-          if (st === "failed") return this.$t("messenger.callIncomingFailed");
-          return `${isVideo ? this.$t("messenger.callIncomingVideo") : this.$t("messenger.callIncomingAudio")}${st === "ended" ? dur : ""}`;
+          const isMine = isCallLogMine(msg, this.meId, meta);
+          return getCallLogSummary(this.$t.bind(this), meta, isMine);
         }
         if (event === "history_cleared") {
           if (meta.actor_id && this.meId && Number(meta.actor_id) === Number(this.meId)) {

@@ -415,6 +415,16 @@ export default {
     cancelInvitePrompt() {
       this.pendingInviteRow = null;
     },
+    hasOverlay() {
+      return !!this.pendingInviteRow;
+    },
+    handleBack() {
+      if (this.pendingInviteRow) {
+        this.cancelInvitePrompt();
+        return true;
+      }
+      return false;
+    },
     confirmInviteShare(includeReferral) {
       this.pendingInviteRow = null;
       this.executeNativeShare(!!includeReferral);

@@ -75,6 +75,7 @@
             @forward-pick-saved="onForwardPickSaved"
             @forward-send-targets="onForwardSendTargets"
             @forward-cancel="onForwardCancel"
+            @panel-change="onSidebarPanelChange"
           />
         </div>
       </aside>
@@ -125,6 +126,7 @@
           @send="onSend"
           @send-media="onSendMedia"
           @edit="onEdit"
+          @edit-media="onEditMedia"
           @request-delete="onRequestDeleteMessage"
           @request-delete-selected="onRequestDeleteSelected"
           @typing="onTyping"
@@ -132,7 +134,7 @@
           @delete-conversation="onRequestDeleteConversation"
           @mute="onMute"
           @load-more="onLoadMore"
-          @back="backToList"
+          @back="requestBack"
           @open-forward="onOpenForward"
           @confirm-forward="onConfirmForward"
           @open-profile="onOpenProfile"
@@ -234,7 +236,7 @@
             v-else-if="groupInfoOpen && activeConversation && (activeConversation.type === 'group' || activeConversation.type === 'channel')"
             ref="groupInfoPanel"
             :conversation="activeConversation"
-            @close="onCloseProfilePanels"
+            @close="closeProfileLayerOneStep"
             @leave="onLeaveCommunity"
             @delete="onRequestDeleteConversation(activeConversation?.id)"
             @mute="onMute"
@@ -254,7 +256,7 @@
             :is-blocked="profileBlocked"
             :is-saved="profileSavedOpen"
             :conversation-id="profileMediaConversationId"
-            @close="onCloseProfilePanels"
+            @close="closeProfileLayerOneStep"
             @message="onProfileMessage"
             @block="onBlock"
             @unblock="onUnblock"
@@ -272,6 +274,12 @@
         </aside>
       </transition>
     </div>
+
+    <ExitMessengerSheet
+      :open="!appLocked && exitSheetOpen"
+      @close="exitSheetOpen = false; focusActiveComposer()"
+      @confirm="onExitSheetConfirm"
+    />
 
     <ActionSheet
       :open="!appLocked && confirm.open"
@@ -320,7 +328,31 @@
       @preview-chat="previewChatFromJoinSheet"
     />
 
-    <CallOverlay v-if="!appLocked" />
+    <CallOverlay ref="callOverlay" />
+
+    <!-- Glass notice when browser blocks closing standalone tab on exit confirm -->
+    <transition name="fwd-glass-toast">
+      <div
+        v-if="!appLocked && exitBlockedNotice.visible"
+        class="exit-blocked-toast"
+        role="status"
+      >
+        <span class="exit-blocked-toast__text">{{ $t('messenger.exitBlockedNotice') }}</span>
+        <div class="exit-blocked-toast__actions">
+          <button type="button" class="exit-blocked-toast__btn" @click="exitToSiteHome">
+            {{ $t('messenger.goToHome') }}
+          </button>
+          <button
+            type="button"
+            class="exit-blocked-toast__close"
+            :aria-label="$t('messenger.cancel')"
+            @click="dismissExitBlockedNotice"
+          >
+            <SolarIcon name="close" class="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </transition>
 
     <!-- Glass toast for multi-recipient forward (stays on list, no navigation) -->
     <transition name="fwd-glass-toast">
@@ -372,6 +404,7 @@ import {
 import { fontSlotStyle } from '@/views/components/messenger/appearance';
 import ActionSheet from '@/views/components/messenger/ActionSheet.vue';
 import DeleteMessageSheet from '@/views/components/messenger/DeleteMessageSheet.vue';
+import ExitMessengerSheet from '@/views/components/messenger/ExitMessengerSheet.vue';
 import WallpaperPicker from '@/views/components/messenger/WallpaperPicker.vue';
 import WallpaperApplySheet from '@/views/components/messenger/WallpaperApplySheet.vue';
 import InputSheet from '@/views/components/messenger/InputSheet.vue';
@@ -417,7 +450,7 @@ export default {
 		setup() { return { authStore: useAuthStore(), messengerStore: useMessengerStore() } },
   components: {
     MessengerSidebar, ChatArea, MediaPlaylistSheet, ProfilePanel, GroupInfoPanel,
-    MessengerEmojiPicker, JoinPreviewSheet, CallOverlay, ResizeHandle, SolarIcon, ActionSheet, DeleteMessageSheet,
+    MessengerEmojiPicker, JoinPreviewSheet, CallOverlay, ResizeHandle, SolarIcon, ActionSheet, DeleteMessageSheet, ExitMessengerSheet,
     WallpaperPicker, WallpaperApplySheet, InputSheet, AppLockOverlay, E2eRecoveryDialog,
   },
   data() {
@@ -464,6 +497,8 @@ export default {
       winHeight: typeof window !== 'undefined' ? window.innerHeight : 800,
       /** Locks shell height while the mobile emoji panel replaces the soft keyboard. */
       accessoryLock: null,
+      // Exit confirmation frosted bottom sheet
+      exitSheetOpen: false,
       // Must start false so SSR and client hydration match; mounted() syncs isAppLocked().
       appLocked: false,
       unsubAppLock: null,
@@ -481,10 +516,14 @@ export default {
        */
       bootReady: false,
       wallpaperAssetTick: 0,
+      panelOrder: [],
+      sidebarPanelName: 'list',
+      profileReturnToGroupInfo: false,
+      exitBlockedNotice: { visible: false, timer: null },
     };
   },
   computed: {
-    ...mapState(useMessengerStore, ['conversations', 'activeConversationId', 'contacts', 'sending', 'loading', 'messagesLoading', 'messagesMeta', 'connected', 'connectionState', 'connectionDisplayStatus', 'networkOnline', 'conversationsHasMore', 'conversationsLoadingMore', 'font', 'fontSlots', 'draftConversation', 'forwardPick', 'pendingForward', 'accessBlocked', 'accessBlockedMessage', 'e2eRecovery', 'wallpaper', 'liveUserProfiles']),
+    ...mapState(useMessengerStore, ['conversations', 'activeConversationId', 'contacts', 'sending', 'loading', 'messagesLoading', 'messagesMeta', 'connected', 'connectionState', 'connectionDisplayStatus', 'networkOnline', 'conversationsHasMore', 'conversationsLoadingMore', 'font', 'fontSlots', 'draftConversation', 'forwardPick', 'pendingForward', 'accessBlocked', 'accessBlockedMessage', 'e2eRecovery', 'wallpaper', 'liveUserProfiles', 'activeCall', 'callMinimized']),
     ...mapState(useAuthStore, { userInfo: (s) => s.status.userInfo }),
     ...mapState(useMessengerStore, ['activeConversation', 'activeMessages', 'typingInActive', 'sidebarConversations', 'effectiveWallpaper']),
     hasMore() {
@@ -658,6 +697,7 @@ export default {
     },
     anySheetOpen() {
       return this.confirm.open
+        || this.exitSheetOpen
         || this.deleteSheet.open
         || this.renameSheet.open
         || this.joinPreview?.open
@@ -803,6 +843,9 @@ export default {
       this.appLocked = !!snap.locked;
     });
     window.addEventListener('beforeunload', this.onBeforeUnload);
+    window.addEventListener('pagehide', this.onBeforeUnload);
+    window.addEventListener('blur', this.onWindowBlur);
+    window.addEventListener('focus', this.onWindowFocus);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     document.addEventListener('mousemove', this.onResizeMove);
     document.addEventListener('mouseup', this.stopResize);
@@ -821,6 +864,7 @@ export default {
     // Trap the browser/mobile back button so it steps one logical level back
     // (overlay → keyboard → panel → chat → list → exit confirm).
     this._navHistory = createNavigationHistory({
+      isLocked: () => this.appLocked || this.accessBlocked,
       isAtRoot: () => this.isAtListRoot(),
       onBack: () => this.handleMessengerBack(),
       onRootBack: () => this.openExitConfirm(),
@@ -835,12 +879,17 @@ export default {
     document.documentElement.addEventListener('onChangeTheme', this.onThemeChanged);
   },
   beforeUnmount() {
+    this._isUnmounted = true;
     this.bootReady = false;
     this.messengerStore.setSessionReady(false);
     stopMediaPlayer();
     this.unbindDesktopLayoutMq();
     this.clearForwardToastTimers();
+    this.dismissExitBlockedNotice();
     window.removeEventListener('beforeunload', this.onBeforeUnload);
+    window.removeEventListener('pagehide', this.onBeforeUnload);
+    window.removeEventListener('blur', this.onWindowBlur);
+    window.removeEventListener('focus', this.onWindowFocus);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     document.removeEventListener('mousemove', this.onResizeMove);
     document.removeEventListener('mouseup', this.stopResize);
@@ -911,6 +960,7 @@ export default {
       'sendMessageAction',
       'sendMediaAction',
       'editMessageAction',
+      'editMessageMediaAction',
       'deleteMessageAction',
       'startChatWithUser',
       'forwardMessagesAction',
@@ -934,6 +984,8 @@ export default {
       'deleteFailedMessage',
       'cancelMediaUpload',
       'applyConversationWallpaper',
+      'setCallMinimized',
+      'clearActiveCall',
     ]),
 
     /** Resolve once auth has a real user id (router gate alone can race session restore). */
@@ -1006,7 +1058,10 @@ export default {
       this.groupInfoOpen = false;
       this.profileOpen = false;
       this.profileSavedOpen = false;
+      this.profileReturnToGroupInfo = false;
       this.emojiSidebarOpen = false;
+      this.removeSurfaceFromOrder('profile');
+      this.removeSurfaceFromOrder('emojiSidebar');
       this.focusActiveComposer();
     },
 
@@ -1016,13 +1071,17 @@ export default {
         this.profileOpen = false;
         this.groupInfoOpen = false;
         this.profileSavedOpen = false;
+        this.profileReturnToGroupInfo = false;
+        this.removeSurfaceFromOrder('profile');
         if (mode && ['emoji', 'gif', 'stickers'].includes(mode)) {
           this.emojiSidebarMode = mode;
         }
         this.emojiSidebarOpen = true;
+        this.markSurfaceActive('emojiSidebar');
         return;
       }
       this.emojiSidebarOpen = false;
+      this.removeSurfaceFromOrder('emojiSidebar');
     },
     onEmojiSidebarModeChange(mode) {
       if (!['emoji', 'gif', 'stickers'].includes(mode)) return;
@@ -1132,12 +1191,24 @@ export default {
     },
 
     onCancelUpload(message) {
-      if (!message?.client_id || !this.activeConversationId) return;
-      this.cancelMediaUpload({ conversationId: this.activeConversationId, clientId: message.client_id });
+      if ((!message?.client_id && !message?.id) || !this.activeConversationId) return;
+      this.cancelMediaUpload({
+        conversationId: this.activeConversationId,
+        clientId: message.client_id || null,
+        messageId: message.id || null,
+      });
     },
 
     onBeforeUnload() {
-      presenceOfflineBeacon();
+      presenceOfflineBeacon({ force: true });
+    },
+
+    onWindowBlur() {
+      this.presenceVisibility(true);
+    },
+
+    onWindowFocus() {
+      this.presenceVisibility(!!document.hidden);
     },
 
     onVisibilityChange() {
@@ -1213,11 +1284,59 @@ export default {
       if (e?.preventDefault) e.preventDefault();
     },
 
+    markSurfaceActive(surface) {
+      if (!surface) return;
+      this.panelOrder = [...this.panelOrder.filter((s) => s !== surface), surface];
+    },
+    removeSurfaceFromOrder(surface) {
+      if (!surface) return;
+      if (this.panelOrder.includes(surface)) {
+        this.panelOrder = this.panelOrder.filter((s) => s !== surface);
+      }
+    },
+    onSidebarPanelChange(nextPanel) {
+      this.sidebarPanelName = nextPanel || 'list';
+      if (this.sidebarPanelName !== 'list') {
+        this.markSurfaceActive('sidebar');
+      } else {
+        this.removeSurfaceFromOrder('sidebar');
+      }
+    },
+    requestBack() {
+      if (this.appLocked || this.accessBlocked) return true;
+      if (this._navHistory && typeof this._navHistory.stepBack === 'function') {
+        return this._navHistory.stepBack();
+      }
+      if (this.handleMessengerBack()) return true;
+      if (this.isAtListRoot()) {
+        this.openExitConfirm();
+        return true;
+      }
+      return false;
+    },
+    closeProfileLayerOneStep() {
+      if (!this.profileOpen) return false;
+      const panel = this.groupInfoOpen ? this.$refs.groupInfoPanel : this.$refs.profilePanel;
+      if (panel && typeof panel.handleBack === 'function' && panel.handleBack()) return true;
+      if (!this.groupInfoOpen && this.profileReturnToGroupInfo && this.activeIsCommunity && this.activeConversation) {
+        this.profileReturnToGroupInfo = false;
+        this.onOpenProfile(this.activeConversation);
+        return true;
+      }
+      this.profileOpen = false;
+      this.groupInfoOpen = false;
+      this.profileSavedOpen = false;
+      this.profileReturnToGroupInfo = false;
+      this.removeSurfaceFromOrder('profile');
+      this.focusActiveComposer();
+      return true;
+    },
     // The messenger's true root: the conversation list with nothing layered on
     // top of it. Used to decide when the back button should offer "Exit messenger?".
     isAtListRoot() {
-      if (this.anySheetOpen) return false;
-      if (this.wallpaperPanel.open) return false;
+      if (this.anySheetOpen || this.playlistSheet.open || this.wallpaperPanel.open) return false;
+      if (this.e2eRecovery?.prompt && !this.appLocked && !this.accessBlocked) return false;
+      if (this.activeCall && !this.callMinimized) return false;
       if (this.profileOpen) return false;
       if (this.emojiSidebarOpen) return false;
       if (this.activeConversationId) return false;
@@ -1237,88 +1356,158 @@ export default {
 
     /** Telegram-style exit confirmation — never leave on the first root back press. */
     openExitConfirm() {
-      if (this.confirm.open && this.confirm.kind === 'exit-messenger') return;
-      this.openConfirmSheet({
-        title: this.$t('messenger.exitMessenger') || 'Exit messenger?',
-        message: '',
-        actions: [
-          { label: this.$t('messenger.exit') || 'Exit', value: 'exit', danger: true },
-        ],
-        kind: 'exit-messenger',
-        payload: null,
-      });
+      if (this.exitSheetOpen) return;
+      this.dismissExitBlockedNotice();
+      this.exitSheetOpen = true;
+    },
+    onExitSheetConfirm() {
+      this.exitSheetOpen = false;
+      this.exit({ fromRootBack: true });
+    },
+    showExitBlockedNotice() {
+      this.dismissExitBlockedNotice();
+      this.exitBlockedNotice = {
+        visible: true,
+        timer: setTimeout(() => {
+          this.dismissExitBlockedNotice();
+        }, 7000),
+      };
+    },
+    dismissExitBlockedNotice() {
+      if (this.exitBlockedNotice?.timer) {
+        clearTimeout(this.exitBlockedNotice.timer);
+      }
+      this.exitBlockedNotice = { visible: false, timer: null };
+    },
+    exitToSiteHome() {
+      this.dismissExitBlockedNotice();
+      this.exit({ fromRootBack: false, forceHome: true });
     },
 
     // Returns true if a navigation level was popped (stay in messenger),
-    // false when nothing was left to close (allow leaving).
+    // false when nothing was left to close (at list root).
     handleMessengerBack() {
-      return runBackPriority([
-        // 1) Highest: any overlay / confirmation / sheet registered or known locally.
-        () => {
-          const top = getTopOverlay();
-          if (top?.kind === 'confirm' || this.anySheetOpen) {
-            // Close only the active confirm/sheet layer — not every sheet at once
-            // when a registered overlay already owns close().
-            if (top && typeof top.close === 'function' && (top.kind === 'confirm' || top.kind === 'sheet')) {
-              return closeTopOverlay();
-            }
-            this.confirm.open = false;
-            this.deleteSheet.open = false;
-            this.renameSheet.open = false;
-            this.joinPreview.open = false;
-            this.wallpaperApply.open = false;
-            return true;
+      if (this.appLocked || this.accessBlocked) return true;
+
+      const closeActiveConfirmOrSheet = () => {
+        const top = getTopOverlay();
+        if (top?.kind === 'confirm' || top?.kind === 'sheet' || this.anySheetOpen) {
+          if (top && typeof top.close === 'function' && (top.kind === 'confirm' || top.kind === 'sheet')) {
+            return closeTopOverlay();
           }
-          return false;
+          this.confirm.open = false;
+          this.exitSheetOpen = false;
+          this.deleteSheet.open = false;
+          this.renameSheet.open = false;
+          this.joinPreview.open = false;
+          this.wallpaperApply.open = false;
+          this.focusActiveComposer();
+          return true;
+        }
+        return false;
+      };
+
+      const closeSidebarDropdowns = () => {
+        const sb = this.$refs.sidebar;
+        if (!sb) return false;
+        if (sb.headerMenuOpen) { sb.headerMenuOpen = false; return true; }
+        if (sb.accountMenuOpen) { sb.accountMenuOpen = false; return true; }
+        if (sb.convMenu?.visible) { sb.convMenu.visible = false; return true; }
+        if (sb.entityMenu?.visible) { sb.entityMenu.visible = false; return true; }
+        return false;
+      };
+
+      const dismissActiveKeyboard = () => {
+        if (!isKeyboardOpen()) return false;
+        if (this.$refs.chatArea && typeof this.$refs.chatArea.dismissSoftKeyboard === 'function') {
+          this.$refs.chatArea.dismissSoftKeyboard();
+          return true;
+        }
+        return dismissKeyboard();
+      };
+
+      return runBackPriority([
+        // 1) Highest: registered modal/confirm/exit sheet or local sheets.
+        closeActiveConfirmOrSheet,
+        // 2) Full-viewport playlist / wallpaper / expanded call overlays.
+        () => {
+          if (!this.playlistSheet.open) return false;
+          this.playlistSheet.open = false;
+          return true;
         },
         () => {
           if (!this.wallpaperPanel.open) return false;
           this.closeWallpaperPanel();
           return true;
         },
-        // 2) Chat overlays (menus, media viewer, emoji panel, …).
-        () => !!(this.$refs.chatArea && typeof this.$refs.chatArea.handleBack === 'function'
-          && this.$refs.chatArea.handleBack()),
-        // 2b) Soft keyboard — dismiss and stay on the current screen.
         () => {
-          if (!isKeyboardOpen()) return false;
-          if (this.$refs.chatArea && typeof this.$refs.chatArea.dismissSoftKeyboard === 'function') {
-            this.$refs.chatArea.dismissSoftKeyboard();
+          const co = this.$refs.callOverlay;
+          if (co && typeof co.handleBack === 'function' && co.handleBack()) return true;
+          if (this.activeCall && !this.callMinimized) {
+            this.setCallMinimized(true);
             return true;
           }
-          return dismissKeyboard();
+          return false;
         },
-        // 2c) Sidebar conversation context menu (list long-press).
+        // 3) Mobile vs Desktop column-aware navigation.
         () => {
-          if (!this.$refs.sidebar?.convMenu?.visible) return false;
-          this.$refs.sidebar.convMenu.visible = false;
-          return true;
+          if (this.isDesktopLayout) return false;
+          // On mobile only one column is visible at a time; never close hidden columns underneath.
+          if (this.emojiSidebarOpen) {
+            this.emojiSidebarOpen = false;
+            this.removeSurfaceFromOrder('emojiSidebar');
+            this.focusActiveComposer();
+            return true;
+          }
+          if (this.profileOpen) {
+            return this.closeProfileLayerOneStep();
+          }
+          if (this.paintConversation) {
+            if (this.$refs.chatArea?.handleBack?.()) return true;
+            if (dismissActiveKeyboard()) return true;
+            if (this.messengerStore.selectionMode) {
+              this.messengerStore.clearSelection();
+              return true;
+            }
+            if (this.activeConversationId) {
+              this.backToList();
+              return true;
+            }
+          }
+          if (this.$refs.sidebar?.handleBack?.()) return true;
+          if (dismissActiveKeyboard()) return true;
+          return false;
         },
-        // 3) Multi-select mode.
+        // Desktop path: chat overlays -> keyboard -> sidebar popups -> selection -> MRU side panel -> open chat.
+        () => !!(this.isDesktopLayout && this.$refs.chatArea?.handleBack?.()),
+        dismissActiveKeyboard,
+        closeSidebarDropdowns,
         () => {
           if (!this.messengerStore.selectionMode) return false;
           this.messengerStore.clearSelection();
           return true;
         },
-        // 4) Sidebar sub-panels / nested settings.
-        () => !!(this.$refs.sidebar && typeof this.$refs.sidebar.handleBack === 'function'
-          && this.$refs.sidebar.handleBack()),
-        // 5) Emoji / profile side panels.
         () => {
-          if (!this.emojiSidebarOpen) return false;
-          this.emojiSidebarOpen = false;
-          return true;
+          const order = [...this.panelOrder].reverse();
+          for (const key of ['sidebar', 'emojiSidebar', 'profile']) {
+            if (!order.includes(key)) order.push(key);
+          }
+          for (const surface of order) {
+            if (surface === 'emojiSidebar' && this.emojiSidebarOpen) {
+              this.emojiSidebarOpen = false;
+              this.removeSurfaceFromOrder('emojiSidebar');
+              this.focusActiveComposer();
+              return true;
+            }
+            if (surface === 'profile' && this.profileOpen) {
+              return this.closeProfileLayerOneStep();
+            }
+            if (surface === 'sidebar' && this.$refs.sidebar?.handleBack?.()) {
+              return true;
+            }
+          }
+          return false;
         },
-        () => {
-          if (!this.profileOpen) return false;
-          const panel = this.groupInfoOpen ? this.$refs.groupInfoPanel : this.$refs.profilePanel;
-          if (panel && typeof panel.handleBack === 'function' && panel.handleBack()) return true;
-          this.profileOpen = false;
-          this.groupInfoOpen = false;
-          this.profileSavedOpen = false;
-          return true;
-        },
-        // 6) Open conversation → chat list (preserve list scroll / selection state).
         () => {
           if (!this.activeConversationId) return false;
           this.backToList();
@@ -1361,17 +1550,16 @@ export default {
 
     onKeydown(e) {
       if (e.key !== 'Escape') return;
-      // Sheets handle their own ESC; only act when nothing is open.
-      if (this.anySheetOpen) return;
-      if (this.profileOpen) {
-        this.profileOpen = false;
-        this.groupInfoOpen = false;
-        this.profileSavedOpen = false;
+      if (this.appLocked || this.accessBlocked) return;
+      // Avoid intercepting Esc inside an open sheet only if the sheet handles it itself;
+      // ExitMessengerSheet handles Esc, and requestBack() guarantees uniform 1-level pop.
+      if (this.exitSheetOpen) {
+        this.exitSheetOpen = false;
+        this.focusActiveComposer();
         return;
       }
-      if (this.activeConversationId) {
-        this.backToList();
-      }
+      e.preventDefault();
+      this.requestBack();
     },
 
     async onSelectConversation(conv, opts) {
@@ -1553,9 +1741,27 @@ export default {
       return last;
     },
 
-    async onEdit({ messageId, body }) {
+    async onEdit({ messageId, body, noLinkPreview = null }) {
       try {
-        await this.editMessageAction({ conversationId: this.activeConversationId, messageId, body });
+        await this.editMessageAction({
+          conversationId: this.activeConversationId,
+          messageId,
+          body,
+          noLinkPreview,
+        });
+      } catch (e) {
+        const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
+        this.onMessengerActionError(msg);
+      }
+    },
+
+    async onEditMedia(payload) {
+      if (!payload?.messageId || !payload?.file || !payload?.type) return;
+      try {
+        await this.editMessageMediaAction({
+          conversationId: this.activeConversationId,
+          ...payload,
+        });
       } catch (e) {
         const msg = e?.response?.data?.message || this.$t('messenger.inviteInvalidOrExpired');
         this.onMessengerActionError(msg);
@@ -2141,11 +2347,15 @@ export default {
       this.messengerStore.upsertConversation(conversation);
     },
 
-    async onOpenProfile(userOrConversation) {
+    async onOpenProfile(userOrConversation, opts = {}) {
       if (!userOrConversation) return;
+      if (!opts?.preserveGroupReturn) {
+        this.profileReturnToGroupInfo = false;
+      }
 
       // Opening profile swaps the right rail away from emoji.
       this.emojiSidebarOpen = false;
+      this.removeSurfaceFromOrder('emojiSidebar');
 
       const active = this.activeConversation;
       const isCommunityPayload = userOrConversation.type === 'group'
@@ -2162,6 +2372,7 @@ export default {
         this.profileSavedOpen = true;
         this.profileData = null;
         this.profileOpen = true;
+        this.markSurfaceActive('profile');
         return;
       }
 
@@ -2170,6 +2381,7 @@ export default {
         this.profileSavedOpen = false;
         this.profileOpen = true;
         this.profileData = null;
+        this.markSurfaceActive('profile');
         return;
       }
 
@@ -2181,6 +2393,7 @@ export default {
       this.profileSavedOpen = false;
       this.profileData = userOrConversation;
       this.profileOpen = true;
+      this.markSurfaceActive('profile');
       this.profileLoading = true;
       try {
         this.profileData = await getUserProfile(userOrConversation.id);
@@ -2302,12 +2515,19 @@ export default {
       if (name && name !== 'panel-messenger') return;
 
       const key = encodeChatId(conversationId);
+      const targetUrl = key ? `/messenger/${encodeURIComponent(key)}` : '/messenger';
       this.syncingChatUrl = true;
+      this._navHistory?.setPendingUrl(targetUrl);
       const done = () => {
-        this.$nextTick(() => { this.syncingChatUrl = false; });
+        this._navHistory?.stampTrap(targetUrl);
+        this.$nextTick(() => {
+          this._navHistory?.stampTrap(targetUrl);
+          this.syncingChatUrl = false;
+        });
       };
       if (key) {
         if (this.$route.params.chatId === key) {
+          this._navHistory?.stampTrap(targetUrl);
           this.syncingChatUrl = false;
           return;
         }
@@ -2317,6 +2537,7 @@ export default {
         return;
       }
       if (!this.$route.params.chatId) {
+        this._navHistory?.stampTrap(targetUrl);
         this.syncingChatUrl = false;
         return;
       }
@@ -2573,8 +2794,9 @@ export default {
 
     async onOpenMemberProfile(member) {
       if (!member?.user?.id) return;
+      this.profileReturnToGroupInfo = true;
       this.groupInfoOpen = false;
-      await this.onOpenProfile(member.user);
+      await this.onOpenProfile(member.user, { preserveGroupReturn: true });
     },
 
     // Open an existing conversation with a user (avatar / forwarded-author tap).
@@ -2689,6 +2911,9 @@ export default {
       this.profileOpen = false;
       this.groupInfoOpen = false;
       this.profileSavedOpen = false;
+      this.profileReturnToGroupInfo = false;
+      this.removeSurfaceFromOrder('profile');
+      this.removeSurfaceFromOrder('emojiSidebar');
       const active = this.activeConversation;
       this.messengerStore.clearDraftConversation();
       this.messengerStore.clearOverlayConversation();
@@ -2705,24 +2930,48 @@ export default {
       this.syncChatUrl(null);
     },
 
-    exit() {
+    exit(opts = {}) {
       stopMediaPlayer();
-      const go = () => {
-        // Prefer history.back() so we return to the previous website page when possible.
-        if (typeof window !== 'undefined' && window.history.length > 1) {
+      const { fromRootBack = false, forceHome = false } = opts || {};
+      const entryReturnPath = this._navHistory?.getEntryReturnPath?.() || null;
+
+      if (forceHome || entryReturnPath || !fromRootBack) {
+        const dest = forceHome ? '/' : (entryReturnPath || '/');
+        const go = () => {
           try {
-            this.$router.push('/');
-            return;
-          } catch { /* fall through */ }
+            this.$router.replace(dest);
+          } catch {
+            if (typeof window !== 'undefined') window.location.assign(dest);
+          }
+        };
+        if (this._navHistory) {
+          this._navHistory.allowExit(go);
+          this._navHistory = null;
+          return;
         }
-        this.$router.push('/');
-      };
-      if (this._navHistory) {
-        this._navHistory.allowExit(go);
-        this._navHistory = null;
+        go();
         return;
       }
-      go();
+
+      // Root Back confirmation when Messenger was opened directly (standalone tab / PWA):
+      // try safe close first; if the browser blocks window.close(), keep Messenger usable
+      // and show a frosted notice without crashing or forcing an unwanted redirect.
+      const tryCloseWindow = () => {
+        if (typeof window === 'undefined') return;
+        try {
+          window.close();
+        } catch { /* browser blocked script-close */ }
+        window.setTimeout(() => {
+          if (this._isUnmounted || window.closed) return;
+          this._navHistory?.rearm?.();
+          this.showExitBlockedNotice();
+        }, 160);
+      };
+      if (this._navHistory) {
+        this._navHistory.allowExit(tryCloseWindow);
+        return;
+      }
+      tryCloseWindow();
     },
 
     // -------- Notifications (browser-native only) --------
@@ -3001,6 +3250,70 @@ html:has(.messenger-shell) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.exit-blocked-toast {
+  position: fixed;
+  z-index: 2000000600;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(92vw, 390px);
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.84);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  color: #0f172a;
+}
+
+.dark .exit-blocked-toast {
+  background: rgba(26, 37, 50, 0.88);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  color: #f1f5f9;
+}
+
+.exit-blocked-toast__text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.exit-blocked-toast__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exit-blocked-toast__btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #ffffff);
+}
+
+.exit-blocked-toast__close {
+  border: 0;
+  border-radius: 9999px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: rgba(148, 163, 184, 0.16);
+  color: inherit;
 }
 
 .dark .fwd-glass-toast__text {

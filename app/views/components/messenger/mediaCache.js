@@ -63,8 +63,26 @@ export function requiresBlobPlayback(url, message = null) {
   return isAuthMediaUrl(url) || isEncryptedMediaMessage(message);
 }
 
-export function isMediaDownloaded(url, message = null) {
-  const canon = canonicalMediaKey(message);
+function isThumbRequest(url, message = null, isThumb = false) {
+  if (isThumb) return true;
+  if (!url) return false;
+  const s = String(url);
+  if (message?.meta?.thumb_url && s === String(message.meta.thumb_url)) return true;
+  if (message?.meta?.cover_url && s === String(message.meta.cover_url)) return true;
+  return /[?&](thumb|poster|cover)=1\b/i.test(s);
+}
+
+function isPoisonedThumbBlob(blob, message = null, thumb = false) {
+  if (thumb || !(blob instanceof Blob) || !message) return false;
+  if (message.type !== 'photo') return false;
+  const expected = Number(message.meta?.size);
+  if (!Number.isFinite(expected) || expected < 40000) return false;
+  return blob.size > 0 && blob.size < Math.min(25000, expected * 0.25);
+}
+
+export function isMediaDownloaded(url, message = null, isThumb = false) {
+  const thumb = isThumbRequest(url, message, isThumb);
+  const canon = thumb ? null : canonicalMediaKey(message);
   try {
     if (canon && localStorage.getItem(flagKey(canon)) === '1') return true;
     if (!url) return false;
@@ -74,8 +92,9 @@ export function isMediaDownloaded(url, message = null) {
   }
 }
 
-export function markMediaDownloaded(url, message = null) {
-  const canon = canonicalMediaKey(message);
+export function markMediaDownloaded(url, message = null, isThumb = false) {
+  const thumb = isThumbRequest(url, message, isThumb);
+  const canon = thumb ? null : canonicalMediaKey(message);
   if (!url && !canon) return;
   try {
     if (canon) localStorage.setItem(flagKey(canon), '1');
@@ -99,25 +118,37 @@ function readCachedByKey(db, key) {
   });
 }
 
-export async function getCachedBlob(url, message = null) {
-  const canon = canonicalMediaKey(message);
+export async function getCachedBlob(url, message = null, isThumb = false) {
+  const thumb = isThumbRequest(url, message, isThumb);
+  const canon = thumb ? null : canonicalMediaKey(message);
   if (!url && !canon) return null;
   const db = await openDb();
   if (!db) return null;
+  let blob = null;
   if (canon) {
-    const byCanon = await readCachedByKey(db, canon);
-    if (byCanon) return byCanon;
+    blob = await readCachedByKey(db, canon);
   }
-  return url ? readCachedByKey(db, url) : null;
+  if (!blob && url) {
+    blob = await readCachedByKey(db, url);
+  }
+  if (blob && isPoisonedThumbBlob(blob, message, thumb)) {
+    try {
+      if (canon) localStorage.removeItem(flagKey(canon));
+      if (url) localStorage.removeItem(flagKey(url));
+    } catch (e) { /* noop */ }
+    return null;
+  }
+  return blob;
 }
 
-export async function getCachedBlobUrl(url, message = null) {
-  const blob = await getCachedBlob(url, message);
+export async function getCachedBlobUrl(url, message = null, isThumb = false) {
+  const blob = await getCachedBlob(url, message, isThumb);
   return blob ? URL.createObjectURL(blob) : null;
 }
 
-export async function putCachedBlob(url, blob, message = null) {
-  const canon = canonicalMediaKey(message);
+export async function putCachedBlob(url, blob, message = null, isThumb = false) {
+  const thumb = isThumbRequest(url, message, isThumb);
+  const canon = thumb ? null : canonicalMediaKey(message);
   const db = await openDb();
   if (!db || !(blob instanceof Blob) || (!url && !canon)) return false;
   return new Promise((resolve) => {

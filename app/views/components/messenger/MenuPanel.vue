@@ -746,6 +746,7 @@
 
           <ContactSyncPanel
             v-else-if="view === 'contactSync'"
+            ref="contactSyncPanel"
             @open-user="onSyncedUserOpen"
           />
 
@@ -2348,7 +2349,11 @@ export default {
         this.privacyExceptionMode = null;
         return true;
       }
-      if (this.view === 'contactSync') { this.view = 'contacts'; return true; }
+      if (this.view === 'contactSync') {
+        if (this.$refs.contactSyncPanel?.handleBack?.()) return true;
+        this.view = 'contacts';
+        return true;
+      }
       if (this.view === 'passcode') {
         if (this.passcodeFlow.step !== 'menu') {
           this.cancelPasscodeFlow();
@@ -2362,7 +2367,14 @@ export default {
         return true;
       }
       if (this.view === 'autoLock') { this.view = 'passcode'; return true; }
-      if (this.view === 'addContact') { this.view = 'contacts'; return true; }
+      if (this.view === 'addContact') {
+        if (this.ac?.stage && this.ac.stage !== 'input') {
+          this.acReset();
+          return true;
+        }
+        this.view = 'contacts';
+        return true;
+      }
       if (this.view === 'createGroup' || this.view === 'createChannel') {
         this.view = this.createBackTo || 'root';
         this.createBackTo = 'root';

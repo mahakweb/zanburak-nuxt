@@ -1,6 +1,6 @@
 <template>
     <article
-        class="group relative flex flex-col rounded-2xl border border-gray-200/80 bg-white transition-all duration-300 hover:z-30 focus-within:z-50 hover:border-amber-300/60 hover:shadow-lg hover:shadow-amber-500/5 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-amber-500/25"
+        class="group relative flex flex-col rounded-2xl bg-white transition-all duration-300 hover:z-30 focus-within:z-50 dark:bg-gray-900"
         :class="{ 'z-50': menuOpen }"
     >
 
@@ -147,7 +147,7 @@
                                     <button type="button" class="block w-full px-3.5 py-2 text-start rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-white cursor-pointer" @click.stop="triggerAction('edit', item)">ویرایش</button>
                                 </li>
                                 <li>
-                                    <button type="button" class="block w-full px-3.5 py-2 text-start text-red-500 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer" @click.stop="triggerAction('delete', item.uuid)">حذف</button>
+                                    <button type="button" class="block w-full px-3.5 py-2 text-start text-red-500 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 cursor-pointer" @click.stop="triggerAction('delete', item.uuid)">حذف</button>
                                 </li>
                             </ul>
                         </div>

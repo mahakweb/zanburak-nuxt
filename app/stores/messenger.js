@@ -7,6 +7,7 @@ import { defineStore, getActivePinia } from "pinia";import { useAuthStore } from
   sendMessage,
   sendMediaMessage,
   editMessage,
+  editMessageMedia,
   deleteMessage,
   getPins,
   pinMessage,
@@ -1388,6 +1389,7 @@ function whisperOutgoingMessage(conversationId, messagePayload) {
 
 // Pending local File blobs keyed by client_id (for media retry after failure).
 const pendingMediaFiles = new Map();
+const pendingMediaEditUploads = new Map();
 // In-flight AbortControllers keyed by client_id (cancel upload).
 const pendingMediaAborts = new Map();
 
@@ -5718,7 +5720,21 @@ const actions = {
     piniaStore.cancelPendingMessage({ conversationId, clientId });
   },
 
-  cancelMediaUpload({ conversationId, clientId }) {const piniaStore = this;
+  cancelMediaUpload({ conversationId, clientId, messageId }) {const piniaStore = this;
+    const editKey = messageId != null ? String(messageId) : null;
+    if (editKey && pendingMediaEditUploads.has(editKey)) {
+      const entry = pendingMediaEditUploads.get(editKey);
+      pendingMediaEditUploads.delete(editKey);
+      try { entry.controller.abort(); } catch { /* noop */ }
+      if (entry.prevSnapshot) {
+        piniaStore._apply_UPDATE_MESSAGE({
+          conversationId: entry.conversationId || conversationId,
+          message: { ...entry.prevSnapshot, pending: false, pending_edit: false, failed: false, upload_progress: 100 },
+        });
+        piniaStore._apply_SYNC_CONVERSATION_PREVIEW(entry.conversationId || conversationId);
+      }
+      return;
+    }
     if (!conversationId || !clientId) return;
     piniaStore.cancelPendingMessage({ conversationId, clientId });
   },
@@ -6494,9 +6510,14 @@ const actions = {
     }
   },
 
-  async editMessageAction({ conversationId, messageId, body }) {const piniaStore = this,st = piniaStore.$state;
+  async editMessageAction({ conversationId, messageId, body, noLinkPreview = null }) {const piniaStore = this,st = piniaStore.$state;
     const existing = (st.messages[conversationId] || []).find((m) => sameMessageId(m.id, messageId));
     const prevSnapshot = existing ? { ...existing } : null;
+    const nextMeta = existing?.meta && typeof existing.meta === 'object' ? { ...existing.meta } : {};
+    if (typeof noLinkPreview === 'boolean') {
+      if (noLinkPreview) nextMeta.no_link_preview = true;
+      else delete nextMeta.no_link_preview;
+    }
 
     // Paint immediately — encrypt + POST run in the background of the UI.
     piniaStore._apply_UPDATE_MESSAGE({
@@ -6504,6 +6525,7 @@ const actions = {
       message: {
         id: messageId,
         body,
+        meta: Object.keys(nextMeta).length ? nextMeta : null,
         edited_at: new Date().toISOString(),
         pending_edit: true,
         is_encrypted: !!conversationRequiresE2e(st, conversationId),
@@ -6517,7 +6539,10 @@ const actions = {
     try {
       let payloadBody = body;
       const options = {};
-      if (conversationRequiresE2e(st, conversationId)) {
+      if (typeof noLinkPreview === 'boolean') {
+        options.no_link_preview = noLinkPreview;
+      }
+      if (conversationRequiresE2e(st, conversationId) || !!existing?.is_encrypted) {
         const enc = await encryptTextMessage(conversationId, body, {
           allowMint: !conversationHasE2eHistory(st, conversationId)
         });
@@ -6548,6 +6573,179 @@ const actions = {
       if (prevSnapshot) {
         piniaStore._apply_UPDATE_MESSAGE({ conversationId, message: { ...prevSnapshot, pending_edit: false } });
         piniaStore._apply_SYNC_CONVERSATION_PREVIEW(conversationId);
+      }
+      throw e;
+    }
+  },
+
+  async editMessageMediaAction({
+    conversationId,
+    messageId,
+    file,
+    type,
+    caption = '',
+    duration = null,
+    width = null,
+    height = null,
+    coverFile = null,
+    localUrl = null,
+    localCover = null,
+    silent = false,
+    animation = false,
+    noLinkPreview = null,
+  }) {
+    const piniaStore = this, st = piniaStore.$state;
+    const existing = (st.messages[conversationId] || []).find((m) => sameMessageId(m.id, messageId));
+    const prevSnapshot = existing ? { ...existing } : null;
+    const name = file?.name || 'media';
+    const ext = String(name).includes('.') ? String(name).split('.').pop().toLowerCase() : '';
+    const nextMeta = {
+      ...(existing?.meta && typeof existing.meta === 'object' ? existing.meta : {}),
+      url: localUrl || null,
+      local_url: localUrl || null,
+      mime: file?.type || null,
+      size: file?.size != null ? Number(file.size) : null,
+      name,
+      ext,
+      width: width || null,
+      height: height || null,
+      duration: duration != null ? Number(duration) : null,
+      cover_url: null,
+      local_cover: localCover || null,
+      silent: !!(silent || animation),
+      animation: !!(animation || silent),
+    };
+    if (typeof noLinkPreview === 'boolean') {
+      if (noLinkPreview) nextMeta.no_link_preview = true;
+      else delete nextMeta.no_link_preview;
+    }
+
+    piniaStore._apply_UPDATE_MESSAGE({
+      conversationId,
+      message: {
+        id: messageId,
+        type,
+        body: caption || '',
+        meta: nextMeta,
+        edited_at: new Date().toISOString(),
+        pending: true,
+        failed: false,
+        upload_progress: 0,
+        pending_edit: true,
+        is_encrypted: !!(conversationRequiresE2e(st, conversationId) || existing?.is_encrypted),
+        _e2e_decrypted: true,
+        _e2e_locked: false,
+        _decryptFailed: false,
+      },
+    });
+    piniaStore._apply_SYNC_CONVERSATION_PREVIEW(conversationId);
+
+    const editKey = String(messageId);
+    const prevEntry = pendingMediaEditUploads.get(editKey);
+    if (prevEntry) {
+      try { prevEntry.controller.abort(); } catch { /* noop */ }
+    }
+    const controller = new AbortController();
+    pendingMediaEditUploads.set(editKey, { controller, prevSnapshot, conversationId });
+
+    try {
+      let mediaPayload = {
+        file,
+        type,
+        caption: caption || '',
+        duration,
+        width,
+        height,
+        coverFile,
+        silent: !!(silent || animation),
+        animation: !!(animation || silent),
+        no_link_preview: typeof noLinkPreview === 'boolean' ? noLinkPreview : null,
+        signal: controller.signal,
+        onUploadProgress: (evt) => {
+          if (!evt || !evt.total) return;
+          const pct = Math.max(0, Math.min(99, Math.round((evt.loaded / evt.total) * 100)));
+          piniaStore._apply_UPDATE_MESSAGE({
+            conversationId,
+            message: { id: messageId, upload_progress: pct, pending: true, pending_edit: true },
+          });
+        },
+      };
+      let encMeta = null;
+      if (conversationRequiresE2e(st, conversationId) || !!existing?.is_encrypted) {
+        encMeta = await encryptMediaMessage(conversationId, {
+          file,
+          type,
+          caption: caption || '',
+          width,
+          height,
+          duration,
+        }, { allowMint: !conversationHasE2eHistory(st, conversationId) });
+        if (controller.signal.aborted) return prevSnapshot;
+        mediaPayload = {
+          ...mediaPayload,
+          file: encMeta.file,
+          caption: encMeta.captionCipher,
+          is_encrypted: true,
+          encrypted: true,
+          sender_device_id: encMeta.sender_device_id,
+          e2e: encMeta.e2e,
+          coverFile: null,
+        };
+      }
+      let message = normalizeMessagePayload(await editMessageMedia(messageId, mediaPayload));
+      pendingMediaEditUploads.delete(editKey);
+      if (message && encMeta) {
+        rememberE2ePlaintext(message.id, caption || '', {
+          _mediaKey: encMeta._mediaKey,
+          _mediaIv: encMeta._mediaIv,
+        });
+        message = {
+          ...message,
+          body: caption || '',
+          is_encrypted: true,
+          _e2e_decrypted: true,
+          _e2e_locked: false,
+          _mediaKey: encMeta._mediaKey,
+          _mediaIv: encMeta._mediaIv,
+          meta: {
+            ...(message.meta || {}),
+            local_url: localUrl || null,
+            local_cover: localCover || null,
+          },
+        };
+      } else if (message) {
+        message = {
+          ...message,
+          meta: {
+            ...(message.meta || {}),
+            local_url: localUrl || null,
+            local_cover: localCover || null,
+          },
+        };
+      }
+      piniaStore._apply_UPDATE_MESSAGE({
+        conversationId,
+        message: { ...message, pending: false, pending_edit: false, failed: false, upload_progress: 100 },
+      });
+      piniaStore._apply_SYNC_CONVERSATION_PREVIEW(conversationId);
+      if (prevSnapshot) {
+        purgeMediaCacheForMessages([prevSnapshot], []).catch(() => {});
+      }
+      if (message?.meta?.url && file) {
+        seedLocalMedia(message.meta.url, file, message).catch(() => {});
+      }
+      return message;
+    } catch (e) {
+      pendingMediaEditUploads.delete(editKey);
+      if (prevSnapshot) {
+        piniaStore._apply_UPDATE_MESSAGE({
+          conversationId,
+          message: { ...prevSnapshot, pending: false, pending_edit: false, failed: false, upload_progress: 100 },
+        });
+        piniaStore._apply_SYNC_CONVERSATION_PREVIEW(conversationId);
+      }
+      if (controller.signal.aborted || e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError' || e?.name === 'AbortError') {
+        return prevSnapshot;
       }
       throw e;
     }
@@ -8090,17 +8288,19 @@ const actions = {
 
     const ensurePresenceHeartbeat = () => {
       // Presence heartbeat: announce online now and keep last_seen fresh. Skip the
-      // ping while the tab is hidden so a backgrounded tab stops counting as
-      // online (the backend window is ~70s, so it lapses shortly after).
+      // ping while the tab is hidden or unfocused so backgrounded windows drop offline fast.
       if (!isMessengerRoute()) return;
       if (st.presenceTimer) return;
       pingPresenceCoalesced();
       const timer = setInterval(() => {
         if (!isMessengerRoute()) return;
-        if (typeof document !== 'undefined' && document.hidden) return;
+        if (typeof document !== 'undefined') {
+          if (document.hidden) return;
+          if (typeof document.hasFocus === 'function' && !document.hasFocus()) return;
+        }
         lastPresencePingAt = Date.now();
         pingPresence().catch(() => {});
-      }, 30000);
+      }, 15000);
       piniaStore._apply_SET_PRESENCE_TIMER(timer);
     };
 
@@ -8457,6 +8657,9 @@ const actions = {
   presenceVisibility(_, hidden) {
     if (!isMessengerRoute()) return;
     if (hidden) {
+      const callStatus = this.$state?.activeCall?.status;
+      if (callStatus === 'ringing' || callStatus === 'active') return;
+      lastPresencePingAt = 0;
       presenceOfflineBeacon();
     } else {
       pingPresenceCoalesced();
@@ -8525,12 +8728,20 @@ const actions = {
         const allowBodyMatch = !isMediaMessageType(type);next = next.filter((m, i) => {if (i === byId) return true;if (!(m.pending || m.failed)) return true;if (message.client_id && m.client_id === message.client_id) return false;if (!allowBodyMatch || isMediaMessageType(m.type)) return true;if (uid != null && Number(m.user_id) === Number(uid) && String(m.body || '') === String(body || '') && String(m.type || 'text') === type && typeof m.id === 'string') {return false;}return true;});state.messages = { ...state.messages, [conversationId]: sortMessages(next) };syncLastTipFromMessages(state, conversationId);return;}}if (message.user_id != null && !message.pending && !isMediaMessageType(message.type) && !message.is_encrypted) {const body = String(message.body || '');const type = String(message.type || 'text');const idx = existing.findIndex((m) => (m.pending || m.failed) && typeof m.id === 'string' && !isMediaMessageType(m.type) && Number(m.user_id) === Number(message.user_id) && String(m.body || '') === body && String(m.type || 'text') === type && (!message.client_id || !m.client_id || m.client_id === message.client_id));if (idx !== -1) {next = existing.slice();next[idx] = settle(existing[idx]);state.messages = { ...state.messages, [conversationId]: sortMessages(next) };syncLastTipFromMessages(state, conversationId);return;}}state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, message]) };syncLastTipFromMessages(state, conversationId);}, _apply_ADD_OPTIMISTIC_MESSAGE({ conversationId, message }) {const state = this.$state;const existing = state.messages[conversationId] || [];const withSeq = { ...message, local_seq: message.local_seq || nextLocalSeq() };state.messages = { ...state.messages, [conversationId]: sortMessages([...existing, withSeq]) };syncLastTipFromMessages(state, conversationId);}, _apply_MARK_MESSAGE_FAILED({ conversationId, clientId }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.map((m) => m.client_id === clientId && (m.pending || m.awaiting_server || m.send_status === SEND_STATUS.SENDING || m.send_status === SEND_STATUS.QUEUED) && !isServerId(m.id) ? { ...m, pending: false, awaiting_server: false, failed: true, send_status: SEND_STATUS.FAILED, upload_progress: null } : m) };syncLastTipFromMessages(state, conversationId);}, _apply_REMOVE_FAILED_MESSAGE({ conversationId, clientId }) {const state = this.$state;const existing = state.messages[conversationId] || [];state.messages = { ...state.messages, [conversationId]: existing.filter((m) => m.client_id !== clientId) };syncLastTipFromMessages(state, conversationId);}, _apply_UPDATE_MESSAGE({ conversationId, message: rawMessage }) {const state = this.$state;const message = normalizeMessagePayload(rawMessage);if (!message) return;const existing = state.messages[conversationId] || [];const mid = message?.id;const cid = message?.client_id;state.messages = { ...state.messages, [conversationId]: existing.map((m) => {const match = mid != null && sameMessageId(m.id, mid) || cid != null && (m.client_id === cid || m.id === cid);if (!match) return m; // Ignore progress-only patches once the bubble already settled on a server id.
           // Late XHR progress after APPEND used to keep mutating the row and could race
           // the next send's reconciliation.
-          const progressOnly = message && Object.keys(message).every((k) => k === 'client_id' || k === 'id' || k === 'upload_progress' || k === 'pending') && Object.prototype.hasOwnProperty.call(message, 'upload_progress');if (progressOnly && isServerId(m.id) && !m.pending) {return m;}const next = { ...m, ...message, client_id: message.client_id || m.client_id || null, ...mergeReceiptFields(m, message), ...mergeE2eDisplayFields(m, message) };if (message.type == null && m.type) next.type = m.type;if (isMediaMessageType(m.type) && message.type && !isMediaMessageType(message.type)) {next.type = m.type;}if (message.meta !== undefined) {next.meta = mergeMessageMeta(m, message);} // Stale upload-progress patches used to rewrite a settled server id
+          const isEditUpload = !!(message?.pending_edit === true || (m?.pending_edit === true && message?.pending_edit !== false));
+          const progressOnly = message && Object.keys(message).every((k) => k === 'client_id' || k === 'id' || k === 'upload_progress' || k === 'pending' || k === 'pending_edit') && Object.prototype.hasOwnProperty.call(message, 'upload_progress');if (progressOnly && isServerId(m.id) && !m.pending && !isEditUpload) {return m;}const next = { ...m, ...message, client_id: message.client_id || m.client_id || null, ...mergeReceiptFields(m, message), ...mergeE2eDisplayFields(m, message) };if (message.type == null && m.type) next.type = m.type;if (isMediaMessageType(m.type) && message.type && !isMediaMessageType(message.type) && !isEditUpload) {next.type = m.type;}if (message.meta !== undefined) {next.meta = mergeMessageMeta(m, message);} // Stale upload-progress patches used to rewrite a settled server id
           // back to the client id and flip pending:true — media then vanished
           // when the next send reconciled against that fake pending row.
           if (isServerId(m.id) && !isServerId(message?.id)) {next.id = m.id;}
-          // Never demote wire-sent / durable ticks back to pending/clock.
-          if (message?.pending === true && isWireSentBubble(m)) {
+          // Never demote wire-sent / durable ticks back to pending/clock (except active media-edit uploads).
+          if (isEditUpload) {
+            next.pending = true;
+            next.pending_edit = true;
+          } else if (message?.pending_edit === false) {
+            next.pending = false;
+            next.pending_edit = false;
+            next.upload_progress = null;
+          } else if (message?.pending === true && isWireSentBubble(m)) {
             next.pending = false;
             next.awaiting_server = m.awaiting_server || next.awaiting_server;
             next.send_status = m.send_status || next.send_status || SEND_STATUS.SENT;

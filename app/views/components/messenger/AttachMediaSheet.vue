@@ -57,6 +57,7 @@ export default {
   components: { BottomSheetDrawer, SolarIcon },
   props: {
     open: { type: Boolean, default: false },
+    editMediaMode: { type: Boolean, default: false },
   },
   emits: ['close', 'select'],
   computed: {
@@ -70,7 +71,7 @@ export default {
     items() {
       const rows = [];
       const allow = (type) => this.canMessengerUpload(type);
-      if (allow('photo')) {
+      if (!this.editMediaMode && allow('photo')) {
         rows.push({
           value: 'camera',
           label: this.$t('messenger.camera'),
@@ -106,7 +107,7 @@ export default {
           fg: '#fff',
         });
       }
-      if (this.canMessengerFeature('location')) {
+      if (!this.editMediaMode && this.canMessengerFeature('location')) {
         rows.push({
           value: 'location',
           label: this.$t('messenger.location'),

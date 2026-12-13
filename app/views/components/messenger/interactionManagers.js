@@ -197,68 +197,318 @@ export function dismissKeyboard() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Navigation / History stack                                         */
+/* Navigation / History stack (Single Source of Truth)                */
 /* ------------------------------------------------------------------ */
 
 const HISTORY_KEY = 'mzrNav';
-const TRAP_STATE = { [HISTORY_KEY]: true, mzrTrap: true };
+const TRAP_KEY = 'mzrTrap';
+const NAV_ID_KEY = 'mzrNavId';
+const SEQ_KEY = 'mzrSeq';
+const URL_KEY = 'mzrUrl';
+const MAX_GESTURE_CUSHION = 16;
+let navInstanceSeq = 0;
+
+function hasRealUserActivation() {
+  if (typeof navigator === 'undefined' || !navigator.userActivation) return true;
+  return !!navigator.userActivation.isActive;
+}
+
+function readCurrentRelativeUrl() {
+  if (typeof window === 'undefined' || !window.location) return '/';
+  const path = window.location.pathname || '/';
+  const search = window.location.search || '';
+  const hash = window.location.hash || '';
+  return `${path}${search}${hash}` || '/';
+}
+
+export function isNonMessengerInternalPath(rawPath) {
+  if (typeof rawPath !== 'string') return false;
+  const p = rawPath.trim();
+  if (!p.startsWith('/') || p.startsWith('//')) return false;
+  if (p === '/messenger' || p.startsWith('/messenger/') || p.startsWith('/messenger?')) {
+    return false;
+  }
+  return true;
+}
+
+function extractSameOriginNonMessengerPath(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl || typeof window === 'undefined' || !window.location) {
+    return null;
+  }
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    if (parsed.origin !== window.location.origin) return null;
+    const rel = `${parsed.pathname || '/'}${parsed.search || ''}${parsed.hash || ''}`;
+    return isNonMessengerInternalPath(rel) ? rel : null;
+  } catch {
+    return null;
+  }
+}
+
+function cloneRouterState(state) {
+  if (!state || typeof state !== 'object') return {};
+  const out = {};
+  for (const key of Object.keys(state)) {
+    const val = state[key];
+    if (val === undefined || typeof val === 'function') continue;
+    if (val === null || typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+      out[key] = val;
+    } else if (key === 'scroll' && typeof val === 'object') {
+      out.scroll = {
+        left: Number(val.left) || 0,
+        top: Number(val.top) || 0,
+      };
+    }
+  }
+  return out;
+}
 
 /**
- * Create a history-trap controller for Android/browser back.
- * `onBack` should return true if a level was consumed (stay in app).
- * `onRootBack` is called when already at the logical root (e.g. show exit sheet).
+ * Create a unified navigation / history controller for Android, Browser Back,
+ * Escape key, and internal header Back buttons.
+ *
+ * Guarantees:
+ * - Capture-phase `popstate` runs BEFORE Vue Router so back never leaks out of
+ *   `/messenger` or jumps to a stale URL/chat.
+ * - Trap states preserve Vue Router metadata (`current`, `back`, `position`)
+ *   AND pass explicit `activeUrl` to `pushState`, never cloning popped foreign state.
+ * - `$router.replace` updates can re-stamp the trap via `stampTrap()` without
+ *   pushing duplicate entries or stripping trap state.
+ * - `stepBack()` is the single source of truth called by OS back, browser back,
+ *   and internal Back triggers alike.
  */
-export function createNavigationHistory({ onBack, onRootBack, isAtRoot } = {}) {
+export function createNavigationHistory({ onBack, onRootBack, isAtRoot, isLocked } = {}) {
+  const instanceId = `mzr-nav-${++navInstanceSeq}`;
   let armed = false;
+  let exited = false;
   let handling = false;
+  let seq = 0;
+  let activeUrl = '/';
+  let entryReturnPath = null;
+  let savedRouterState = {};
+  let gestureListenersBound = false;
+  let gestureCushion = 0;
 
-  function pushTrap() {
-    if (typeof window === 'undefined') return;
+  function captureEntryReturnIfUnset() {
+    if (entryReturnPath !== null || typeof window === 'undefined') return;
+    const stateBack = window.history?.state?.back;
+    if (isNonMessengerInternalPath(stateBack)) {
+      entryReturnPath = stateBack;
+      return;
+    }
+    if (typeof document !== 'undefined' && (window.history?.length || 0) > 1) {
+      const refPath = extractSameOriginNonMessengerPath(document.referrer);
+      if (refPath) {
+        entryReturnPath = refPath;
+        return;
+      }
+    }
+    entryReturnPath = '';
+  }
+
+  function hasTrapOnTop() {
+    if (typeof window === 'undefined') return true;
+    const st = window.history?.state;
+    return !!(st && typeof st === 'object' && st[NAV_ID_KEY] === instanceId && st[TRAP_KEY] === true);
+  }
+
+  function buildTrapState(baseState, url, { push = false } = {}) {
+    const clean = cloneRouterState(baseState);
+    const basePos = typeof clean.position === 'number' ? clean.position : 0;
+    const nextPos = push ? basePos + 1 : basePos;
+    return {
+      ...clean,
+      back: push ? (clean.current || url) : (clean.back ?? null),
+      current: url,
+      forward: null,
+      position: nextPos,
+      replaced: !push,
+      [HISTORY_KEY]: true,
+      [TRAP_KEY]: true,
+      [NAV_ID_KEY]: instanceId,
+      [SEQ_KEY]: ++seq,
+      [URL_KEY]: url,
+    };
+  }
+
+  function pushTrap({ useSaved = false, requireUserActivation = true } = {}) {
+    if (typeof window === 'undefined') return false;
+    if (requireUserActivation && !hasRealUserActivation()) return false;
     try {
-      window.history.pushState({ ...TRAP_STATE, t: Date.now() }, '');
+      const targetUrl = activeUrl || readCurrentRelativeUrl();
+      const base = useSaved
+        ? savedRouterState
+        : cloneRouterState(window.history?.state);
+      const trapState = buildTrapState(base, targetUrl, { push: true });
+      window.history.pushState(trapState, '', targetUrl);
+      savedRouterState = cloneRouterState(window.history?.state || trapState);
+      gestureCushion = Math.min(MAX_GESTURE_CUSHION, gestureCushion + 1);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function setPendingUrl(nextUrl) {
+    if (typeof nextUrl === 'string' && nextUrl.startsWith('/')) {
+      activeUrl = nextUrl;
+    }
+  }
+
+  function stampTrap(nextUrl) {
+    if (!armed || exited || typeof window === 'undefined') return;
+    const targetUrl = (typeof nextUrl === 'string' && nextUrl.startsWith('/'))
+      ? nextUrl
+      : readCurrentRelativeUrl();
+    activeUrl = targetUrl;
+    try {
+      const currentState = cloneRouterState(window.history?.state);
+      const stamped = buildTrapState(currentState, targetUrl, { push: false });
+      window.history.replaceState(stamped, '', targetUrl);
+      savedRouterState = cloneRouterState(window.history?.state || stamped);
     } catch {
       /* noop */
     }
   }
 
-  function onPopState() {
-    if (handling) return;
+  function stepBack() {
+    if (typeof isLocked === 'function' && isLocked()) {
+      return true;
+    }
+    const handled = typeof onBack === 'function' ? !!onBack() : false;
+    if (handled) return true;
+
+    const atRoot = typeof isAtRoot === 'function' ? !!isAtRoot() : true;
+    if (atRoot || !handled) {
+      if (typeof onRootBack === 'function') onRootBack();
+      return true;
+    }
+    return false;
+  }
+
+  function onPopState(e) {
+    if (!armed || exited || handling) return;
     handling = true;
     try {
-      // Always re-arm first so Vue Router cannot leave mid-handling.
-      pushTrap();
+      if (e && typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-      const atRoot = typeof isAtRoot === 'function' ? !!isAtRoot() : false;
-      if (atRoot) {
-        if (typeof onRootBack === 'function') onRootBack();
-        return;
+      if (gestureCushion > 0) {
+        gestureCushion -= 1;
       }
-      if (typeof onBack === 'function') onBack();
+
+      // Keep the address bar & Vue Router state aligned on the current messenger URL
+      // using replaceState (never pushState without a real user gesture, which triggers
+      // Chrome/Android's History Manipulation Intervention and skips back to prior sites).
+      stampTrap(activeUrl);
+      stepBack();
     } finally {
       handling = false;
     }
   }
 
-  function arm() {
-    if (armed || typeof window === 'undefined') return;
-    armed = true;
-    pushTrap();
+  function onUserGesture(e) {
+    if (!armed || exited || handling) return;
+    if (e?.type === 'keydown' && e.repeat) return;
+    if (gestureCushion === 0) {
+      // First real gesture on the page: create a 3-entry user-activated cushion so
+      // even a single tap supports closing the view, opening the Exit sheet, AND
+      // dismissing the Exit sheet via Back without leaving the page.
+      if (pushTrap({ useSaved: false, requireUserActivation: false })) {
+        pushTrap({ useSaved: false, requireUserActivation: false });
+        pushTrap({ useSaved: false, requireUserActivation: false });
+      }
+      return;
+    }
+    if (gestureCushion < MAX_GESTURE_CUSHION) {
+      pushTrap({ useSaved: false, requireUserActivation: false });
+    }
+  }
+
+  function bindListeners() {
+    if (typeof window === 'undefined') return;
     window.addEventListener('popstate', onPopState, true);
+    if (!gestureListenersBound) {
+      gestureListenersBound = true;
+      window.addEventListener('pointerdown', onUserGesture, { capture: true, passive: true });
+      window.addEventListener('keydown', onUserGesture, { capture: true, passive: true });
+    }
+  }
+
+  function unbindListeners() {
+    if (typeof window === 'undefined') return;
+    window.removeEventListener('popstate', onPopState, true);
+    if (gestureListenersBound) {
+      gestureListenersBound = false;
+      window.removeEventListener('pointerdown', onUserGesture, true);
+      window.removeEventListener('keydown', onUserGesture, true);
+    }
+  }
+
+  function arm() {
+    if (typeof window === 'undefined') return;
+    exited = false;
+    activeUrl = readCurrentRelativeUrl();
+    captureEntryReturnIfUnset();
+    if (!armed) {
+      armed = true;
+      // Only push immediately if the browser currently has active user activation
+      // (e.g. SPA navigation into /messenger). Otherwise wait for the first user
+      // gesture so Chrome never flags the entry as skippable history manipulation.
+      if (hasRealUserActivation() && gestureCushion === 0) {
+        pushTrap({ useSaved: false, requireUserActivation: true });
+      } else {
+        stampTrap(activeUrl);
+      }
+      bindListeners();
+      return;
+    }
+    stampTrap(activeUrl);
+  }
+
+  function rearm() {
+    exited = false;
+    armed = false;
+    gestureCushion = 0;
+    arm();
   }
 
   function disarm() {
-    if (!armed || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') {
+      armed = false;
+      return;
+    }
     armed = false;
-    window.removeEventListener('popstate', onPopState, true);
+    unbindListeners();
   }
 
   /** Temporarily allow a real history exit (after user confirms leave). */
   function allowExit(navigate) {
+    exited = true;
     disarm();
-    if (typeof navigate === 'function') navigate();
+    if (typeof navigate === 'function') return navigate();
+    return undefined;
   }
 
-  return { arm, disarm, allowExit, pushTrap };
+  function getEntryReturnPath() {
+    return isNonMessengerInternalPath(entryReturnPath) ? entryReturnPath : null;
+  }
+
+  return {
+    arm,
+    rearm,
+    disarm,
+    allowExit,
+    pushTrap,
+    stepBack,
+    stampTrap,
+    setPendingUrl,
+    getEntryReturnPath,
+    getGestureCushion: () => gestureCushion,
+    isArmed: () => armed && !exited,
+    _instanceId: instanceId,
+  };
 }
 
 /**

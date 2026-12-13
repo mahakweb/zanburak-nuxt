@@ -8,41 +8,39 @@ definePageMeta({
 <template>
     <AdminMasterPage>
         <template #breadcrumb-actions>
-            <button v-if="selectedTab === 'missions'" v-can="'missions.create'" @click.prevent="openCreateMissionModal" :class="BTN_SECONDARY">
+            <button v-if="selectedTab === 'missions'" v-can="'missions.create'" @click.prevent="openCreateMissionModal" class="flex items-center shrink-0 group h-9 select-none rounded-lg bg-white px-3 text-sm font-semibold leading-8 text-gray-800 shadow-[0_-3px_0_0px_#d4d4d5_inset,0_0_0_1px_#f4f4f8_inset,0_0.5px_0_1.5px_#fff_inset] hover:bg-zinc-100">
                 <span class="flex items-center gap-1.5">
                     ایجاد ماموریت
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><path d="M12 3a1 1 0 0 0-1 1v7H4a1 1 0 1 0 0 2h7v7a1 1 0 1 0 2 0v-7h7a1 1 0 1 0 0-2h-7V4a1 1 0 0 0-1-1z" fill="currentColor"/></svg>
                 </span>
             </button>
-            <button v-if="selectedTab === 'categories'" v-can="'mission-categories.manage'" @click.prevent="openCreateCategoryModal" :class="BTN_SECONDARY">
+            <button v-if="selectedTab === 'categories'" v-can="'mission-categories.manage'" @click.prevent="openCreateCategoryModal" class="flex items-center shrink-0 group h-9 select-none rounded-lg bg-white px-3 text-sm font-semibold leading-8 text-gray-800 shadow-[0_-3px_0_0px_#d4d4d5_inset,0_0_0_1px_#f4f4f8_inset,0_0.5px_0_1.5px_#fff_inset] hover:bg-zinc-100">
                 <span class="flex items-center gap-1.5">ایجاد دسته‌بندی</span>
             </button>
-            <button @click.prevent="refreshAll" :disabled="loading" :class="BTN_SECONDARY">
-                <span class="flex items-center gap-1.5">
-                    بروزرسانی
-                    <svg class="w-4 h-4" :class="{ 'animate-spin': loading }" viewBox="0 0 24 24" fill="none">
-                        <path d="M12 8 L8 8 C5.790861 8 4 9.790861 4 12 L4 13 C4 14.6568542 5.34314575 16 7 16 L7 18 C4.23857625 18 2 15.7614237 2 13 L2 12 C2 8.6862915 4.6862915 6 8 6 L12 6 L12 4.72799742 Z" fill="currentColor"/>
-                    </svg>
-                </span>
+            <button @click.prevent="refreshAll" :disabled="loading" class="flex items-center shrink-0 group h-9 select-none rounded-lg bg-white px-3 text-sm font-semibold leading-8 text-gray-800 shadow-[0_-3px_0_0px_#d4d4d5_inset,0_0_0_1px_#f4f4f8_inset,0_0.5px_0_1.5px_#fff_inset] hover:bg-zinc-100">
+                بروزرسانی
+                <svg class="w-5 h-5 ms-2 -mt-0.5 shrink-0" :class="{ 'animate-spin': loading }" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke="2" d="M12.0789 2.25C7.2854 2.25 3.34478 5.913 2.96055 10.5833H2.00002C1.69614 10.5833 1.42229 10.7667 1.30655 11.0477C1.19081 11.3287 1.25606 11.6517 1.47178 11.8657L3.15159 13.5324C3.444 13.8225 3.91567 13.8225 4.20808 13.5324L5.88789 11.8657C6.10361 11.6517 6.16886 11.3287 6.05312 11.0477C5.93738 10.7667 5.66353 10.5833 5.35965 10.5833H4.4668C4.84652 6.75167 8.10479 3.75 12.0789 3.75C14.8484 3.75 17.2727 5.20845 18.6156 7.39279C18.8325 7.74565 19.2944 7.85585 19.6473 7.63892C20.0002 7.42199 20.1104 6.96007 19.8934 6.60721C18.2871 3.99427 15.3873 2.25 12.0789 2.25Z" fill="currentColor"></path> 
+                            <path stroke="2" opacity="0.5" d="M20.8412 10.4666C20.5491 10.1778 20.0789 10.1778 19.7868 10.4666L18.1005 12.1333C17.8842 12.3471 17.8185 12.6703 17.934 12.9517C18.0496 13.233 18.3236 13.4167 18.6278 13.4167H19.5269C19.1456 17.2462 15.876 20.25 11.8828 20.25C9.10034 20.25 6.66595 18.7903 5.31804 16.6061C5.10051 16.2536 4.63841 16.1442 4.28591 16.3618C3.93342 16.5793 3.82401 17.0414 4.04154 17.3939C5.65416 20.007 8.56414 21.75 11.8828 21.75C16.6907 21.75 20.6476 18.0892 21.0332 13.4167H22.0002C22.3044 13.4167 22.5784 13.233 22.694 12.9517C22.8096 12.6703 22.7438 12.3471 22.5275 12.1333L20.8412 10.4666Z" fill="currentColor"></path>
+                        </svg>
             </button>
         </template>
 
         <div class="min-w-0 space-y-4">
             <!-- Tab bar -->
-            <div class="p-2 md:p-3 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200/80 dark:border-gray-700/80 shadow-sm">
-                <div class="p-1.5 flex items-center gap-1 overflow-x-auto custom-scrollbar bg-gray-100/70 dark:bg-gray-800/70 rounded-xl">
-                    <button v-for="tab in tabs" :key="tab.id" @click.prevent="switchTab(tab.id)"
-                        class="shrink-0 flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg transition-all duration-200"
-                        :class="selectedTab === tab.id
-                            ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
-                            : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-200'">
-                        <span>{{ tab.label }}</span>
-                        <span v-if="tab.badge" class="ms-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{{ tab.badge }}</span>
-                    </button>
-                </div>
+            <div class="p-1.5 flex items-center lg:w-max gap-1 overflow-x-auto custom-scrollbar bg-white dark:bg-gray-900 rounded-xl">
+                <button v-for="tab in tabs" :key="tab.id" @click.prevent="switchTab(tab.id)"
+                    class="shrink-0 flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-lg transition-all duration-200"
+                    :class="selectedTab === tab.id
+                        ? 'bg-gray-800 dark:bg-gray-200 text-gray-200 dark:text-gray-800 shadow-sm'
+                        : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-200'">
+                    <span>{{ tab.label }}</span>
+                    <span v-if="tab.badge" class="ms-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">{{ tab.badge }}</span>
+                </button>
             </div>
 
-            <LoadingComponent v-if="loading && !hasLoaded" />
+            <!-- <LoadingComponent v-if="loading && !hasLoaded" /> -->
+            <AdminInlineLoading v-if="loading && !hasLoaded" />
 
             <template v-else>
                 <!-- ===== OVERVIEW ===== -->
@@ -181,13 +179,9 @@ definePageMeta({
 
                 <!-- ===== MISSIONS ===== -->
                 <div v-if="selectedTab === 'missions'" class="space-y-4">
-                    <div v-if="missionsLoading && !missions.length" class="flex flex-col items-center justify-center py-16 text-center">
-                        <div class="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3 animate-pulse">
-                            <svg class="w-5 h-5 text-gray-400" viewBox="0 0 24 24" fill="none"><path d="M12 8V12L15 15M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                        </div>
-                        <p class="text-xs font-medium text-gray-500 dark:text-gray-400">در حال بارگذاری ماموریت‌ها...</p>
-                    </div>
+                    <AdminInlineLoading v-if="missionsLoading && !missions.length" :message="'در حال بارگذاری ماموریت‌ها...'"/>
                     <template v-else>
+                        
                     <div class="gap-y-2 flex flex-col lg:flex-row lg:items-end lg:justify-between">
                         <div class="lg:max-w-xs w-full">
                             <div class="relative w-full">
@@ -239,20 +233,21 @@ definePageMeta({
                             </div>
                             <div class="inline-flex">
                                 <button @click.prevent="clearMissionFilters" title="پاک کردن فیلترها"
-                                    class="flex items-center justify-center h-8 w-8 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 rounded-lg">
-                                    <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M16.8809 10C14.2609 10 12.1309 12.13 12.1309 14.75C12.1309 15.64 12.3809 16.48 12.8209 17.2C13.6409 18.58 15.1509 19.5 16.8809 19.5C18.6109 19.5 20.1209 18.57 20.9409 17.2C21.3809 16.49 21.6309 15.64 21.6309 14.75C21.6309 12.13 19.5109 10 16.8809 10ZM18.6809 16.52C18.5309 16.67 18.3409 16.74 18.1509 16.74C17.9609 16.74 17.7709 16.67 17.6209 16.52L16.9009 15.8L16.1509 16.55C16.0009 16.7 15.8109 16.77 15.6209 16.77C15.4309 16.77 15.2409 16.7 15.0909 16.55C14.8009 16.26 14.8009 15.78 15.0909 15.49L15.8409 14.74L15.1209 14.01C14.8309 13.72 14.8309 13.24 15.1209 12.95C15.4109 12.66 15.8909 12.66 16.1809 12.95L16.9009 13.67L17.6009 12.97C17.8909 12.68 18.3709 12.68 18.6609 12.97C18.9509 13.26 18.9509 13.74 18.6609 14.03L17.9609 14.73L18.6809 15.46C18.9809 15.75 18.9809 16.23 18.6809 16.52Z" fill="currentColor"></path>
-                                    <path d="M20.5799 4.02V6.24C20.5799 7.05 20.0799 8.06 19.5799 8.57L19.3999 8.73C19.2599 8.86 19.0499 8.89 18.8699 8.83C18.6699 8.76 18.4699 8.71 18.2699 8.66C17.8299 8.55 17.3599 8.5 16.8799 8.5C13.4299 8.5 10.6299 11.3 10.6299 14.75C10.6299 15.89 10.9399 17.01 11.5299 17.97C12.0299 18.81 12.7299 19.51 13.4899 19.98C13.7199 20.13 13.8099 20.45 13.6099 20.63C13.5399 20.69 13.4699 20.74 13.3999 20.79L11.9999 21.7C10.6999 22.51 8.90992 21.6 8.90992 19.98V14.63C8.90992 13.92 8.50992 13.01 8.10992 12.51L4.31992 8.47C3.81992 7.96 3.41992 7.05 3.41992 6.45V4.12C3.41992 2.91 4.31992 2 5.40992 2H18.5899C19.6799 2 20.5799 2.91 20.5799 4.02Z" fill="currentColor"></path>
-                                </svg>
-                            </button>
+                                    class="flex items-center justify-center h-8 w-8 bg-rose-400/20 hover:bg-opacity-90 rounded-lg shrink-0">
+                                    <svg class="w-4 h-4 text-rose-500" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M16.8809 10C14.2609 10 12.1309 12.13 12.1309 14.75C12.1309 15.64 12.3809 16.48 12.8209 17.2C13.6409 18.58 15.1509 19.5 16.8809 19.5C18.6109 19.5 20.1209 18.57 20.9409 17.2C21.3809 16.49 21.6309 15.64 21.6309 14.75C21.6309 12.13 19.5109 10 16.8809 10ZM18.6809 16.52C18.5309 16.67 18.3409 16.74 18.1509 16.74C17.9609 16.74 17.7709 16.67 17.6209 16.52L16.9009 15.8L16.1509 16.55C16.0009 16.7 15.8109 16.77 15.6209 16.77C15.4309 16.77 15.2409 16.7 15.0909 16.55C14.8009 16.26 14.8009 15.78 15.0909 15.49L15.8409 14.74L15.1209 14.01C14.8309 13.72 14.8309 13.24 15.1209 12.95C15.4109 12.66 15.8909 12.66 16.1809 12.95L16.9009 13.67L17.6009 12.97C17.8909 12.68 18.3709 12.68 18.6609 12.97C18.9509 13.26 18.9509 13.74 18.6609 14.03L17.9609 14.73L18.6809 15.46C18.9809 15.75 18.9809 16.23 18.6809 16.52Z" fill="currentColor"></path>
+                                        <path d="M20.5799 4.02V6.24C20.5799 7.05 20.0799 8.06 19.5799 8.57L19.3999 8.73C19.2599 8.86 19.0499 8.89 18.8699 8.83C18.6699 8.76 18.4699 8.71 18.2699 8.66C17.8299 8.55 17.3599 8.5 16.8799 8.5C13.4299 8.5 10.6299 11.3 10.6299 14.75C10.6299 15.89 10.9399 17.01 11.5299 17.97C12.0299 18.81 12.7299 19.51 13.4899 19.98C13.7199 20.13 13.8099 20.45 13.6099 20.63C13.5399 20.69 13.4699 20.74 13.3999 20.79L11.9999 21.7C10.6999 22.51 8.90992 21.6 8.90992 19.98V14.63C8.90992 13.92 8.50992 13.01 8.10992 12.51L4.31992 8.47C3.81992 7.96 3.41992 7.05 3.41992 6.45V4.12C3.41992 2.91 4.31992 2 5.40992 2H18.5899C19.6799 2 20.5799 2.91 20.5799 4.02Z" fill="currentColor"></path>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                     </div>
+                    <AdminStatusLegend :items="publishLegendItems" />
 
                     <!-- TABLE VIEW -->
                     <div v-if="missionDataView === 'list' && missions.length" class="overflow-x-auto md:custom-scrollbar">
                         <table class="min-w-full text-sm text-gray-700 dark:text-gray-300 rounded-lg divide-y-4 divide-gray-100 dark:divide-gray-800">
-                            <thead class="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
                                 <tr class="text-xs font-semibold text-start">
                                     <th class="px-3 py-3 whitespace-nowrap text-start">ماموریت</th>
                                     <th class="px-2 py-3 whitespace-nowrap text-start">دسته‌بندی</th>
@@ -267,7 +262,8 @@ definePageMeta({
                             </thead>
                             <tbody class="divide-y-4 divide-gray-100 dark:divide-gray-800">
                                 <tr v-for="mission in missions" :key="mission.id" class="bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 hover:bg-amber-50/40 dark:hover:bg-gray-800/60 transition-colors" :class="{ 'opacity-60': !mission.is_active }">
-                                    <td class="px-3 py-3 text-start">
+                                    <td class="px-3 py-3 text-start relative">
+                                        <div class="absolute start-0 w-1 h-10 rounded-e-xl" :class="{ 'bg-emerald-400 dark:bg-emerald-600': mission.is_active, 'bg-gray-400 dark:bg-gray-600': !mission.is_active }"></div>
                                         <div class="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity" @click="openMissionDetail(mission)">
                                             <MissionIcon :icon="mission.icon" size-class="w-9 h-9" />
                                             <div class="min-w-0 max-w-[14rem]">
@@ -322,9 +318,10 @@ definePageMeta({
                     <!-- GRID VIEW -->
                     <div v-else-if="missionDataView === 'grid' && missions.length" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                         <div v-for="mission in missions" :key="mission.id"
-                            class="group relative bg-white dark:bg-gray-900 rounded-xl border border-gray-200/80 dark:border-gray-700/80 overflow-hidden shadow-sm hover:shadow-md transition-all"
-                            :class="{ 'opacity-60': !mission.is_active }">
-                            <div class="p-4">
+                            class="group relative bg-white dark:bg-gray-900 rounded-xl  border-gray-200/80 dark:border-gray-700/80 overflow-hidden shadow-sm hover:shadow-md transition-all"
+                            :class="{ 'opacity-70': !mission.is_active }">
+                            <div class="p-4 relative">
+                                <div class="absolute start-0 w-1 h-10 rounded-e-xl" :class="{ 'bg-emerald-400 dark:bg-emerald-600': mission.is_active, 'bg-gray-400 dark:bg-gray-600': !mission.is_active }"></div>
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-80 transition-opacity" @click="openMissionDetail(mission)">
                                         <MissionIcon :icon="mission.icon" size-class="w-10 h-10" />
@@ -346,23 +343,23 @@ definePageMeta({
                                                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 16 16"><path d="M9.5 13a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"/></svg>
                                             </PopoverButton>
                                             <PopoverPanel class="absolute top-full end-0 z-30 mt-2 p-1.5 bg-white dark:bg-gray-900 rounded-lg shadow-lg border border-gray-200/80 dark:border-gray-700/80 min-w-[9rem]">
-                                                <button @click.prevent="openMissionDetail(mission)" class="block w-full text-start px-3 py-2 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">جزئیات و شرکت‌کنندگان</button>
-                                                <button v-can="'missions.update'" @click.prevent="openEditMissionModal(mission)" class="block w-full text-start px-3 py-2 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">ویرایش</button>
-                                                <button v-can="'missions.delete'" @click.prevent="openDeleteMissionModal(mission)" class="block w-full text-start px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg">حذف</button>
+                                                <button @click.prevent="openMissionDetail(mission)" class="block w-full text-start px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">جزئیات</button>
+                                                <button v-can="'missions.update'" @click.prevent="openEditMissionModal(mission)" class="block w-full text-start px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">ویرایش</button>
+                                                <button v-can="'missions.delete'" @click.prevent="openDeleteMissionModal(mission)" class="block w-full text-start px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg">حذف</button>
                                             </PopoverPanel>
                                         </Popover>
                                     </div>
                                 </div>
 
                                 <p class="mt-2 text-xs text-gray-500 dark:text-gray-400 line-clamp-2">{{ mission.description }}</p>
-
-                                <div class="mt-3 flex flex-wrap gap-1.5">
+                                <div class="my-3 border-t-2 border-gray-100 dark:border-gray-800"></div>
+                                <div class="flex flex-wrap gap-1.5">
                                     <span class="text-xs font-medium text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">{{ mission.category?.title }}</span>
                                     <span class="text-xs font-medium text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">{{ mission.is_wired ? 'Listener متصل' : 'بدون Listener' }}</span>
                                     <span class="text-xs font-medium text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">{{ mission.levels_count }} سطح · {{ formatNumber(mission.total_exp) }} امتیاز</span>
                                     <span v-if="!mission.is_active" class="text-xs font-medium text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">غیرفعال</span>
                                 </div>
-
+                                <div class="my-3 border-t-2 border-gray-100 dark:border-gray-800"></div>
                                 <div class="mt-3 grid grid-cols-3 gap-2">
                                     <div class="text-center p-2 rounded-lg bg-gray-50 dark:bg-gray-800/50">
                                         <p class="text-xs font-medium text-gray-900 dark:text-white">{{ formatNumber(mission.participants_count) }}</p>
@@ -378,13 +375,13 @@ definePageMeta({
                                     </div>
                                 </div>
 
-                                <div class="mt-3 space-y-1">
+                                <div class="flex flex-col mt-3 space-y-0.5 p-2 rounded-xl border-2 border-gray-100 dark:border-gray-800">
                                     <div v-for="(level, lvl) in Object.entries(mission.levels || {}).slice(0, 3)" :key="lvl"
-                                        class="flex items-center justify-between text-xs px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/40 text-gray-600 dark:text-gray-300">
+                                        class="flex items-center justify-between text-xs px-2 py-1 first:rounded-t-lg last:rounded-b-lg bg-gray-50 dark:bg-gray-800/40 text-gray-600 dark:text-gray-300">
                                         <span>سطح {{ level[0] }}</span>
                                         <span class="font-medium">هدف: {{ level[1].goal }} · امتیاز: {{ level[1].exp }}</span>
                                     </div>
-                                    <p v-if="mission.levels_count > 3" class="text-xs text-gray-400 text-center">+ {{ mission.levels_count - 3 }} سطح دیگر</p>
+                                    <button v-if="mission.levels_count > 3" @click.prevent="openMissionDetail(mission)" class="mx-auto mt-3 px-4 py-1 rounded-lg text-xs font-medium bg-gray-100 dark:bg-gray-800 text-orange-500 dark:text-orange-500 text-center">+ {{ mission.levels_count - 3 }} سطح دیگر</button>
                                 </div>
                             </div>
                         </div>
@@ -426,12 +423,7 @@ definePageMeta({
                         </div>
                     </div>
 
-                    <div v-if="participantsLoading" class="flex flex-col items-center justify-center py-16 text-center">
-                        <div class="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3 animate-pulse">
-                            <svg class="w-5 h-5 text-gray-400" viewBox="0 0 24 24" fill="none"><path d="M12 8V12L15 15M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                        </div>
-                        <p class="text-xs font-medium text-gray-500 dark:text-gray-400">در حال بارگذاری شرکت‌کنندگان...</p>
-                    </div>
+                    <AdminInlineLoading v-if="participantsLoading" :message="'در حال بارگذاری شرکت‌کنندگان...'"/>
 
                     <template v-else>
                         <div v-if="participantSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -517,7 +509,7 @@ definePageMeta({
                     <template v-else>
                         <div v-if="categories.length" class="overflow-x-auto md:custom-scrollbar">
                         <table class="min-w-full text-sm text-gray-700 dark:text-gray-300 rounded-lg divide-y-4 divide-gray-100 dark:divide-gray-800">
-                            <thead class="bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
                                 <tr class="text-xs font-semibold text-start">
                                     <th class="px-3 py-3 whitespace-nowrap text-start">عنوان</th>
                                     <th class="px-2 py-3 whitespace-nowrap text-start">عنوان انگلیسی</th>
@@ -564,7 +556,7 @@ definePageMeta({
                 </div>
 
                 <!-- ===== SCORES ===== -->
-                <div v-if="selectedTab === 'scores'" class="space-y-4">
+                <div v-if="selectedTab === 'scores'" class="space-y-4 lg:max-w-screen-md">
                     <div v-if="overviewLoading && !stats" class="flex flex-col items-center justify-center py-16 text-center">
                         <div class="w-10 h-10 rounded-xl bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3 animate-pulse">
                             <svg class="w-5 h-5 text-gray-400" viewBox="0 0 24 24" fill="none"><path d="M12 8V12L15 15M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -611,7 +603,7 @@ definePageMeta({
         <!-- Mission Detail Drawer -->
         <BottomSheetDrawer v-model="showDetailModal" :initialHeight="0.8" :maxHeight="0.95"
             :panelClass="'bg-white dark:bg-gray-900 border-t border-gray-500/70 dark:border-gray-700/70 rounded-t-2xl lg:rounded-b-2xl lg:w-[36rem] lg:max-w-[36rem] shadow-[0_-8px_30px_rgba(15,23,42,0.35)]'"
-            :contentClass="'px-4 pb-4'" :backdropClass="'bg-gray-300/30 dark:bg-gray-500/30 backdrop-blur-sm'">
+            :contentClass="'px-4 pb-4 overflow-y-auto custom-scrollbar'" :backdropClass="'bg-gray-300/30 dark:bg-gray-500/30 backdrop-blur-sm'">
             <div v-if="selectedMission" class="space-y-3">
                 <div class="flex items-start justify-between gap-2 mb-1">
                     <div class="flex items-center gap-2 min-w-0">
@@ -704,8 +696,8 @@ definePageMeta({
 
         <!-- Mission Create/Edit Drawer -->
         <BottomSheetDrawer v-model="showMissionModal" :initialHeight="0.85" :maxHeight="0.95"
-            :panelClass="'bg-white dark:bg-gray-900 border-t border-gray-500/70 dark:border-gray-700/70 rounded-t-2xl lg:rounded-b-2xl lg:w-[36rem] lg:max-w-[36rem] shadow-[0_-8px_30px_rgba(15,23,42,0.35)]'"
-            :contentClass="'px-4 pb-4 overflow-auto'" :backdropClass="'bg-gray-300/30 dark:bg-gray-500/30 backdrop-blur-sm'">
+            :panelClass="'bg-white dark:bg-gray-900 border-t border-gray-500/70 dark:border-gray-700/70 rounded-t-2xl lg:rounded-b-2xl lg:w-[40rem] lg:max-w-[40rem] shadow-[0_-8px_30px_rgba(15,23,42,0.35)]'"
+            :contentClass="'px-4 pb-4 overflow-auto custom-scrollbar'" :backdropClass="'bg-gray-300/30 dark:bg-gray-500/30 backdrop-blur-sm'">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ missionMode === 'create' ? 'ایجاد ماموریت جدید' : 'ویرایش ماموریت' }}</h3>
                 <button type="button" @click="closeMissionModal" class="p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-400">
@@ -889,7 +881,9 @@ definePageMeta({
 
 <script>
 import AdminMasterPage from "@/views/page/admin/layouts/AdminMasterPage.vue";
-import LoadingComponent from "@/views/components/LoadingComponent.vue";
+// import LoadingComponent from "@/views/components/LoadingComponent.vue";
+import AdminInlineLoading from "@/views/components/admin/AdminInlineLoading.vue";
+import AdminStatusLegend from "@/views/components/admin/AdminStatusLegend.vue";
 import BottomSheetDrawer from "@/views/components/common/BottomSheetDrawer.vue";
 import PaginationComponent from "@/views/components/home/PaginationComponent.vue";
 import AdminReportStatCard from "@/views/components/admin/report/AdminReportStatCard.vue";
@@ -908,7 +902,7 @@ import { BTN_SECONDARY } from "@/views/components/admin/adminFormStepperMixin.js
 
 export default {
     components: {
-        AdminMasterPage, LoadingComponent, BottomSheetDrawer, PaginationComponent,
+        AdminMasterPage, AdminInlineLoading, AdminStatusLegend, BottomSheetDrawer, PaginationComponent,
         AdminReportStatCard, AdminReportChartCard,
         ComparisonLineChart, ComparisonBarChart, AdminBarChart, DoughnutChart,
         Popover, PopoverButton, PopoverPanel, RankingPanel, MissionIcon,
@@ -1012,6 +1006,12 @@ export default {
         },
         totalFormExp() {
             return (this.missionForm.levels || []).reduce((s, l) => s + (Number(l.exp) || 0), 0);
+        },
+        publishLegendItems() {
+            return [
+                { label: 'فعال', barClass: 'bg-emerald-400 dark:bg-emerald-600' },
+                { label: 'غیرفعال', barClass: 'bg-gray-400 dark:bg-gray-600' },
+            ];
         },
     },
     methods: {

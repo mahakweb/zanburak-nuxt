@@ -584,10 +584,7 @@ export default {
       }
     },
     onHeaderBack() {
-      if (this.contactForm.mode) {
-        this.closeContactForm();
-        return;
-      }
+      if (this.handleBack()) return;
       this.$emit('close');
     },
     openContactForm(mode) {

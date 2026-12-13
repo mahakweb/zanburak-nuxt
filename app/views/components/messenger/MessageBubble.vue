@@ -75,11 +75,6 @@
         </span>
       </span>
 
-      <!-- Failed-send indicator (opposite side of the bubble, mine only). -->
-      <span v-if="isMine && showFailedAffordance"
-        class="flex-shrink-0 self-center w-5 h-5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center shadow-sm ring-2 ring-red-500/30"
-        :title="$t('messenger.sendError')">!</span>
-
       <!-- Empty side (mine): tap opens context — opposite of the bubble, not on the card. -->
       <button
         v-if="gutterMenuEnabled && isMine"
@@ -96,7 +91,7 @@
             ? (isFullBleedMedia && hasMediaCaption
               ? 'w-full max-w-[320px]'
               : 'w-fit max-w-[82%] sm:max-w-[70%]')
-            : 'max-w-[82%] sm:max-w-[70%]',
+            : (hasLinkPreview ? 'max-w-[82%] sm:max-w-[380px]' : 'max-w-[82%] sm:max-w-[70%]'),
           (isSingleEmojiOnly || isSticker)
             ? 'bg-transparent text-gray-900 dark:text-gray-100 p-0'
             : (isFullBleedMedia ? 'p-0.5' : (tight ? 'px-3 py-1' : 'px-3 py-1.5')),
@@ -189,7 +184,7 @@
             :class="callLogIsMissedOrRejected ? 'is-danger' : (isMine ? 'is-mine' : 'is-other')"
             aria-hidden="true"
           >
-            <SolarIcon :name="callLogData.call_type === 'video' ? 'videoLinear' : 'phoneBold'" class="w-5 h-5" />
+            <SolarIcon :name="callLogData.call_type === 'video' ? 'videoLinear' : 'phone'" class="w-5 h-5" />
           </span>
 
           <div class="msg-call-info">
@@ -207,13 +202,15 @@
           <MessageMetaBadge
             variant="bubble"
             :stacked="false"
+            :interactive="!static && !selectionMode"
             :is-mine="isMine"
             :pinned="pinned"
             :formatted-time="formattedTime"
-            :show-pending-clock="showPendingClock"
-            :show-send-ticks="showSendTicks"
+            :show-pending-clock="false"
+            :show-send-ticks="false"
             :is-read="!!message.read_at"
             :is-delivered="!!message.delivered_at"
+            @menu-tap="onMetaMenuTap"
           />
         </div>
 
@@ -248,6 +245,7 @@
               :formatted-time="formattedTime"
               :show-pending-clock="showPendingClock"
               :show-send-ticks="showSendTicks"
+              :show-failed="showFailedAffordance"
               :is-read="!!message.read_at"
               :is-delivered="!!message.delivered_at"
               @menu-tap="onMetaMenuTap"
@@ -282,6 +280,7 @@
             :formatted-time="formattedTime"
             :show-pending-clock="showPendingClock"
             :show-send-ticks="showSendTicks"
+            :show-failed="showFailedAffordance"
             :is-read="!!message.read_at"
             :is-delivered="!!message.delivered_at"
             @menu-tap="onMetaMenuTap"
@@ -296,6 +295,7 @@
             :message="message"
             :is-mine="isMine"
             :auto-unlock="true"
+            :selection-mode="selectionMode"
             @open-pack="$emit('open-sticker-pack', $event)"
             @open-menu="onMediaMenu"
             @cancel-upload="$emit('cancel-upload', $event)"
@@ -311,6 +311,7 @@
             :formatted-time="formattedTime"
             :show-pending-clock="showPendingClock"
             :show-send-ticks="showSendTicks"
+            :show-failed="showFailedAffordance"
             :is-read="!!message.read_at"
             :is-delivered="!!message.delivered_at"
           />
@@ -358,6 +359,7 @@
                   :formatted-time="formattedTime"
                   :show-pending-clock="showPendingClock"
                   :show-send-ticks="showSendTicks"
+                  :show-failed="showFailedAffordance"
                   :is-read="!!message.read_at"
                   :is-delivered="!!message.delivered_at"
                   @menu-tap="onMetaMenuTap"
@@ -377,6 +379,7 @@
                 class="msg-body-link"
                 rel="noopener noreferrer"
                 @click="onBodyLinkClick(part, $event)"
+                @contextmenu.prevent.stop="onLinkContextMenu(part, $event)"
               ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></a>
               <span v-else-if="part.styles && part.styles.length" :class="formatClass(part)"><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></span>
               <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
@@ -396,6 +399,7 @@
             :formatted-time="formattedTime"
             :show-pending-clock="showPendingClock"
             :show-send-ticks="showSendTicks"
+            :show-failed="showFailedAffordance"
             :is-read="!!message.read_at"
             :is-delivered="!!message.delivered_at"
           />
@@ -423,6 +427,7 @@
                 :class="['msg-body-link', formatClass(part)]"
                 rel="noopener noreferrer"
                 @click="onBodyLinkClick(part, $event)"
+                @contextmenu.prevent.stop="onLinkContextMenu(part, $event)"
               ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></a>
               <span
                 v-else-if="part.styles && part.styles.length"
@@ -431,6 +436,15 @@
               <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
             </template>
           </p>
+
+          <LinkPreviewCard
+            v-if="firstBodyLink && linkPreview"
+            :preview="linkPreview"
+            :href="firstBodyLink"
+            :is-mine="isMine"
+            @open="onBodyLinkClick({ href: firstBodyLink }, $event)"
+            @context="onLinkContextMenu({ href: firstBodyLink, text: firstBodyLink }, $event)"
+          />
 
           <!-- Channel: always bottom row. Others: float beside text, wrap down if needed. -->
           <MessageMetaBadge
@@ -446,6 +460,7 @@
             :formatted-time="formattedTime"
             :show-pending-clock="showPendingClock"
             :show-send-ticks="showSendTicks"
+            :show-failed="showFailedAffordance"
             :is-read="!!message.read_at"
             :is-delivered="!!message.delivered_at"
           />
@@ -484,10 +499,18 @@ import MessageMetaBadge from './MessageMetaBadge.vue';
 import SolarIcon from './SolarIcon.vue';
 import { shapeUiDigits } from './appearance';
 import { CLOCK_REVEAL_MS } from './sendPipeline';
-import { classifyMessageHref } from './messageLinks';
+import { classifyMessageHref, extractFirstLink } from './messageLinks';
+import { fetchLinkPreview } from './linkPreview';
+import LinkPreviewCard from './LinkPreviewCard.vue';
 import { formatMessageBody, stripFormatMarkers } from './messageFormat';
 import { openLocationInMaps } from './geolocation';
 import { isMediaType } from './mediaHelpers';
+import {
+  parseCallLogData,
+  isCallLogFailedOrMissed,
+  getCallLogTitle,
+  getCallLogSubtitle,
+} from './callLogHelpers';
 import { splitHighlight } from './textHelpers';
 import { splitEmojiSegments, emojiImgUrl, onEmojiImgError } from './emojiRender';
 import { isAutoDownloadEnabled, isAutoPlayEnabled } from './autoDownloadSettings';
@@ -512,6 +535,7 @@ export default {
     ReplyQuotePreview,
     MessageMetaBadge,
     SolarIcon,
+    LinkPreviewCard,
   },
   props: {
     message: { type: Object, required: true },
@@ -535,7 +559,7 @@ export default {
     /** True when this message is the currently selected search hit. */
     searchCurrent: { type: Boolean, default: false },
   },
-  emits: ['edit', 'delete', 'context', 'reply', 'toggle-select', 'enter-select', 'avatar-click', 'forward-tap', 'forward-chat-tap', 'channel-tap', 'scroll-to-reply', 'bubble-click', 'retry', 'open-link', 'cancel-upload', 'open-lightbox', 'open-sticker-pack', 'call-again'],
+  emits: ['edit', 'delete', 'context', 'link-context', 'reply', 'toggle-select', 'enter-select', 'avatar-click', 'forward-tap', 'forward-chat-tap', 'channel-tap', 'scroll-to-reply', 'bubble-click', 'retry', 'open-link', 'cancel-upload', 'open-lightbox', 'open-sticker-pack', 'call-again'],
   data() {
     return {
       lpTimer: null,
@@ -543,6 +567,7 @@ export default {
       lpFired: false,
       lpOnWave: false,
       touchMoved: false,
+      suppressTapUntil: 0,
       // Swipe-to-reply state.
       swipeX: 0,
       swiping: false,
@@ -560,9 +585,27 @@ export default {
       emojiSpinning: false,
       emojiSpinTimer: null,
       emojiDidAutoSpin: false,
+      linkPreview: null,
+      linkPreviewFor: '',
     };
   },
   watch: {
+    firstBodyLink: {
+      immediate: true,
+      handler(href) {
+        if (!href || !/^https?:\/\//i.test(href)) {
+          this.linkPreview = null;
+          this.linkPreviewFor = '';
+          return;
+        }
+        if (this.linkPreviewFor === href && this.linkPreview) return;
+        this.linkPreviewFor = href;
+        this.linkPreview = null;
+        fetchLinkPreview(href).then((p) => {
+          if (this.firstBodyLink === href) this.linkPreview = p || null;
+        }).catch(() => {});
+      },
+    },
     'message.pending': {
       immediate: true,
       handler() {
@@ -601,12 +644,16 @@ export default {
       if (!Number.isFinite(t)) return true;
       return (now - t) > 20000;
     },
-    /** Show the failed ! affordance only for confirmed failures — never for queued. */
+    /** Show the failed ! affordance for confirmed failures, failed send_status, or stale (>20s) pending rows. */
     showFailedAffordance() {
-      return !!this.message?.failed;
+      return !!(
+        this.message?.failed
+        || this.message?.send_status === 'failed'
+        || this.stalePending
+      );
     },
     isPendingLike() {
-      if (this.message?.failed) return false;
+      if (this.showFailedAffordance) return false;
       // Wire-sent on live WS: awaiting_server + !pending → show single check, not clock.
       if (this.message?.awaiting_server && !this.message?.pending) return false;
       if (this.message?.awaiting_server) return true;
@@ -637,6 +684,15 @@ export default {
     bodyParts() {
       return formatMessageBody(this.message?.body);
     },
+    firstBodyLink() {
+      if (this.isCallLog || this.isSticker || this.isLocation || this.isMedia || this.isSingleEmojiOnly) return '';
+      if (this.message?.meta?.no_link_preview) return '';
+      return extractFirstLink(this.message?.body || '');
+    },
+    hasLinkPreview() {
+      const p = this.linkPreview;
+      return !!(this.firstBodyLink && p && (p.title || p.description || p.image));
+    },
     /** Plain text body with format markers stripped — for single-emoji detection. */
     plainBodyText() {
       return String(stripFormatMarkers(this.message?.body || '') || '').trim();
@@ -656,62 +712,19 @@ export default {
       }
     },
     callLogData() {
-      const m = this.message;
-      if (!m) return null;
-      if (m.meta?.event === 'call_log') {
-        try {
-          const parsed = typeof m.body === 'string' && m.body.startsWith('{') ? JSON.parse(m.body) : {};
-          return { ...m.meta, ...parsed };
-        } catch (e) {
-          return m.meta;
-        }
-      }
-      if (m.type === 'system' && typeof m.body === 'string' && m.body.includes('"call_log"')) {
-        try {
-          const parsed = JSON.parse(m.body);
-          if (parsed?.event === 'call_log') return parsed;
-        } catch (e) { /* noop */ }
-      }
-      return null;
+      return parseCallLogData(this.message);
     },
     isCallLog() {
       return !!this.callLogData;
     },
     callLogIsMissedOrRejected() {
-      const st = this.callLogData?.status;
-      return st === 'missed' || st === 'rejected' || st === 'cancelled' || st === 'failed';
+      return isCallLogFailedOrMissed(this.callLogData);
     },
     callLogTitle() {
-      const d = this.callLogData || {};
-      const isVideo = d.call_type === 'video';
-      const st = d.status || 'ended';
-      if (this.isMine) {
-        if (st === 'cancelled') return this.$t('messenger.callOutgoingCancelled');
-        if (st === 'rejected') return this.$t('messenger.callOutgoingDeclined');
-        if (st === 'missed') return this.$t('messenger.callOutgoingMissed');
-        if (st === 'failed') return this.$t('messenger.callOutgoingFailed');
-        return isVideo ? this.$t('messenger.callOutgoingVideo') : this.$t('messenger.callOutgoingAudio');
-      }
-      if (st === 'cancelled') return this.$t('messenger.callIncomingCancelled');
-      if (st === 'rejected') return this.$t('messenger.callIncomingDeclined');
-      if (st === 'missed') return this.$t('messenger.callIncomingMissed');
-      if (st === 'failed') return this.$t('messenger.callIncomingFailed');
-      return isVideo ? this.$t('messenger.callIncomingVideo') : this.$t('messenger.callIncomingAudio');
+      return getCallLogTitle(this.$t.bind(this), this.callLogData, this.isMine);
     },
     callLogSubtitle() {
-      const d = this.callLogData || {};
-      const isVideo = d.call_type === 'video';
-      const st = d.status || 'ended';
-      const sec = Number(d.duration_seconds) || 0;
-      if (st === 'ended') {
-        if (sec > 0) {
-          const m = Math.floor(sec / 60);
-          const rem = sec % 60;
-          return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-        }
-        return this.$t('messenger.callEnded');
-      }
-      return isVideo ? this.$t('messenger.callVideoLabel') : this.$t('messenger.callVoiceLabel');
+      return getCallLogSubtitle(this.$t.bind(this), this.callLogData);
     },
     isLocation() {
       return this.message?.type === 'location'
@@ -850,9 +863,9 @@ export default {
       if (this.fwdChat) return '';
       return this.chatTitle || '';
     },
-    /** Channel posts: meta always on its own row. Chats/groups: float beside text. */
+    /** Channel posts, big emojis, and link previews: meta sits on its own bottom row. */
     metaStacked() {
-      return this.chatType === 'channel' || this.isSingleEmojiOnly;
+      return this.chatType === 'channel' || this.isSingleEmojiOnly || this.hasLinkPreview;
     },
     senderLabel() {
       if (!this.showSenderName || this.isMine) return '';
@@ -1119,25 +1132,16 @@ export default {
       // Empty gutter beside photo/video/map/voice → open the message menu
       // (tap on the media/voice card itself still plays / opens lightbox).
       if (!this.gutterMenuEnabled) return;
-      if (this.message.pending && !this.stalePending) return;
       if (e.target.closest('[data-msg-bubble], button, a, label, .msg-avatar-btn, .msg-gutter-hit')) return;
       this.$emit('context', { event: e, message: this.message });
     },
     onGutterMenu(e) {
       if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.static || this.selectionMode) return;
-      if (this.message.pending && !this.stalePending) return;
       this.$emit('context', { event: e, message: this.message });
     },
     onContextMenu(event) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) {
-        if (event?.preventDefault) event.preventDefault();
-        return;
-      }
       if (this.static || this.selectionMode) return;
-      // Still sending — no menu yet, unless it's been pending long enough that
-      // the send is likely stuck (watchdog / race). Then expose retry/delete.
-      if (this.message.pending && !this.stalePending) return;
       // Mobile long-press fires a native `contextmenu` right before our hold
       // timer enters selection — opening then immediately closing the menu.
       // Touch → selection only; mouse right-click → context menu.
@@ -1155,15 +1159,11 @@ export default {
     },
     /** Time chip / meta strip on media — tap opens the message menu. */
     onMetaMenuTap(event) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.static || this.selectionMode) return;
-      if (this.message.pending && !this.stalePending) return;
       this.$emit('context', { event, message: this.message });
     },
     onMediaMenu({ event, message }) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.static || this.selectionMode) return;
-      if (message?.pending && !this.stalePending) return;
       const el = event?.currentTarget;
       if (el && typeof el.getBoundingClientRect === 'function') {
         const r = el.getBoundingClientRect();
@@ -1194,7 +1194,7 @@ export default {
     onTouchStart(e) {
       // In selection mode the row's click handler toggles selection, so let the
       // native tap through and don't arm any long-press behaviour here.
-      if (this.static || this.selectionMode || (this.message.pending && !this.stalePending)) return;
+      if (this.static || this.selectionMode) return;
       const t = e.touches && e.touches[0];
       const target = t && document.elementFromPoint(t.clientX, t.clientY);
       // Don't steal long-press from download / menu / cancel / link controls.
@@ -1219,13 +1219,14 @@ export default {
       }, LONG_PRESS_MS);
     },
     onTouchEnd(e) {
-      if (this.static || this.selectionMode || (this.message.pending && !this.stalePending)) return;
+      if (this.static || this.selectionMode) return;
       this.clearLp();
       const touch = e.changedTouches && e.changedTouches[0];
       const target = touch && document.elementFromPoint(touch.clientX, touch.clientY);
       // A long-press already entered selection mode — swallow the trailing tap
       // (including on photo/video so the lightbox does not open).
       if (this.lpFired) {
+        this.suppressTapUntil = Date.now() + 450;
         this.resetSwipe(true);
         this.lpOnWave = false;
         if (e.cancelable) e.preventDefault();
@@ -1233,6 +1234,7 @@ export default {
       }
       // Finish a swipe-to-reply gesture.
       if (this.swiping || this.swipeX !== 0) {
+        this.suppressTapUntil = Date.now() + 450;
         const trigger = this.swipeProgress >= 1 || Math.abs(this.swipeX) > SWIPE_REPLY_THRESHOLD - 4;
         if (trigger) {
           this.triggerSwipePulse();
@@ -1252,8 +1254,9 @@ export default {
         this.lpOnWave = false;
         return;
       }
-      // Voice/audio/file: only the empty gutter (or ⋮) opens the menu — not the card body.
-      if (this.isAudioMessage || this.isFile) {
+      // File cards keep tap-to-open; voice/audio waveform drags skip menu, while
+      // tapping the rest of the voice/audio bubble opens the context menu on mobile.
+      if (this.isFile || this.lpOnWave) {
         this.resetSwipe(true);
         this.lpOnWave = false;
         return;
@@ -1264,11 +1267,6 @@ export default {
       }
       if (!this.lpStartPos) {
         this.lpOnWave = false;
-        return;
-      }
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) {
-        this.lpOnWave = false;
-        if (e.cancelable) e.preventDefault();
         return;
       }
       const pos = this.lpStartPos || { x: 0, y: 0 };
@@ -1367,13 +1365,29 @@ export default {
       this.$emit('retry', this.message);
     },
     onCallBubbleTap() {
-      if (this.selectionMode) return;
+      if (this.selectionMode || Date.now() < (this.suppressTapUntil || 0)) return;
       this.$emit('call-again', { type: this.callLogData?.call_type === 'video' ? 'video' : 'audio' });
+    },
+    onLinkContextMenu(part, event) {
+      if (this.static || this.selectionMode || !part?.href) return;
+      this.$emit('link-context', {
+        event,
+        href: part.href,
+        label: part.text || part.href,
+        message: this.message,
+      });
     },
     onBodyLinkClick(part, event) {
       event.preventDefault();
       event.stopPropagation();
       if (this.selectionMode) return;
+      const isCoarseTouch = typeof window !== 'undefined'
+        && window.matchMedia
+        && window.matchMedia('(pointer: coarse)').matches;
+      if (isCoarseTouch && event?.type === 'click') {
+        this.onLinkContextMenu(part, event);
+        return;
+      }
       const info = classifyMessageHref(part.href);
       if (info.kind === 'invite' || info.kind === 'community') {
         this.$emit('open-link', info);
@@ -1596,8 +1610,12 @@ export default {
 .msg-body-link {
   color: var(--tg-blue, #3390ec);
   text-decoration: underline;
-  text-underline-offset: 2px;
-  word-break: break-all;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: auto;
+  font-family: var(--msg-font-message, inherit);
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .dark .msg-body-link {
@@ -1656,8 +1674,8 @@ export default {
   min-width: 0;
 }
 .msg-call-title {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 12.75px;
+  font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -1667,13 +1685,17 @@ export default {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  opacity: 0.78;
+  font-size: 11.25px;
+  font-weight: 400;
+  opacity: 0.74;
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .msg-call-arrow {
-  font-weight: 700;
-  font-size: 12px;
+  font-weight: 500;
+  font-size: 11.5px;
   line-height: 1;
 }
 

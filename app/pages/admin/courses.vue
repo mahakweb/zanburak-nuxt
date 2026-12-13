@@ -27,16 +27,9 @@ definePageMeta({
                     class="block group-active:[transform:translate3d(0,1px,0)]">
                     <span class="flex items-center">
                         تازه‌سازی داده‌ها
-                        <svg class="w-4 h-4 rtl:ms-1 -mt-0.5" viewBox="0 0 24 24" fill="none"
-                            xmlns="http://www.w3.org/2000/svg">
-                            <path d="M4 4V10H10" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round"></path>
-                            <path d="M20 20V14H14" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                stroke-linejoin="round"></path>
-                            <path d="M4 10C4 10 6 4 12 4C18 4 20 10 20 10" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round"></path>
-                            <path d="M20 14C20 14 18 20 12 20C6 20 4 14 4 14" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round"></path>
+                        <svg class="w-5 h-5 ms-2 -mt-0.5 shrink-0" :class="{ 'animate-spin': loading }" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke="2" d="M12.0789 2.25C7.2854 2.25 3.34478 5.913 2.96055 10.5833H2.00002C1.69614 10.5833 1.42229 10.7667 1.30655 11.0477C1.19081 11.3287 1.25606 11.6517 1.47178 11.8657L3.15159 13.5324C3.444 13.8225 3.91567 13.8225 4.20808 13.5324L5.88789 11.8657C6.10361 11.6517 6.16886 11.3287 6.05312 11.0477C5.93738 10.7667 5.66353 10.5833 5.35965 10.5833H4.4668C4.84652 6.75167 8.10479 3.75 12.0789 3.75C14.8484 3.75 17.2727 5.20845 18.6156 7.39279C18.8325 7.74565 19.2944 7.85585 19.6473 7.63892C20.0002 7.42199 20.1104 6.96007 19.8934 6.60721C18.2871 3.99427 15.3873 2.25 12.0789 2.25Z" fill="currentColor"></path> 
+                            <path stroke="2" opacity="0.5" d="M20.8412 10.4666C20.5491 10.1778 20.0789 10.1778 19.7868 10.4666L18.1005 12.1333C17.8842 12.3471 17.8185 12.6703 17.934 12.9517C18.0496 13.233 18.3236 13.4167 18.6278 13.4167H19.5269C19.1456 17.2462 15.876 20.25 11.8828 20.25C9.10034 20.25 6.66595 18.7903 5.31804 16.6061C5.10051 16.2536 4.63841 16.1442 4.28591 16.3618C3.93342 16.5793 3.82401 17.0414 4.04154 17.3939C5.65416 20.007 8.56414 21.75 11.8828 21.75C16.6907 21.75 20.6476 18.0892 21.0332 13.4167H22.0002C22.3044 13.4167 22.5784 13.233 22.694 12.9517C22.8096 12.6703 22.7438 12.3471 22.5275 12.1333L20.8412 10.4666Z" fill="currentColor"></path>
                         </svg>
                     </span>
                 </span></button>
@@ -75,12 +68,12 @@ definePageMeta({
                         v-for="item in items"
                         v-show="!loading"
                         :key="item.id"
-                        class="group flex flex-col rounded-xl border border-gray-200/80 bg-white transition-all hover:border-amber-300/70 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 dark:hover:border-amber-500/30"
+                        class="group flex flex-col p-2 rounded-2xl bg-white transition-all hover:shadow-sm dark:bg-gray-900"
                     >
-                        <div class="relative aspect-[16/9] overflow-visible bg-gray-100 dark:bg-gray-800">
+                        <div class="relative aspect-[16/9] bg-gray-100 dark:bg-gray-800 rounded-2xl overflow-hidden">
                             <router-link
                                 :to="{ name: 'admin-course-details', params: { courseSlug: item.slug } }"
-                                class="block h-full w-full overflow-hidden rounded-t-xl"
+                                class="block h-full w-full "
                             >
                                 <img
                                     v-if="item.poster"
@@ -128,7 +121,7 @@ definePageMeta({
                             </div>
                         </div>
 
-                        <div class="flex flex-1 flex-col gap-2.5 p-3">
+                        <div class="flex flex-1 flex-col gap-2.5 pt-3">
                             <div class="min-w-0">
                                 <router-link
                                     :to="{ name: 'admin-course-details', params: { courseSlug: item.slug } }"
@@ -533,8 +526,8 @@ export default {
             mounted: false,
             currentPage: this.$route.query.page ? this.$route.query.page : 1,
             pagination: {},
-            perPage: 10,
-            perPages: [10, 20, 30, 50, 100],
+            perPage: 12,
+            perPages: [12, 20, 30, 50, 100],
             dataView: 'list',
             showDeleteCourseModal: false,
             coursesIdForDelete: null,

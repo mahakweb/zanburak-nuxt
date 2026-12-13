@@ -237,6 +237,7 @@ definePageMeta({
                     </div>
                 </div>
             </div>
+            <AdminStatusLegend :items="publishLegendItems" />
             <div id="data-list" class="mt-4">
                 <div v-if="dataView === 'grid' && items.length" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4 pt-1">
                     <CertificateGridCard
@@ -262,11 +263,11 @@ definePageMeta({
                                     <AdminBulkCheckbox :checked="isAllSelected" :indeterminate="isIndeterminate" @change="toggleSelectAll" />
                                 </th>
                                 <th class="px-1 py-3 whitespace-nowrap text-start w-40">سریال</th>
-                                <th class="px-1 py-3 whitespace-nowrap text-start">کاربر</th>
                                 <th class="px-1 py-3 whitespace-nowrap text-start min-w-[15rem]">دوره</th>
                                 <th class="px-1 py-3 whitespace-nowrap text-start">زمان تکمیل (دقیقه)</th>
                                 <th class="px-1 py-3 whitespace-nowrap text-start">تاریخ صدور</th>
                                 <th class="px-1 py-3 whitespace-nowrap text-start">تاریخ ایجاد</th>
+                                <th class="px-1 py-3 whitespace-nowrap text-start">کاربر</th>
                                 <th class="px-1 py-3 whitespace-nowrap text-center">عملیات</th>
                             </tr>
                         </thead>
@@ -281,22 +282,63 @@ definePageMeta({
                                     </div>
                                 </td>
                                 <td class="px-1 py-5 text-start w-40" :title="item.serial_number || item.uuid">
-                                    <div class="flex items-center gap-1 min-w-0">
-                                        <span class="text-xs font-medium font-mono text-gray-900 dark:text-white truncate">
-                                            {{ item.serial_number || '—' }}
+                                    <div class="flex flex-col min-w-0">
+                                        <span class="text-xs font-medium text-gray-900 dark:text-white truncate">Serial Code </span>
+                                        <span class="flex items-center gap-1 min-w-0">
+                                            <span class="text-xs font-medium font-mono text-gray-900 dark:text-white truncate">
+                                                {{ item.serial_number || '—' }}
+                                            </span>
+                                            <CopyTextButton v-if="item.serial_number" :value="item.serial_number" />
                                         </span>
-                                        <CopyTextButton v-if="item.serial_number" :value="item.serial_number" />
+                                    </div>
+                                </td>
+                                
+                                <td class="px-1 py-5 text-start min-w-[15rem]">
+                                    <router-link :to="{ name: 'admin-course-details', params: { courseSlug: item.course?.slug } }" class="group flex items-center">
+                                        <div
+                                            class="flex-shrink-0 w-12 h-8 bg-gray-100 dark:bg-opacity-10 rounded-lg border-2 border-gray-200 dark:border-opacity-20 overflow-hidden">
+                                            <img onerror="this.style.display='none'" class="w-full h-full object-cover"
+                                                :src="item.course?.poster" :alt="item.course_title" />
+                                        </div>
+                                        <div class="ms-2">
+                                            <div class="text-xs font-medium text-gray-900 dark:text-white line-clamp-1 group-hover:text-orange-400">
+                                                {{ item.course_title || (item.course ? item.course.title : 'نامشخص') }}
+                                            </div>
+                                            <div class="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
+                                                {{ item.course ? item.course.english_title : 'unknown' }}
+                                            </div>
+                                        </div>
+                                    </router-link>
+                                </td>
+                                <td class="px-1 py-5 whitespace-nowrap text-start">
+                                    <div
+                                        class="text-[11px] font-medium text-center text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">
+                                        {{ formatCertificateDuration(item.time_completed, 'fa') }}
+                                    </div>
+                                </td>
+                                <td class="px-1 py-5 whitespace-nowrap text-start">
+                                    
+                                        <div v-if="item.issued_at" dir="ltr"
+                                            class="text-[11px] font-medium text-center text-gray-700 dark:text-gray-200 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-0.5 rounded-md">
+                                            {{ formatDate(item.issued_at) }}
+                                        </div>
+                                    
+                                </td>
+                                <td class="px-1 py-5 whitespace-nowrap text-start">
+                                    <div dir="ltr"
+                                        class="text-xs font-medium text-center text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">
+                                        {{ formatDate(item.created_at) }}
                                     </div>
                                 </td>
                                 <td class="px-1 py-5 text-start">
-                                    <div class="flex items-center">
+                                    <router-link :to="{ name: 'admin-user-details', params: { username: item.user?.username } }" class="group flex items-center">
                                         <div
-                                            class="flex-shrink-0 w-8 h-8 bg-gray-100 dark:bg-opacity-10 rounded-full border-2 border-gray-200 dark:border-opacity-20 overflow-hidden">
+                                            class="flex-shrink-0 w-10 h-8 bg-gray-100 dark:bg-opacity-10 rounded-lg border-2 border-gray-200 dark:border-opacity-20 overflow-hidden">
                                             <img onerror="this.style.display='none'" class="w-full h-full object-cover"
                                                 :src="item.user?.profile_pic" :alt="item.user?.first_name" />
                                         </div>
                                         <div class="ms-2">
-                                            <div class="text-xs font-medium text-gray-900 dark:text-white line-clamp-1">
+                                            <div class="text-xs font-medium text-gray-900 dark:text-white line-clamp-1 group-hover:text-orange-400">
                                                 {{ item.user_name || (item.user ? item.user.first_name + ' ' +
                                                     item.user.last_name : 'نامشخص') }}
                                             </div>
@@ -304,54 +346,7 @@ definePageMeta({
                                                 {{ item.user?.email || 'ایمیل نامشخص' }}
                                             </div>
                                         </div>
-                                    </div>
-                                </td>
-                                <td class="px-1 py-5 text-start min-w-[15rem]">
-                                    <div class="flex items-center">
-                                        <div
-                                            class="flex-shrink-0 w-12 h-8 bg-gray-100 dark:bg-opacity-10 rounded-lg border-2 border-gray-200 dark:border-opacity-20 overflow-hidden">
-                                            <img onerror="this.style.display='none'" class="w-full h-full object-cover"
-                                                :src="item.course?.poster" :alt="item.course_title" />
-                                        </div>
-                                        <div class="ms-2">
-                                            <div class="text-xs font-medium text-gray-900 dark:text-white line-clamp-1">
-                                                {{ item.course_title || (item.course ? item.course.title : 'نامشخص') }}
-                                            </div>
-                                            <div class="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
-                                                {{ item.course ? item.course.english_title : 'unknown' }}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-1 py-5 whitespace-nowrap text-start">
-                                    <div
-                                        class="text-xs font-medium text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">
-                                        {{ formatCertificateDuration(item.time_completed, 'fa') }}
-                                    </div>
-                                </td>
-                                <td class="px-1 py-5 whitespace-nowrap text-start">
-                                    <div class="flex flex-col items-start gap-1">
-                                        <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold"
-                                            :class="item.status === 'revoked'
-                                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                                                : (item.issued_at
-                                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                                                    : 'bg-orange-500/15 text-orange-700 dark:text-orange-400')"
-                                        >
-                                            {{ item.status === 'revoked' ? 'رد شده' : (item.issued_at ? 'صادر شده' : 'در حال انتظار') }}
-                                        </span>
-                                        <div v-if="item.issued_at" dir="ltr"
-                                            class="text-[11px] font-medium text-gray-700 dark:text-gray-200 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-0.5 rounded-md">
-                                            {{ formatDate(item.issued_at) }}
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-1 py-5 whitespace-nowrap text-start">
-                                    <div dir="ltr"
-                                        class="text-xs font-medium text-gray-800 dark:text-gray-100 bg-gray-100/70 dark:bg-gray-800/50 px-2 py-1 rounded-lg">
-                                        {{ formatDate(item.created_at) }}
-                                    </div>
+                                    </router-link>
                                 </td>
                                 <td class="px-1 py-5 whitespace-nowrap text-center">
                                     <Popover class="group relative flex items-center justify-center">
@@ -1011,6 +1006,7 @@ import AdminMasterPage from "@/views/page/admin/layouts/AdminMasterPage.vue";
 import AdminBulkCheckbox from "@/views/components/admin/AdminBulkCheckbox.vue";
 import AdminBulkActionBar from "@/views/components/admin/AdminBulkActionBar.vue";
 import LoadingComponent from "@/views/components/LoadingComponent.vue";
+import AdminStatusLegend from "@/views/components/admin/AdminStatusLegend.vue";
 import axiosInstance from "@/store/axiosInstance";
 import { Popover, PopoverButton, PopoverPanel, PopoverOverlay } from "@headlessui/vue";
 import PaginationComponent from "@/views/components/home/PaginationComponent.vue";
@@ -1030,6 +1026,7 @@ export default {
         AdminBulkCheckbox,
         AdminBulkActionBar,
         LoadingComponent,
+        AdminStatusLegend,
         Popover, PopoverButton, PopoverPanel, PopoverOverlay,
         PaginationComponent,
         BottomSheetDrawer,
@@ -1160,7 +1157,14 @@ export default {
         },
         isIndeterminate() {
             return this.selectedIds.length > 0 && this.selectedIds.length < this.items.length;
-        }
+        },
+        publishLegendItems() {
+            return [
+                { label: 'در حال انتظار', barClass: 'bg-amber-400 dark:bg-amber-500' },
+                { label: 'صادر شده', barClass: 'bg-emerald-400 dark:bg-emerald-600' },
+                { label: 'رد شده', barClass: 'bg-rose-400 dark:bg-rose-600' },
+            ];
+        },
     },
     mounted() {
         this.initializeFromUrl();

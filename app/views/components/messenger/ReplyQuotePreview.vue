@@ -3,7 +3,11 @@
     class="reply-quote flex items-stretch gap-1.5 min-w-0"
     :class="embedded ? 'reply-quote--embedded' : 'reply-quote--bar'"
   >
-    <div class="flex-shrink-0 self-stretch w-[3px] rounded-full bg-[var(--tg-blue)] dark:bg-[var(--tg-blue-dark)]" aria-hidden="true" />
+    <div
+      class="flex-shrink-0 self-stretch w-[3px] rounded-full"
+      :class="kind === 'call_log' ? (callIsDanger ? 'bg-rose-500' : 'bg-emerald-500') : 'bg-[var(--tg-blue)] dark:bg-[var(--tg-blue-dark)]'"
+      aria-hidden="true"
+    />
     <div class="min-w-0 flex-1 flex items-center gap-2">
       <div
         v-if="showThumb"
@@ -54,7 +58,16 @@
           <span class="truncate">{{ titleText }}</span>
         </div>
         <div class="flex items-center gap-1 min-w-0">
-          <span v-if="showBodyIcon" class="flex-shrink-0 inline-flex text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" aria-hidden="true">
+          <span
+            v-if="kind === 'call_log'"
+            class="flex-shrink-0 inline-flex items-center gap-0.5"
+            :class="callIsDanger ? 'text-rose-500' : 'text-emerald-500'"
+            aria-hidden="true"
+          >
+            <SolarIcon :name="callLogData?.call_type === 'video' ? 'videoLinear' : 'phoneBold'" class="w-3.5 h-3.5" />
+            <span class="text-[11px] font-bold leading-none">{{ callLogIsMine ? '↗' : '↙' }}</span>
+          </span>
+          <span v-else-if="showBodyIcon" class="flex-shrink-0 inline-flex text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]" aria-hidden="true">
             <SolarIcon v-if="kind === 'location'" name="locationLinear" class="w-3.5 h-3.5" />
             <SolarIcon v-else-if="kind === 'audio'" name="audioLinear" class="w-3.5 h-3.5" />
             <SolarIcon v-else-if="kind === 'voice'" name="voiceLinear" class="w-3.5 h-3.5" />
@@ -74,8 +87,15 @@
 
 <script>
 import { useMessengerStore } from '@/stores/messenger'
+import { useAuthStore } from '@/stores/auth'
 import { mapState } from 'pinia'
 import { formatDuration, isMediaType, mediaTypeLabelKey, parseAudioTitle } from './mediaHelpers';
+import {
+  parseCallLogData,
+  isCallLogMine,
+  isCallLogFailedOrMissed,
+  getCallLogSummary,
+} from './callLogHelpers';
 import { stripFormatMarkers } from './messageFormat';
 import { peerDisplayName } from '@/utils/messengerPeerName';
 import SolarIcon from './SolarIcon.vue';
@@ -122,6 +142,12 @@ export default {
     showTitle: { type: Boolean, default: true },
     titlePrefix: { type: String, default: '' },
     embedded: { type: Boolean, default: true },
+    meId: { type: [Number, String], default: null },
+  },
+  setup() {
+    let authStore = null;
+    try { authStore = useAuthStore(); } catch (e) { /* optional in isolated tests */ }
+    return { authStore };
   },
   data() {
     return {
@@ -169,9 +195,22 @@ export default {
       }
       return m;
     },
+    currentUserId() {
+      return this.meId ?? this.authStore?.user?.id ?? null;
+    },
+    callLogData() {
+      return parseCallLogData(this.resolvedMessage);
+    },
+    callLogIsMine() {
+      return isCallLogMine(this.resolvedMessage, this.currentUserId, this.callLogData);
+    },
+    callIsDanger() {
+      return isCallLogFailedOrMissed(this.callLogData);
+    },
     kind() {
       const m = this.resolvedMessage;
       if (!m || m.deleted) return 'deleted';
+      if (this.callLogData) return 'call_log';
       const meta = this.meta;
       if (m.type === 'location' || (meta.lat != null && meta.lng != null)) return 'location';
       if (isMediaType(m.type)) return m.type;
@@ -202,14 +241,16 @@ export default {
       return this.showTitle && !!this.titleText;
     },
     needsTypeIcon() {
-      if (this.kind === 'deleted' || this.kind === 'text') return false;
+      if (this.kind === 'deleted' || this.kind === 'text' || this.kind === 'call_log') return false;
       if (this.kind === 'location' || this.kind === 'voice') return true;
       return !this.showThumb;
     },
     showTitleIcon() {
+      if (this.kind === 'voice') return false;
       return this.showTitleRow && this.needsTypeIcon;
     },
     showBodyIcon() {
+      if (this.kind === 'voice') return true;
       return !this.showTitleRow && this.needsTypeIcon;
     },
     /** Human caption only — never ciphertext / locked placeholders. */
@@ -227,6 +268,9 @@ export default {
       const m = this.resolvedMessage;
       if (!m) return '';
       if (m.deleted || this.kind === 'deleted') return this.$t('messenger.messageDeleted');
+      if (this.kind === 'call_log') {
+        return getCallLogSummary(this.$t.bind(this), this.callLogData, this.callLogIsMine);
+      }
       if (this.kind === 'location') {
         return this.caption || this.$t('messenger.location');
       }

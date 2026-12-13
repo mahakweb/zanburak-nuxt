@@ -398,46 +398,49 @@ export default {
 
 .stk-sheet-panel {
   width: 100%;
-  max-width: min(390px, 96vw);
-  max-height: min(74vh, 520px);
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.52);
+  max-width: 100%;
+  max-height: min(76vh, 540px);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.56);
   border-bottom: 0;
-  border-radius: 18px 18px 0 0;
-  box-shadow: 0 -10px 38px rgba(15, 23, 42, 0.18), 0 1px 0 rgba(255, 255, 255, 0.45) inset;
-  -webkit-backdrop-filter: blur(36px) saturate(1.85);
-  backdrop-filter: blur(36px) saturate(1.85);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -10px 38px rgba(15, 23, 42, 0.18), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  -webkit-backdrop-filter: blur(32px) saturate(1.85);
+  backdrop-filter: blur(32px) saturate(1.85);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  will-change: transform;
   padding-bottom: env(safe-area-inset-bottom, 0);
   font-family: 'YekanBakh', 'MsgUiDigits', var(--msg-font-ui, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 13px;
 }
 
+:global(html.dark) .stk-sheet-panel,
 :global(.dark) .stk-sheet-panel,
 .dark .stk-sheet-panel {
-  background: rgba(23, 33, 43, 0.82);
+  background: rgba(23, 33, 43, 0.86);
   border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
 }
 
 @media (min-width: 640px) {
   .stk-sheet-root {
-    align-items: center;
-    padding: 24px 16px;
+    align-items: flex-end;
+    padding: 20px 16px 24px;
   }
   .stk-sheet-panel {
-    max-width: min(368px, 90vw);
-    max-height: min(72vh, 500px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.52);
-    border-radius: 16px;
-    box-shadow: 0 20px 56px rgba(15, 23, 42, 0.24), 0 1px 0 rgba(255, 255, 255, 0.45) inset;
+    max-width: min(410px, 92vw);
+    max-height: min(74vh, 520px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.56);
+    border-radius: 22px;
+    box-shadow: 0 20px 56px rgba(15, 23, 42, 0.24), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
   }
+  :global(html.dark) .stk-sheet-panel,
   :global(.dark) .stk-sheet-panel,
   .dark .stk-sheet-panel {
     border-bottom-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.56), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
   }
 }
 
@@ -568,24 +571,36 @@ export default {
 
 .stk-sheet-footer {
   flex-shrink: 0;
-  padding: 10px 14px 14px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  justify-content: center;
 }
 
+:global(html.dark) .stk-sheet-footer,
+:global(.dark) .stk-sheet-footer,
 .dark .stk-sheet-footer {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
 
 .stk-sheet-action {
   width: 100%;
-  height: 48px;
+  max-width: 240px;
+  height: 38px;
+  padding: 0 18px;
   border-radius: 12px;
-  font-size: 15px;
-  font-weight: 700;
-  display: flex;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, filter 140ms ease, background-color 140ms ease;
   -webkit-tap-highlight-color: transparent;
+}
+
+.stk-sheet-action:active {
+  transform: scale(0.97);
 }
 
 .stk-sheet-action:disabled {
@@ -594,31 +609,33 @@ export default {
 }
 
 .stk-sheet-action--add {
-  background: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.92);
   color: var(--tg-on-accent, #fff);
+  box-shadow: 0 6px 18px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28);
 }
 
-.stk-sheet-action--add:active {
-  filter: brightness(0.95);
+.stk-sheet-action--add:hover {
+  filter: brightness(1.05);
 }
 
 .stk-sheet-action--remove {
-  color: #e53935;
-  background: rgba(229, 57, 53, 0.09);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid rgba(229, 57, 53, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
+:global(html.dark) .stk-sheet-action--remove,
 :global(.dark) .stk-sheet-action--remove,
 .dark .stk-sheet-action--remove {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.16);
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.22);
 }
 
-.stk-sheet-action--remove:active {
-  background: rgba(229, 57, 53, 0.16);
+.stk-sheet-action--remove:hover {
+  background: rgba(239, 68, 68, 0.16);
 }
 
 .stk-sheet-hold {
@@ -651,11 +668,11 @@ export default {
 
 .stk-sheet-enter-active,
 .stk-sheet-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity 0.26s ease;
 }
 .stk-sheet-enter-active .stk-sheet-panel,
 .stk-sheet-leave-active .stk-sheet-panel {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .stk-sheet-enter-from,
 .stk-sheet-leave-to {

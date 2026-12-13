@@ -499,6 +499,7 @@ export default {
       hydratedThumb: null,
       /** Keep showing blob only while upload is in flight / remote not ready. */
       forceLocalPreview: false,
+      renderedMediaKey: '',
       extractedCover: null,
       coverFailed: false,
       peaks: Array.from({ length: 48 }, (_, i) => 0.2 + ((i * 17) % 11) / 14),
@@ -743,8 +744,22 @@ export default {
       deep: true,
       immediate: true,
       handler(next, prev) {
-        // While uploading, pin the local blob so the bubble never blanks mid-send.
-        this.forceLocalPreview = !!(this.isUploading && this.meta.local_url);
+        const sig = `${this.type}|${this.meta.media_uuid || next?.media_id || this.meta.media_id || ''}|${this.meta.local_url || ''}|${this.durableRemoteUrl || ''}`;
+        // While uploading (including media edit), immediately paint the new local blob under the progress ring.
+        if (this.isUploading && this.meta.local_url) {
+          this.forceLocalPreview = true;
+          this.playSrc = this.meta.local_url;
+          this.downloaded = true;
+          this.renderedMediaKey = sig;
+          return;
+        }
+        this.forceLocalPreview = false;
+        if (this.renderedMediaKey && this.renderedMediaKey !== sig) {
+          this.playSrc = null;
+          this.downloaded = false;
+          this.hydratedThumb = null;
+          this.loadFailed = false;
+        }
         // Re-bootstrap when E2E media keys arrive after envelope decrypt.
         const keysNow = !!(next?._mediaKey && next?._mediaIv);
         const keysBefore = !!(prev?._mediaKey && prev?._mediaIv);
@@ -926,12 +941,16 @@ export default {
       const url = this.remoteUrl;
       const needsBlob = requiresBlobPlayback(url || remote, this.message);
 
-      // Already painted with a decrypted/local blob — ignore meta flicker.
-      if (this.playSrc && this.downloaded && String(this.playSrc).startsWith('blob:')) {
+      const sig = `${this.type}|${this.meta.media_uuid || this.message?.media_id || this.meta.media_id || ''}|${local || ''}|${remote || ''}`;
+      const sameRendered = this.renderedMediaKey === sig;
+      this.renderedMediaKey = sig;
+
+      // Already painted with the exact same decrypted/local blob — ignore meta flicker.
+      if (sameRendered && this.playSrc && this.downloaded && String(this.playSrc).startsWith('blob:')) {
         this.forceLocalPreview = false;
         return;
       }
-      if (this.playSrc && this.downloaded && remote && !needsBlob && (
+      if (sameRendered && this.playSrc && this.downloaded && remote && !needsBlob && (
         this.playSrc === remote
         || (!String(this.playSrc).startsWith('blob:') && !String(url || '').startsWith('blob:'))
       )) {

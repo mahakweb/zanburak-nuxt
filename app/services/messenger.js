@@ -235,7 +235,54 @@ export async function editMessage(messageId, body, options = {}) {
     payload.sender_device_id = options.sender_device_id;
     payload.e2e = options.e2e;
   }
+  if (typeof options.no_link_preview === 'boolean') {
+    payload.no_link_preview = options.no_link_preview;
+  }
   const r = await axiosInstance.put(`/messenger/messages/${messageId}`, payload);
+  return r.data;
+}
+
+export async function editMessageMedia(messageId, {
+  file,
+  type,
+  caption = '',
+  duration = null,
+  width = null,
+  height = null,
+  coverFile = null,
+  silent = false,
+  animation = false,
+  is_encrypted = false,
+  encrypted = false,
+  sender_device_id = null,
+  e2e = null,
+  no_link_preview = null,
+  onUploadProgress = null,
+  signal = null,
+}) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('type', type);
+  if (caption) form.append('caption', caption);
+  if (duration != null) form.append('duration', String(duration));
+  if (width != null) form.append('width', String(width));
+  if (height != null) form.append('height', String(height));
+  if (coverFile) form.append('cover', coverFile);
+  if (silent || animation) form.append('silent', '1');
+  if (animation) form.append('animation', '1');
+  if (is_encrypted || encrypted) {
+    form.append('is_encrypted', '1');
+    form.append('encrypted', '1');
+    if (sender_device_id) form.append('sender_device_id', String(sender_device_id));
+    if (e2e) form.append('e2e', JSON.stringify(e2e));
+  }
+  if (typeof no_link_preview === 'boolean') {
+    form.append('no_link_preview', no_link_preview ? '1' : '0');
+  }
+  const r = await axiosInstance.post(`/messenger/messages/${messageId}/media`, form, {
+    onUploadProgress: onUploadProgress || undefined,
+    signal: signal || undefined,
+  });
   return r.data;
 }
 
@@ -658,6 +705,11 @@ export async function unblockUser(userId) {
 // Presence
 // -------------------------------------------------------------------------
 
+export async function getLinkPreview(url) {
+  const r = await axiosInstance.get('/messenger/link-preview', { params: { url } });
+  return r.data;
+}
+
 export async function pingPresence() {
   const r = await axiosInstance.post('/messenger/presence/ping', {
     session_id: presenceSessionId(),
@@ -681,10 +733,15 @@ export function presenceSessionId() {
   }
 }
 
-export function presenceOfflineBeacon() {
+let lastOfflineBeaconAt = 0;
+
+export function presenceOfflineBeacon(opts = {}) {
   // Best-effort offline signal; uses keepalive so it survives page unload.
   // session_id lets other devices of the same user stay online.
   try {
+    const now = Date.now();
+    if (!opts?.force && now - lastOfflineBeaconAt < 300) return;
+    lastOfflineBeaconAt = now;
     const token = getAuthTokenSync();
     const xsrfMatch = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
     let xsrfToken = null;
@@ -1251,6 +1308,7 @@ export default {
   unblockUser,
   pingPresence,
   presenceOfflineBeacon,
+  getLinkPreview,
   getUnreadCount,
   getSettings,
   updateSettings,

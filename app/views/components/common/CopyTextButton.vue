@@ -1,7 +1,7 @@
 <template>
     <button
         type="button"
-        class="inline-flex shrink-0 items-center justify-center w-7 h-7 rounded-lg transition"
+        class="inline-flex shrink-0 items-center justify-center w-5 h-5 rounded-lg transition"
         :class="copied
             ? 'text-green-600 bg-green-50 dark:bg-green-500/10'
             : 'text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 dark:hover:text-gray-200'"

@@ -8,14 +8,18 @@ definePageMeta({
 <template>
     <AdminMasterPage>
         <template #breadcrumb-actions>
-            <button type="button" @click="refreshData" :class="BTN_SECONDARY">
-                <span class="flex items-center gap-1.5">
-                    بروزرسانی
-                    <svg class="w-3.5 h-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.992 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
-                    </svg>
-                </span>
-            </button>
+            <button @click="refreshData"
+                        class="shrink-0 group h-9 select-none rounded-lg bg-white px-3 text-sm font-semibold leading-8 text-gray-800 shadow-[0_-3px_0_0px_#d4d4d5_inset,0_0_0_1px_#f4f4f8_inset,0_0.5px_0_1.5px_#fff_inset] hover:bg-zinc-100 hover:via-zinc-900 hover:to-zinc-800 active:shadow-[-1px_0px_1px_0px_#e4e4e7_inset,1px_0px_1px_0px_#e4e4e7_inset,0px_0.125rem_1px_0px_#d4d4d8_inset]"><span
+                            class="block group-active:[transform:translate3d(0,1px,0)]">
+                            <span class="flex items-center">
+                                بروزرسانی 
+                                <svg class="w-5 h-5 ms-2 -mt-0.5 shrink-0" :class="{ 'animate-spin': loading }" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path stroke="2" d="M12.0789 2.25C7.2854 2.25 3.34478 5.913 2.96055 10.5833H2.00002C1.69614 10.5833 1.42229 10.7667 1.30655 11.0477C1.19081 11.3287 1.25606 11.6517 1.47178 11.8657L3.15159 13.5324C3.444 13.8225 3.91567 13.8225 4.20808 13.5324L5.88789 11.8657C6.10361 11.6517 6.16886 11.3287 6.05312 11.0477C5.93738 10.7667 5.66353 10.5833 5.35965 10.5833H4.4668C4.84652 6.75167 8.10479 3.75 12.0789 3.75C14.8484 3.75 17.2727 5.20845 18.6156 7.39279C18.8325 7.74565 19.2944 7.85585 19.6473 7.63892C20.0002 7.42199 20.1104 6.96007 19.8934 6.60721C18.2871 3.99427 15.3873 2.25 12.0789 2.25Z" fill="currentColor"></path> 
+                                    <path stroke="2" opacity="0.5" d="M20.8412 10.4666C20.5491 10.1778 20.0789 10.1778 19.7868 10.4666L18.1005 12.1333C17.8842 12.3471 17.8185 12.6703 17.934 12.9517C18.0496 13.233 18.3236 13.4167 18.6278 13.4167H19.5269C19.1456 17.2462 15.876 20.25 11.8828 20.25C9.10034 20.25 6.66595 18.7903 5.31804 16.6061C5.10051 16.2536 4.63841 16.1442 4.28591 16.3618C3.93342 16.5793 3.82401 17.0414 4.04154 17.3939C5.65416 20.007 8.56414 21.75 11.8828 21.75C16.6907 21.75 20.6476 18.0892 21.0332 13.4167H22.0002C22.3044 13.4167 22.5784 13.233 22.694 12.9517C22.8096 12.6703 22.7438 12.3471 22.5275 12.1333L20.8412 10.4666Z" fill="currentColor"></path>
+                                </svg>
+                            </span>
+                        </span>
+                    </button>
             <router-link :to="{ name: 'admin-quiz-question-create' }"
                 class="shrink-0 h-9 rounded-lg bg-yellow-400 px-3 text-sm font-semibold flex items-center gap-1.5 hover:bg-yellow-300 text-gray-900">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -67,6 +71,7 @@ definePageMeta({
                 <AdminFilterSelect v-model="statusFilter" label="وضعیت" :options="statusOptions" min-width="sm" @change="onFilterChange" />
                 <AdminFilterSelect v-model="dataView" label="نمایش" :options="viewOptions" />
             </AdminListFilterBar>
+            <AdminStatusLegend :items="publishLegendItems" />
 
             <AdminInlineLoading v-if="loading" />
 
@@ -269,6 +274,7 @@ definePageMeta({
 import AdminMasterPage from '@/views/page/admin/layouts/AdminMasterPage.vue';
 import AdminInlineLoading from '@/views/components/admin/AdminInlineLoading.vue';
 import AdminEmptyState from '@/views/components/admin/AdminEmptyState.vue';
+import AdminStatusLegend from "@/views/components/admin/AdminStatusLegend.vue";
 import AdminListFilterBar from '@/views/components/admin/AdminListFilterBar.vue';
 import AdminFilterSelect from '@/views/components/admin/AdminFilterSelect.vue';
 import AdminReportStatCard from '@/views/components/admin/report/AdminReportStatCard.vue';
@@ -286,7 +292,7 @@ const OPTION_TYPES = ['single_choice', 'multiple_choice', 'true_false', 'short_a
 
 export default {
     components: {
-        AdminMasterPage, AdminInlineLoading, AdminEmptyState,
+        AdminMasterPage, AdminInlineLoading, AdminEmptyState, AdminStatusLegend,
         AdminListFilterBar, AdminFilterSelect, AdminReportStatCard,
         AdminQuestionTypeIcon, BottomSheetDrawer, AdminBottomSheetConfirm,
         PaginationComponent,
@@ -338,6 +344,12 @@ export default {
         },
         manualOnPage() {
             return this.items.filter(q => q.requires_manual_review).length;
+        },
+        publishLegendItems() {
+            return [
+                { label: 'فعال', barClass: 'bg-emerald-400 dark:bg-emerald-600' },
+                { label: 'غیرفعال', barClass: 'bg-gray-400 dark:bg-gray-600' },
+            ];
         },
     },
     watch: {

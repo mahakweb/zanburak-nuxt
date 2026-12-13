@@ -32,7 +32,12 @@
     <span v-if="formattedTime" class="msg-meta-text msg-meta-time" dir="auto">{{ formattedTime }}</span>
 
     <template v-if="isMine">
-      <PendingClockIcon v-if="showPendingClock" />
+      <span
+        v-if="showFailed"
+        class="msg-meta-failed"
+        :title="$t('messenger.sendError')"
+      >!</span>
+      <PendingClockIcon v-else-if="showPendingClock" />
       <template v-else-if="showSendTicks">
         <SolarIcon
           v-if="isRead"
@@ -76,6 +81,7 @@ export default {
     formattedTime: { type: String, default: '' },
     showPendingClock: { type: Boolean, default: false },
     showSendTicks: { type: Boolean, default: false },
+    showFailed: { type: Boolean, default: false },
     isRead: { type: Boolean, default: false },
     isDelivered: { type: Boolean, default: false },
     interactive: { type: Boolean, default: false },
@@ -90,3 +96,20 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.msg-meta-failed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--tg-red, #e53935);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+</style>

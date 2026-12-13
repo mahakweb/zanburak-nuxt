@@ -48,12 +48,6 @@
         </div>
       </div>
 
-      <span
-        v-if="isMine && primary?.failed"
-        class="flex-shrink-0 self-center w-5 h-5 rounded-full bg-red-500 text-white text-[11px] font-black flex items-center justify-center shadow-sm ring-2 ring-red-500/30"
-        :title="$t('messenger.sendError')"
-      >!</span>
-
       <div
         data-msg-bubble
         :class="[
@@ -135,6 +129,7 @@
                   :formatted-time="formattedTime"
                   :show-pending-clock="anyPending"
                   :show-send-ticks="!anyFailed"
+                  :show-failed="anyFailed"
                   :is-read="allRead"
                   :is-delivered="anyDelivered"
                   @menu-tap="onMetaMenuTap"
@@ -157,6 +152,7 @@
               :formatted-time="formattedTime"
               :show-pending-clock="anyPending"
               :show-send-ticks="!anyFailed"
+              :show-failed="anyFailed"
               :is-read="allRead"
               :is-delivered="anyDelivered"
             />
@@ -309,10 +305,10 @@ export default {
       return shapeUiDigits(raw, 'meta');
     },
     anyPending() {
-      return this.messages.some((m) => m.pending && !m.failed && !m?.meta?._album_placeholder);
+      return this.messages.some((m) => m.pending && !m.failed && m.send_status !== 'failed' && !m?.meta?._album_placeholder);
     },
     anyFailed() {
-      return this.messages.some((m) => m.failed && !m?.meta?._album_placeholder);
+      return this.messages.some((m) => (m.failed || m.send_status === 'failed') && !m?.meta?._album_placeholder);
     },
     allRead() {
       const real = this.messages.filter((m) => !m?.meta?._album_placeholder);
@@ -389,7 +385,6 @@ export default {
         this.$emit('toggle-select-album', this.messageIds);
         return;
       }
-      if (this.anyPending) return;
       // Empty gutter beside album → open message menu.
       if (e.target.closest('[data-msg-bubble], button, a, label, .msg-avatar-btn')) return;
       this.emitContext(e);
@@ -405,11 +400,7 @@ export default {
       this.$emit('forward-tap', u);
     },
     onContext(e) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) {
-        if (e?.preventDefault) e.preventDefault();
-        return;
-      }
-      if (this.selectionMode || this.anyPending) return;
+      if (this.selectionMode) return;
       // Touch long-press must not open the menu — selection owns hold.
       if (this.lpStartPos || (e && e.pointerType === 'touch')) {
         if (e?.preventDefault) e.preventDefault();
@@ -424,8 +415,7 @@ export default {
       this.emitContext(e);
     },
     onMetaMenuTap(e) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
-      if (this.selectionMode || this.anyPending) return;
+      if (this.selectionMode) return;
       this.emitContext(e);
     },
     emitContext(event) {
@@ -448,7 +438,7 @@ export default {
       );
     },
     onTouchStart(e) {
-      if (this.selectionMode || this.anyPending) return;
+      if (this.selectionMode) return;
       const t = e.touches && e.touches[0];
       const target = t && document.elementFromPoint(t.clientX, t.clientY);
       if (this.isMediaControlTarget(target)) {
@@ -478,7 +468,7 @@ export default {
       }
     },
     onTouchEnd(e) {
-      if (this.selectionMode || this.anyPending) return;
+      if (this.selectionMode) return;
       this.clearLp();
       const touch = e.changedTouches && e.changedTouches[0];
       const target = touch && document.elementFromPoint(touch.clientX, touch.clientY);
@@ -489,10 +479,6 @@ export default {
       if (this.isMediaOpenTarget(target)) return;
       if (this.touchMoved) return;
       if (!this.lpStartPos) return;
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) {
-        if (e.cancelable) e.preventDefault();
-        return;
-      }
       if (e.cancelable) e.preventDefault();
       this.$emit('context', {
         event: { clientX: this.lpStartPos.x, clientY: this.lpStartPos.y },

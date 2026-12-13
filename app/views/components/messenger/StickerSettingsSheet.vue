@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <transition name="stk-settings-fade">
+    <transition name="stk-settings-sheet">
       <div
         v-if="open"
         class="stk-settings-root"
@@ -17,39 +17,29 @@
           tabindex="-1"
           @click.stop
         >
+          <div class="stk-settings-grabber" aria-hidden="true" />
+
           <header class="stk-settings-head">
-            <h3 class="stk-settings-title">{{ titleLabel }}</h3>
-            <div class="stk-settings-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                class="stk-settings-tab is-active"
-                aria-selected="true"
-              >
-                {{ stickersTabLabel }}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                class="stk-settings-tab is-disabled"
-                aria-selected="false"
-                disabled
-                :title="trendingSoonLabel"
-              >
-                {{ trendingTabLabel }}
-              </button>
+            <div class="stk-settings-head-text min-w-0">
+              <h3 class="stk-settings-title truncate">{{ titleLabel }}</h3>
+              <p class="stk-settings-subtitle">{{ packsCountLabel }}</p>
             </div>
+            <button
+              type="button"
+              class="stk-settings-close"
+              :aria-label="doneLabel"
+              @click="$emit('close')"
+            >
+              <SolarIcon name="close" class="w-4 h-4" />
+            </button>
           </header>
 
           <div class="stk-settings-list custom-stk-scroll">
-            <!-- Recently used — fixed, not draggable -->
+            <!-- Recently used — fixed summary row -->
             <div class="stk-settings-row is-fixed">
-              <span class="stk-settings-handle is-disabled" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                  <path d="M8 7h8M8 12h8M8 17h8" />
-                </svg>
+              <span class="stk-settings-icon stk-settings-icon--recent" aria-hidden="true">
+                <SolarIcon name="clock" class="w-5 h-5" />
               </span>
-              <span class="stk-settings-icon" aria-hidden="true">🕒</span>
               <div class="stk-settings-meta min-w-0 flex-1">
                 <div class="stk-settings-name truncate">{{ recentLabel }}</div>
                 <div class="stk-settings-sub">{{ stickersCountLabel(recentCount) }}</div>
@@ -76,8 +66,8 @@
                   :title="reorderLabel"
                   aria-hidden="true"
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                    <path d="M8 7h8M8 12h8M8 17h8" />
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                    <path d="M7 9h10M7 15h10" />
                   </svg>
                 </span>
                 <span class="stk-settings-icon" aria-hidden="true">
@@ -100,9 +90,7 @@
                   :aria-label="removeLabel"
                   @click.stop="requestDelete(pack)"
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3" />
-                  </svg>
+                  <SolarIcon name="trash" class="w-[18px] h-[18px]" />
                 </button>
               </div>
             </TransitionGroup>
@@ -138,6 +126,7 @@ import {
 } from './stickerPacks';
 import { listRecentStickers } from './stickerGifLibrary';
 import ConfirmDialog from './ConfirmDialog.vue';
+import SolarIcon from './SolarIcon.vue';
 import { useAuthStore } from '@/stores/auth';
 import { deleteStickerPackApi, uninstallStickerPackApi } from '@/services/messenger';
 import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
@@ -145,7 +134,7 @@ import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
 export default {
   name: 'StickerSettingsSheet',
   setup() { return { authStore: useAuthStore() }; },
-  components: { ConfirmDialog },
+  components: { ConfirmDialog, SolarIcon },
   props: {
     open: { type: Boolean, default: false },
   },
@@ -167,11 +156,9 @@ export default {
     stickersTabLabel() {
       return this.tOr('messenger.panelStickers', 'Stickers');
     },
-    trendingTabLabel() {
-      return this.tOr('messenger.stickerSettingsTrending', 'Trending');
-    },
-    trendingSoonLabel() {
-      return this.tOr('messenger.comingSoon', 'Coming soon');
+    packsCountLabel() {
+      const n = this.packs.length;
+      return `${n} ${this.stickersTabLabel}`;
     },
     recentLabel() {
       return this.tOr('messenger.stickerRecent', 'Recently used');
@@ -301,14 +288,14 @@ export default {
   inset: 0;
   z-index: 2000000400;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 24px 16px;
+  padding: 0;
 }
 .stk-settings-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.3);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
 }
@@ -316,78 +303,104 @@ export default {
   --stk-set-fg: #111827;
   --stk-set-muted: #64748b;
   --stk-set-divider: rgba(15, 23, 42, 0.08);
-  --stk-set-surface: rgba(15, 23, 42, 0.06);
-  --stk-set-surface-hover: rgba(15, 23, 42, 0.1);
+  --stk-set-surface: rgba(15, 23, 42, 0.05);
+  --stk-set-surface-hover: rgba(15, 23, 42, 0.09);
   --stk-set-handle: #64748b;
   --stk-set-handle-hover: #334155;
   position: relative;
-  width: min(420px, 100%);
-  max-height: min(640px, calc(100vh - 48px));
+  width: 100%;
+  max-width: 100%;
+  max-height: min(76vh, 520px);
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  border-radius: 22px 22px 0 0;
   overflow: hidden;
-  background: var(--tg-confirm-bg, rgba(255, 255, 255, 0.88));
+  background: rgba(255, 255, 255, 0.84);
   color: var(--stk-set-fg);
-  box-shadow: var(--tg-shadow-dialog, 0 16px 48px rgba(15, 23, 42, 0.18));
-  border: 1px solid var(--tg-menu-border, rgba(15, 23, 42, 0.1));
-  -webkit-backdrop-filter: var(--tg-glass-blur, blur(44px) saturate(1.9));
-  backdrop-filter: var(--tg-glass-blur, blur(44px) saturate(1.9));
+  box-shadow: 0 -10px 38px rgba(15, 23, 42, 0.18), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  border: 1px solid rgba(255, 255, 255, 0.56);
+  border-bottom: 0;
+  -webkit-backdrop-filter: blur(32px) saturate(1.85);
+  backdrop-filter: blur(32px) saturate(1.85);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  will-change: transform;
   font-family: 'YekanBakh', 'MsgUiDigits', var(--msg-font-ui, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 13px;
 }
+:global(html.dark) .stk-settings-panel,
 :global(.dark) .stk-settings-panel {
-  --stk-set-fg: #f5f5f5;
+  --stk-set-fg: #f1f5f9;
   --stk-set-muted: #8b98a5;
   --stk-set-divider: rgba(255, 255, 255, 0.08);
   --stk-set-surface: rgba(255, 255, 255, 0.06);
   --stk-set-surface-hover: rgba(255, 255, 255, 0.1);
   --stk-set-handle: #6b7682;
   --stk-set-handle-hover: #a2acb4;
-  background: var(--tg-confirm-bg, rgba(28, 36, 47, 0.88));
-  box-shadow: var(--tg-shadow-dialog, 0 16px 48px rgba(0, 0, 0, 0.45));
-  border-color: var(--tg-menu-border, rgba(255, 255, 255, 0.12));
+  background: rgba(23, 33, 43, 0.88);
+  box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+@media (min-width: 640px) {
+  .stk-settings-root {
+    padding: 20px 16px 24px;
+  }
+  .stk-settings-panel {
+    max-width: min(410px, 92vw);
+    max-height: min(72vh, 500px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.56);
+    border-radius: 22px;
+    box-shadow: 0 20px 56px rgba(15, 23, 42, 0.24), 0 1px 0 rgba(255, 255, 255, 0.5) inset;
+  }
+  :global(html.dark) .stk-settings-panel,
+  :global(.dark) .stk-settings-panel {
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.56), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  }
+}
+.stk-settings-grabber {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(120, 130, 140, 0.45);
+  margin: 8px auto 4px;
+  flex-shrink: 0;
 }
 .stk-settings-head {
   flex-shrink: 0;
-  padding: 14px 14px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px 12px;
+  border-bottom: 1px solid var(--stk-set-divider);
 }
 .stk-settings-title {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.01em;
   text-align: start;
   color: var(--stk-set-fg);
 }
-.stk-settings-tabs {
-  display: flex;
-  gap: 20px;
-  border-bottom: 1px solid var(--stk-set-divider);
-}
-.stk-settings-tab {
-  position: relative;
-  padding: 0 2px 10px;
-  font-size: 12.5px;
-  font-weight: 600;
+.stk-settings-subtitle {
+  margin: 2px 0 0;
+  font-size: 11.5px;
   color: var(--stk-set-muted);
 }
-.stk-settings-tab.is-active {
-  color: var(--tg-blue, #3390ec);
+.stk-settings-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: var(--stk-set-muted);
+  background: var(--stk-set-surface);
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
-.stk-settings-tab.is-active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--tg-blue, #3390ec);
-}
-.stk-settings-tab.is-disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.stk-settings-close:hover {
+  background: var(--stk-set-surface-hover);
+  color: var(--stk-set-fg);
 }
 
 /* Custom thin Telegram-style scrollbar */
@@ -478,16 +491,20 @@ export default {
   height: 16px;
 }
 .stk-settings-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  font-size: 26px;
+  font-size: 24px;
   line-height: 1;
   background: var(--stk-set-surface);
   flex-shrink: 0;
   overflow: hidden;
+}
+.stk-settings-icon--recent {
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
 }
 .stk-settings-icon-img {
   width: 100%;
@@ -525,20 +542,25 @@ export default {
 .stk-settings-foot {
   flex-shrink: 0;
   display: flex;
-  justify-content: flex-end;
-  padding: 10px 16px 14px;
+  padding: 10px 14px 14px;
   border-top: 1px solid var(--stk-set-divider);
 }
 .stk-settings-done {
-  font-size: 13px;
+  width: 100%;
+  height: 40px;
+  border-radius: 13px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--tg-blue, #3390ec);
-  padding: 6px 10px;
-  border-radius: 8px;
-  transition: background 0.14s ease;
+  color: #fff;
+  background: var(--tg-blue, #3390ec);
+  box-shadow: 0 4px 14px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.28);
+  transition: filter 0.14s ease, transform 0.12s ease;
 }
 .stk-settings-done:hover {
-  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.12);
+  filter: brightness(1.06);
+}
+.stk-settings-done:active {
+  transform: scale(0.985);
 }
 
 /* Smooth reorder animation */
@@ -559,21 +581,28 @@ export default {
   width: 100%;
 }
 
-.stk-settings-fade-enter-active,
-.stk-settings-fade-leave-active {
-  transition: opacity 0.18s ease;
+.stk-settings-sheet-enter-active,
+.stk-settings-sheet-leave-active {
+  transition: opacity 0.22s ease;
 }
-.stk-settings-fade-enter-active .stk-settings-panel,
-.stk-settings-fade-leave-active .stk-settings-panel {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+.stk-settings-sheet-enter-active .stk-settings-panel,
+.stk-settings-sheet-leave-active .stk-settings-panel {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
-.stk-settings-fade-enter-from,
-.stk-settings-fade-leave-to {
+.stk-settings-sheet-enter-from,
+.stk-settings-sheet-leave-to {
   opacity: 0;
 }
-.stk-settings-fade-enter-from .stk-settings-panel,
-.stk-settings-fade-leave-to .stk-settings-panel {
-  transform: translateY(10px) scale(0.98);
-  opacity: 0;
+.stk-settings-sheet-enter-from .stk-settings-panel,
+.stk-settings-sheet-leave-to .stk-settings-panel {
+  transform: translateY(100%);
+  opacity: 0.96;
+}
+@media (min-width: 640px) {
+  .stk-settings-sheet-enter-from .stk-settings-panel,
+  .stk-settings-sheet-leave-to .stk-settings-panel {
+    transform: translateY(28px) scale(0.98);
+    opacity: 0;
+  }
 }
 </style>

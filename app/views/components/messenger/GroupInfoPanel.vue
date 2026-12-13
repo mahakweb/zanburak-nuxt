@@ -1560,7 +1560,7 @@ export default {
     hasOverlay() {
       const sm = this.$refs.sharedMedia;
       if (sm && typeof sm.hasOverlay === 'function' && sm.hasOverlay()) return true;
-      return !!this.imageEdit || this.moreMenuOpen;
+      return !!this.imageEdit || this.moreMenuOpen || this.showAdd;
     },
     handleBack() {
       const sm = this.$refs.sharedMedia;
@@ -1571,6 +1571,11 @@ export default {
       }
       if (this.imageEdit) {
         this.closeImageEdit();
+        return true;
+      }
+      if (this.showAdd) {
+        this.showAdd = false;
+        this.pendingAdd = [];
         return true;
       }
       if (this.manageMode) {
