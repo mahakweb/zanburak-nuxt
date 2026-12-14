@@ -67,22 +67,17 @@ export default defineNuxtConfig({
         class: 'rtl:font-YekanBakh bg-slate-100 dark:bg-gray-800',
       },
       link: [
-        { rel: 'manifest', href: '/manifest.webmanifest' },
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192x192.png' },
-        { rel: 'apple-touch-icon', href: '/icon-192x192.png' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icons/site-192.png' },
       ],
       meta: [
-        { name: 'theme-color', content: '#3390ec' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
-        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
-        { name: 'apple-mobile-web-app-title', content: 'زنبورک' },
       ],
-      // Apply theme/direction before Vue boots.
+      // Apply theme/direction and matching browser header/status-bar color before Vue boots.
       script: [
         {
           innerHTML:
-            "(function(){try{var d=document.documentElement;var t=localStorage.getItem('theme');var dark=t==='dark'||((!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',!!dark);var dir=localStorage.getItem('direction');if(dir)d.setAttribute('dir',dir);}catch(e){}})();",
+            "(function(){try{var d=document.documentElement;var t=localStorage.getItem('theme');var dark=t==='dark'||((!t||t==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',!!dark);d.style.colorScheme=dark?'dark':'light';var dir=localStorage.getItem('direction');if(dir)d.setAttribute('dir',dir);var p=(location.pathname||'');var msg=p==='/messenger'||p.indexOf('/messenger/')===0;var c=msg?(dark?'#0e1621':'#f4f4f5'):(dark?'#1f2937':'#f1f5f9');d.style.backgroundColor=c;var m=document.querySelector('meta[name=\"theme-color\"]');if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m);}m.content=c;var ios=document.querySelector('meta[name=\"apple-mobile-web-app-status-bar-style\"]');if(!ios){ios=document.createElement('meta');ios.name='apple-mobile-web-app-status-bar-style';document.head.appendChild(ios);}ios.content=dark?'black-translucent':'default';}catch(e){}})();",
           tagPosition: 'head',
         },
       ],

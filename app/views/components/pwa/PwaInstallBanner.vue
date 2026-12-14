@@ -13,7 +13,7 @@
 
 					<img
 						class="pwa-install-banner__logo"
-						src="/assets/image/logo/icon-192x192.png"
+						:src="bannerIcon"
 						width="48"
 						height="48"
 						alt=""
@@ -72,12 +72,20 @@
 </template>
 
 <script>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
+import { useRoute } from 'vue-router';
 import { usePwaInstall } from '@/composables/usePwaInstall';
 
 export default {
 	name: 'PwaInstallBanner',
 	setup() {
+		const route = useRoute();
+		const bannerIcon = computed(() => {
+			const p = String(route.path || '/');
+			if (p === '/messenger' || p.startsWith('/messenger/')) return '/icons/messenger-192.png';
+			if (p === '/admin' || p.startsWith('/admin/')) return '/icons/admin-192.png';
+			return '/icons/site-192.png';
+		});
 		const {
 			canInstall,
 			isIos,
@@ -99,6 +107,7 @@ export default {
 		}
 
 		return {
+			bannerIcon,
 			canInstall,
 			isIos,
 			bannerVisible,
@@ -146,7 +155,7 @@ export default {
 	overflow: hidden;
 }
 
-:global(.dark) .pwa-install-banner__inner {
+.dark .pwa-install-banner__inner {
 	border-color: rgb(253 224 71 / 0.28);
 	background: linear-gradient(
 		135deg,
@@ -196,7 +205,7 @@ export default {
 	color: rgb(28 25 23);
 }
 
-:global(.dark) .pwa-install-banner__title {
+.dark .pwa-install-banner__title {
 	color: rgb(254 243 199);
 }
 
@@ -208,7 +217,7 @@ export default {
 	color: rgb(87 83 78);
 }
 
-:global(.dark) .pwa-install-banner__desc {
+.dark .pwa-install-banner__desc {
 	color: rgb(168 162 158);
 }
 
@@ -220,7 +229,7 @@ export default {
 	color: rgb(120 113 108);
 }
 
-:global(.dark) .pwa-install-banner__ios-steps {
+.dark .pwa-install-banner__ios-steps {
 	color: rgb(168 162 158);
 }
 
@@ -285,11 +294,11 @@ export default {
 	color: rgb(28 25 23);
 }
 
-:global(.dark) .pwa-install-banner__close {
+.dark .pwa-install-banner__close {
 	color: rgb(168 162 158);
 }
 
-:global(.dark) .pwa-install-banner__close:hover {
+.dark .pwa-install-banner__close:hover {
 	background: rgb(255 255 255 / 0.08);
 	color: rgb(250 250 249);
 }

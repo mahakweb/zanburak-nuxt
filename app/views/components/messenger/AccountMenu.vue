@@ -16,26 +16,26 @@
           <!-- Mobile: More submenu replaces primary content -->
           <template v-if="isMobile && showMore">
             <button type="button" class="tg-menu-item" @click="closeMore">
-              <svg class="tg-menu-item-icon rtl:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <path v-for="(d, di) in menuIcons.back" :key="'ab'+di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-              </svg>
+              <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(100, 116, 139, 0.14); color: #64748b;">
+                <SolarIcon name="back" class="w-[15px] h-[15px] rtl:rotate-180" />
+              </span>
               <span class="tg-menu-item-label">{{ $t('messenger.back') }}</span>
             </button>
 
             <div class="tg-menu-divider" />
 
             <button type="button" class="tg-menu-item" @click="toggleDark">
-              <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <path v-for="(d, di) in menuIcons.moon" :key="'am'+di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-              </svg>
+              <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(99, 102, 241, 0.14); color: #6366f1;">
+                <SolarIcon name="moon" class="w-[15px] h-[15px]" />
+              </span>
               <span class="tg-menu-item-label">{{ $t('messenger.nightMode') }}</span>
               <MessengerToggle :model-value="isDark" @update:modelValue="setDark" />
             </button>
 
             <button type="button" class="tg-menu-item" @click="toggleAnimations">
-              <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <path v-for="(d, di) in menuIcons.animations" :key="'aa'+di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-              </svg>
+              <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(236, 72, 153, 0.14); color: #ec4899;">
+                <SolarIcon name="starBold" class="w-[15px] h-[15px]" />
+              </span>
               <span class="tg-menu-item-label">{{ $t('messenger.animations') }}</span>
               <MessengerToggle :model-value="animations" @update:modelValue="setAnimations" />
             </button>
@@ -43,9 +43,9 @@
             <div class="tg-menu-divider" />
 
             <button type="button" class="tg-menu-item" @click="pick('exit')">
-              <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <path v-for="(d, di) in menuIcons.home" :key="'ah'+di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-              </svg>
+              <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(239, 68, 68, 0.14); color: #ef4444;">
+                <SolarIcon name="logout" class="w-[15px] h-[15px]" />
+              </span>
               <span class="tg-menu-item-label">{{ $t('messenger.home') }}</span>
             </button>
 
@@ -74,9 +74,9 @@
               @click="pick(row.value)"
               @mouseenter="onPrimaryRowEnter(row)"
             >
-              <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <path v-for="(d, di) in row.icon" :key="di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-              </svg>
+              <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" :style="{ backgroundColor: row.bg, color: row.color }">
+                <SolarIcon :name="row.solarIcon" class="w-[15px] h-[15px]" />
+              </span>
               <span class="tg-menu-item-label">{{ row.label }}</span>
               <svg v-if="row.chevron" class="w-4 h-4 flex-shrink-0 rtl:rotate-180" style="color: var(--tg-text-secondary)" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
@@ -97,17 +97,17 @@
           @mouseenter="keepMore"
         >
           <button type="button" class="tg-menu-item" @click="toggleDark">
-            <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-              <path v-for="(d, di) in menuIcons.moon" :key="'dm'+di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-            </svg>
+            <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(99, 102, 241, 0.14); color: #6366f1;">
+              <SolarIcon name="moon" class="w-[15px] h-[15px]" />
+            </span>
             <span class="tg-menu-item-label">{{ $t('messenger.nightMode') }}</span>
             <MessengerToggle :model-value="isDark" @update:modelValue="setDark" />
           </button>
 
           <button type="button" class="tg-menu-item" @click="toggleAnimations">
-            <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-              <path v-for="(d, di) in menuIcons.animations" :key="'da'+di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-            </svg>
+            <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(236, 72, 153, 0.14); color: #ec4899;">
+              <SolarIcon name="starBold" class="w-[15px] h-[15px]" />
+            </span>
             <span class="tg-menu-item-label">{{ $t('messenger.animations') }}</span>
             <MessengerToggle :model-value="animations" @update:modelValue="setAnimations" />
           </button>
@@ -115,9 +115,9 @@
           <div class="tg-menu-divider" />
 
           <button type="button" class="tg-menu-item" @click="pick('exit')">
-            <svg class="tg-menu-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-              <path v-for="(d, di) in menuIcons.home" :key="'dh'+di" stroke-linecap="round" stroke-linejoin="round" :d="d" />
-            </svg>
+            <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(239, 68, 68, 0.14); color: #ef4444;">
+              <SolarIcon name="logout" class="w-[15px] h-[15px]" />
+            </span>
             <span class="tg-menu-item-label">{{ $t('messenger.home') }}</span>
           </button>
 
@@ -134,6 +134,7 @@ import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
 import MessengerAvatar from './MessengerAvatar.vue';
 import MessengerToggle from './MessengerToggle.vue';
+import SolarIcon from './SolarIcon.vue';
 import { ICONS as TG_ICONS } from './messengerIcons';
 
 /** Telegram menu glyph set (same paths / menuIconFg via CSS). */
@@ -160,7 +161,7 @@ const MOBILE_MQ = '(max-width: 767px)';
 
 export default {
 		setup() { return { messengerStore: useMessengerStore() } },
-  components: { MessengerAvatar, MessengerToggle },
+  components: { MessengerAvatar, MessengerToggle, SolarIcon },
   props: {
     visible: { type: Boolean, default: false },
     anchorRect: { type: Object, default: null },
@@ -195,14 +196,14 @@ export default {
     },
     primaryRows() {
       return [
-        { value: 'add-account', label: this.$t('messenger.addAccount'), icon: ICONS.plus, disabled: true },
-        { value: 'profile', label: this.$t('messenger.myProfile'), icon: ICONS.user },
-        { value: 'saved', label: this.$t('messenger.savedMessages'), icon: ICONS.bookmark },
-        { value: 'contacts', label: this.$t('messenger.contacts'), icon: ICONS.users },
-        { value: 'communities', label: this.$t('messenger.myCommunities'), icon: ICONS.users },
-        { value: 'joinCommunity', label: this.$t('messenger.joinCommunity'), icon: ICONS.joinCommunity },
-        { value: 'settings', label: this.$t('messenger.settings'), icon: ICONS.settings },
-        { value: 'more', label: this.$t('messenger.more'), icon: ICONS.more, chevron: true },
+        { value: 'add-account', label: this.$t('messenger.addAccount'), solarIcon: 'chatPlus', color: '#64748b', bg: 'rgba(100, 116, 139, 0.14)', disabled: true },
+        { value: 'profile', label: this.$t('messenger.myProfile'), solarIcon: 'user', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)' },
+        { value: 'saved', label: this.$t('messenger.savedMessages'), solarIcon: 'bookmarkBold', color: '#0ea5e9', bg: 'rgba(14, 165, 233, 0.14)' },
+        { value: 'contacts', label: this.$t('messenger.contacts'), solarIcon: 'usersGroupBold', color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)' },
+        { value: 'communities', label: this.$t('messenger.myCommunities'), solarIcon: 'usersGroup', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.14)' },
+        { value: 'joinCommunity', label: this.$t('messenger.joinCommunity'), solarIcon: 'chatPlus', color: '#06b6d4', bg: 'rgba(6, 182, 212, 0.14)' },
+        { value: 'settings', label: this.$t('messenger.settings'), solarIcon: 'settings', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)' },
+        { value: 'more', label: this.$t('messenger.more'), solarIcon: 'moreDots', color: '#6366f1', bg: 'rgba(99, 102, 241, 0.14)', chevron: true },
       ];
     },
   },

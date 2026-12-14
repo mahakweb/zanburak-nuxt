@@ -1195,6 +1195,12 @@ export default {
       // In selection mode the row's click handler toggles selection, so let the
       // native tap through and don't arm any long-press behaviour here.
       if (this.static || this.selectionMode) return;
+      if (e.touches && e.touches.length > 1) {
+        this.lpStartPos = null;
+        this.touchMoved = true;
+        this.clearLp();
+        return;
+      }
       const t = e.touches && e.touches[0];
       const target = t && document.elementFromPoint(t.clientX, t.clientY);
       // Don't steal long-press from download / menu / cancel / link controls.
@@ -1300,7 +1306,7 @@ export default {
       const dy = t.clientY - this.lpStartPos.y;
       const adx = Math.abs(dx);
       const ady = Math.abs(dy);
-      if (!this.swiping && (adx > 10 || ady > 10)) {
+      if (!this.swiping && (adx > 6 || ady > 6)) {
         this.touchMoved = true;
         this.clearLp();
         // Start a horizontal swipe only when the gesture is clearly sideways.

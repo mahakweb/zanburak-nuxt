@@ -222,7 +222,6 @@
       class="voice-card"
       dir="ltr"
       data-media-interactive
-      @click="onVoiceCardTap"
     >
       <button
         type="button"
@@ -237,7 +236,12 @@
         :aria-label="isUploading ? `${uploadPercent}%` : (loadFailed ? $t('messenger.mediaDownloadFailed') : (downloaded ? (isThisPlaying ? 'pause' : 'play') : $t('messenger.download')))"
         @click.stop.prevent="onVoicePrimary"
       >
-        <span class="vplay-halo" aria-hidden="true" />
+        <span v-if="isThisPlaying" class="vplay-waves" :style="voicePlayPulseStyle" aria-hidden="true">
+          <span class="vplay-ring vplay-ring--a" />
+          <span class="vplay-ring vplay-ring--b" />
+          <span class="vplay-ring vplay-ring--c" />
+          <span class="vplay-ring vplay-ring--d" />
+        </span>
         <span class="vplay-orb">
           <span class="vplay-shine" aria-hidden="true" />
           <UploadProgressRing
@@ -249,13 +253,14 @@
             @cancel="onCancelUpload"
           />
           <UploadProgressRing
-            v-else-if="downloading || isThisBuffering"
+            v-else-if="downloading || (isThisBuffering && !downloaded)"
             :percent="downloading ? downloadPercent : 0"
             size="sm"
             cancelable
             :cancel-label="$t('messenger.cancel')"
             @cancel="onCancelDownload"
           />
+          <SolarIcon v-else-if="!downloaded || loadFailed" name="download" class="vplay-ico w-5 h-5" />
           <SolarIcon v-else-if="isThisPlaying" name="pause" class="vplay-ico w-5 h-5" />
           <SolarIcon v-else name="play" class="vplay-ico w-5 h-5 ms-0.5" />
         </span>
@@ -266,8 +271,8 @@
           class="voice-wave"
           :class="{ 'is-locked': !downloaded || isUploading, 'is-scrubbing': waveScrubbing, 'is-live': isThisPlaying }"
           data-media-interactive
-          @pointerdown.stop.prevent="onWavePointerDown"
-          @click.stop.prevent="onWaveClick"
+          @pointerdown="onWavePointerDown"
+          @click.stop
         >
           <span
             v-for="(p, i) in peaks"
@@ -334,9 +339,9 @@
             :cancel-label="$t('messenger.cancelUpload')"
             @cancel="onCancelUpload"
           />
-          <template v-else-if="downloading || isThisBuffering || !downloaded || loadFailed">
+          <template v-else-if="downloading || (isThisBuffering && !downloaded) || !downloaded || loadFailed">
             <UploadProgressRing
-              v-if="downloading || isThisBuffering"
+              v-if="downloading || (isThisBuffering && !downloaded)"
               :percent="downloading ? downloadPercent : 0"
               size="sm"
               cancelable
@@ -376,8 +381,8 @@
             class="music-seek"
             :class="{ 'is-locked': !downloaded || isUploading, 'is-scrubbing': waveScrubbing }"
             data-media-interactive
-            @pointerdown.stop.prevent="onWavePointerDown"
-            @click.stop.prevent="onWaveClick"
+            @pointerdown="onWavePointerDown"
+            @click.stop
           >
             <div class="music-seek-track">
               <div class="music-seek-fill" :style="{ width: `${waveProgress * 100}%` }" />
@@ -721,6 +726,26 @@ export default {
       if (this.heldSeekRatio != null && !this.isThisPlaying) return this.heldSeekRatio;
       return this.progress;
     },
+    voicePlayLevel() {
+      if (!this.isThisPlaying) return 0;
+      const list = this.peaks;
+      if (!Array.isArray(list) || !list.length) return 0.35;
+      const pos = Math.max(0, Math.min(1, this.waveProgress || 0)) * (list.length - 1);
+      const lo = Math.floor(pos);
+      const hi = Math.min(list.length - 1, lo + 1);
+      const frac = pos - lo;
+      const raw = (Number(list[lo]) || 0) * (1 - frac) + (Number(list[hi]) || 0) * frac;
+      return Math.max(0.08, Math.min(1, raw ** 0.85));
+    },
+    voicePlayPulseStyle() {
+      if (!this.isThisPlaying) return undefined;
+      const lvl = this.voicePlayLevel;
+      const scale = (0.88 + lvl * 0.38).toFixed(3);
+      return {
+        transform: `scale(${scale})`,
+        '--vplay-level': String(lvl.toFixed(3)),
+      };
+    },
     waveTimeSeconds() {
       const d = this.playerDuration || Number(this.meta.duration) || 0;
       if (this.scrubRatio != null && d) return this.scrubRatio * d;
@@ -739,6 +764,11 @@ export default {
     },
     autoPlay(v) {
       if (v && this.downloaded) this.$nextTick(() => this.tryAutoPlay());
+    },
+    autoUnlock(v) {
+      if (v && !this.downloaded && !this.downloading) {
+        this.hydrateMedia();
+      }
     },
     message: {
       deep: true,
@@ -1143,7 +1173,7 @@ export default {
       this.downloadPercent = 0;
       this.loadFailed = false;
       this.streamBuffering = false;
-      const progressive = this.type === 'video' || this.type === 'audio' || this.type === 'voice';
+      const progressive = this.type === 'video';
       try {
         const preferHls = this.type === 'video'
           && !!(this.meta?.stream?.hls || this.meta?.hls_status === 'ready');
@@ -1151,8 +1181,8 @@ export default {
           message: this.message,
           progressive,
           preferHls,
-          preferSigned: true,
-          background: true,
+          preferSigned: this.type === 'video',
+          background: this.type === 'video',
           onBuffering: (b) => {
             if (gen !== this.downloadGeneration) return;
             this.streamBuffering = !!b;
@@ -1326,8 +1356,11 @@ export default {
         return;
       }
       if (!this.downloaded) {
+        const shouldAutoPlay = this.type === 'voice';
         await this.onDownload();
-        if (this.downloaded && this.playSrc) this.startPlayback();
+        if (shouldAutoPlay && this.downloaded && this.playSrc) {
+          this.startPlayback();
+        }
         return;
       }
       if (this.musicSessionOpen || isTrackActive(this.message?.id)) {
@@ -1402,22 +1435,17 @@ export default {
       this.onVoicePrimary();
     },
     onWavePointerDown(e) {
-      if (this.isUploading) return;
-      if (!this.downloaded) {
-        // Tap on locked wave → download / play (same as play button).
-        this.onVoicePrimary();
-        return;
-      }
+      if (this.isUploading || !this.downloaded) return;
       const el = e.currentTarget;
       if (!el) return;
       this.waveRectEl = el;
       this.waveStartX = e.clientX ?? 0;
       this.waveStartY = e.clientY ?? 0;
       this.waveDidScrub = false;
+      this.waveMovedVertically = false;
       this.waveScrubbing = false;
       this.wavePointerId = e.pointerId;
       this.scrubRatio = null;
-      try { el.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
       window.addEventListener('pointermove', this.onWavePointerMove);
       window.addEventListener('pointerup', this.onWavePointerUp);
       window.addEventListener('pointercancel', this.onWavePointerUp);
@@ -1427,11 +1455,18 @@ export default {
       if (!this.waveRectEl) return;
       const dx = Math.abs((e.clientX ?? 0) - this.waveStartX);
       const dy = Math.abs((e.clientY ?? 0) - this.waveStartY);
-      // Require a clear horizontal drag before treating this as a seek.
       if (!this.waveDidScrub) {
-        if (dx < 8 || dx < dy * 0.85) return;
+        // Vertical drag belongs to chat scrolling — release immediately.
+        if (dy > 6 && dy >= dx) {
+          this.waveMovedVertically = true;
+          this.unbindWavePointer();
+          return;
+        }
+        // Require a clear horizontal drag before treating this as a seek.
+        if (dx < 8 || dx < dy * 1.15) return;
         this.waveDidScrub = true;
         this.waveScrubbing = true;
+        try { this.waveRectEl.setPointerCapture?.(e.pointerId); } catch (err) { /* noop */ }
       }
       const ratio = this.ratioFromEvent(e, this.waveRectEl);
       this.scrubRatio = ratio;
@@ -1440,23 +1475,25 @@ export default {
     },
     onWavePointerUp(e) {
       if (this.wavePointerId != null && e.pointerId !== this.wavePointerId) return;
+      const canceled = e?.type === 'pointercancel' || this.waveMovedVertically;
       const didScrub = this.waveDidScrub;
+      const rectEl = this.waveRectEl;
       const ratio = this.scrubRatio != null
         ? this.scrubRatio
-        : this.ratioFromEvent(e, this.waveRectEl);
+        : (rectEl ? this.ratioFromEvent(e, rectEl) : 0);
       this.unbindWavePointer();
-      if (!didScrub) {
-        this.scrubRatio = null;
-        if (this.type === 'audio' && this.musicSessionOpen) {
-          this.seekToRatio(ratio, { startIfNeeded: false });
-          return;
-        }
-        // Plain tap on the wave → play / pause (Telegram).
-        this.onVoicePrimary();
+      this.waveMovedVertically = false;
+      this.scrubRatio = null;
+      if (canceled || !this.downloaded) return;
+      if (didScrub) {
+        this.seekToRatio(ratio, { startIfNeeded: false });
         return;
       }
-      this.seekToRatio(ratio, { startIfNeeded: false });
-      this.scrubRatio = null;
+      // Tap on waveform only seeks if this track is already active/playing;
+      // starting playback requires tapping the Play button so scrolling never auto-plays.
+      if (this.isThisPlaying || (this.type === 'audio' && this.musicSessionOpen)) {
+        this.seekToRatio(ratio, { startIfNeeded: false });
+      }
     },
     unbindWavePointer() {
       this.waveScrubbing = false;
@@ -1985,7 +2022,7 @@ export default {
   max-width: 100%;
   min-width: 0;
   color: inherit;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* Custom voice play orb — synced with theme accent */
@@ -1999,6 +2036,7 @@ export default {
   padding: 0;
   border: 0;
   background: transparent;
+  overflow: visible;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -2010,20 +2048,58 @@ export default {
 .dark .media-card--voice.is-mine .vplay {
   --vplay-accent: var(--tg-blue, #3390ec);
 }
-.vplay-halo {
+.vplay-waves {
   position: absolute;
-  inset: 1px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(var(--tg-blue-rgb, 51, 144, 236), 0.36) 0%, rgba(var(--tg-blue-rgb, 51, 144, 236), 0) 68%);
-  opacity: 0;
-  transform: scale(0.85);
+  inset: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 0;
+  transition: transform 80ms linear;
+  will-change: transform;
 }
-.vplay.is-playing .vplay-halo {
-  opacity: 1;
-  transform: scale(1.08);
-  animation: vplay-breathe 1.8s ease-in-out infinite;
+.vplay-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 42% 58% 48% 52% / 48% 42% 58% 52%;
+  background: var(--vplay-accent, var(--tg-blue, #3390ec));
+  pointer-events: none;
+  opacity: calc(0.14 + var(--vplay-level, 0.25) * 0.2);
+  will-change: transform, opacity, border-radius;
+}
+.vplay-ring--a {
+  background: color-mix(in srgb, var(--vplay-accent, #3390ec) 88%, #ffffff);
+  animation: vplay-blob-a 1.2s ease-in-out -0.2s infinite alternate;
+}
+.vplay-ring--b {
+  background: color-mix(in srgb, var(--vplay-accent, #3390ec) 76%, var(--tg-blue-hover, #64d2ff));
+  animation: vplay-blob-b 1.4s ease-in-out -0.55s infinite alternate;
+}
+.vplay-ring--c {
+  background: color-mix(in srgb, var(--vplay-accent, #3390ec) 86%, var(--tg-blue-active, #1d4ed8));
+  animation: vplay-blob-c 1.1s ease-in-out -0.85s infinite alternate;
+}
+.vplay-ring--d {
+  background: color-mix(in srgb, var(--vplay-accent, #3390ec) 70%, #93c5fd);
+  animation: vplay-blob-d 1.55s ease-in-out -0.35s infinite alternate;
+}
+@keyframes vplay-blob-a {
+  0% { transform: scale(0.95) rotate(0deg); border-radius: 46% 54% 44% 56% / 52% 44% 56% 48%; }
+  100% { transform: scale(1.18) rotate(24deg); border-radius: 56% 44% 58% 42% / 44% 56% 42% 58%; }
+}
+@keyframes vplay-blob-b {
+  0% { transform: scale(1) rotate(35deg); border-radius: 54% 46% 52% 48% / 44% 56% 46% 54%; }
+  100% { transform: scale(1.22) rotate(68deg); border-radius: 44% 56% 46% 54% / 56% 44% 58% 42%; }
+}
+@keyframes vplay-blob-c {
+  0% { transform: scale(0.97) rotate(-18deg); border-radius: 42% 58% 48% 52% / 54% 46% 52% 48%; }
+  100% { transform: scale(1.16) rotate(14deg); border-radius: 52% 48% 42% 58% / 46% 54% 48% 52%; }
+}
+@keyframes vplay-blob-d {
+  0% { transform: scale(0.99) rotate(12deg); border-radius: 58% 42% 54% 46% / 46% 54% 44% 56%; }
+  100% { transform: scale(1.24) rotate(-22deg); border-radius: 48% 52% 46% 54% / 54% 46% 56% 44%; }
 }
 .vplay-orb {
   position: relative;
@@ -2148,7 +2224,7 @@ export default {
   width: 100%;
   overflow: hidden;
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
 }
 .voice-bar {
@@ -2371,7 +2447,7 @@ export default {
   padding-inline: 5px;
   box-sizing: border-box;
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
 }
 .music-seek.is-locked {
@@ -2438,7 +2514,7 @@ export default {
   width: 100%;
   overflow: hidden;
   cursor: pointer;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
 }
 .music-bar {

@@ -411,12 +411,10 @@ export function createNavigationHistory({ onBack, onRootBack, isAtRoot, isLocked
   function onUserGesture(e) {
     if (!armed || exited || handling) return;
     if (e?.type === 'keydown' && e.repeat) return;
-    if (gestureCushion === 0) {
-      // First real gesture on the page: create a 3-entry user-activated cushion so
-      // even a single tap supports closing the view, opening the Exit sheet, AND
-      // dismissing the Exit sheet via Back without leaving the page.
-      if (pushTrap({ useSaved: false, requireUserActivation: false })) {
-        pushTrap({ useSaved: false, requireUserActivation: false });
+    // Push at most 1 entry per DOM gesture event so Chromium never flags
+    // same-tick multi-push bursts as history manipulation.
+    if (e?.type === 'click') {
+      if (gestureCushion < 2) {
         pushTrap({ useSaved: false, requireUserActivation: false });
       }
       return;
@@ -432,6 +430,7 @@ export function createNavigationHistory({ onBack, onRootBack, isAtRoot, isLocked
     if (!gestureListenersBound) {
       gestureListenersBound = true;
       window.addEventListener('pointerdown', onUserGesture, { capture: true, passive: true });
+      window.addEventListener('click', onUserGesture, { capture: true, passive: true });
       window.addEventListener('keydown', onUserGesture, { capture: true, passive: true });
     }
   }
@@ -442,6 +441,7 @@ export function createNavigationHistory({ onBack, onRootBack, isAtRoot, isLocked
     if (gestureListenersBound) {
       gestureListenersBound = false;
       window.removeEventListener('pointerdown', onUserGesture, true);
+      window.removeEventListener('click', onUserGesture, true);
       window.removeEventListener('keydown', onUserGesture, true);
     }
   }

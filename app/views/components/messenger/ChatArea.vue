@@ -1251,12 +1251,12 @@
                   v-if="voiceLocked"
                   class="voice-hold-mic voice-hold-mic--locked voice-hold-mic--snap"
                   :class="{ 'is-silent': voicePaused }"
-                  :style="{ '--voice-level': String(Math.max(0.45, voiceHoldLevel)) }"
+                  :style="{ '--voice-level': String(Math.max(0.14, voiceHoldLevel)) }"
                 >
                   <span
                     v-if="!voicePaused"
                     class="voice-hold-waves"
-                    :style="{ transform: `scale(${(0.96 + Math.max(0.35, voiceHoldLevel) * 0.16).toFixed(3)})` }"
+                    :style="{ transform: `scale(${(0.88 + Math.max(0.12, voiceHoldLevel) * 0.44).toFixed(3)})` }"
                     aria-hidden="true"
                   >
                     <span class="voice-hold-ring voice-hold-ring--a" />
@@ -1291,7 +1291,7 @@
                 >
                   <span
                     class="voice-hold-waves"
-                    :style="{ transform: `scale(${(0.96 + voiceHoldLevel * 0.16).toFixed(3)})` }"
+                    :style="{ transform: `scale(${(0.88 + voiceHoldLevel * 0.44).toFixed(3)})` }"
                     aria-hidden="true"
                   >
                     <span class="voice-hold-ring voice-hold-ring--a" />
@@ -1404,6 +1404,7 @@
         :class="{
           'is-switching': pendingKeyboardInset && !emojiOpen,
           'is-closed': !mobileEmojiDockVisible,
+          'pointer-events-none': emojiDockGhostGuard,
         }"
         :style="{ height: mobileEmojiDockVisible ? `${emojiPanelHeight}px` : '0px' }"
         :aria-hidden="!emojiOpen"
@@ -2040,6 +2041,7 @@ export default {
       voicePreviewUrl: '',
       voicePeaks: [],
       voiceLivePeaks: [],
+      voiceInstantLevel: 0,
       voiceDurationSec: 0,
       voiceTrimStart: 0,
       voiceTrimEnd: 0,
@@ -2051,6 +2053,7 @@ export default {
       voiceAnimFrame: null,
       voiceMimeType: '',
       emojiOpen: false,
+      emojiDockGhostGuard: false,
       emojiPanelHeight: defaultEmojiPanelHeight(),
       lastEmojiPanelMode: readLastEmojiPanelMode(),
       lastKeyboardOffsetTop: 0,
@@ -2166,14 +2169,15 @@ export default {
       // Idle pulse bars while analyser warms up (Telegram-like).
       return Array.from({ length: 36 }, (_, i) => 0.18 + ((i * 13) % 11) / 22);
     },
-    /** 0..1 mic energy for hold-button ripple scale (Telegram). */
+    /** 0..1 live mic energy for Telegram-style hold-button pulse scale. */
     voiceHoldLevel() {
+      if (this.voiceInstantLevel > 0) {
+        return Math.max(0.08, Math.min(1, this.voiceInstantLevel));
+      }
       const peaks = this.voiceLivePeaks;
-      if (!peaks?.length) return 0.35;
-      let sum = 0;
-      for (let i = 0; i < peaks.length; i += 1) sum += peaks[i] || 0;
-      const avg = sum / peaks.length;
-      return Math.max(0.18, Math.min(1, avg * 1.35));
+      if (!peaks?.length) return 0.14;
+      const latest = peaks[peaks.length - 1] || 0;
+      return Math.max(0.08, Math.min(1, latest * 1.15));
     },
     locationDeniedActions() {
       const kind = this.locationDenied.kind;
@@ -3769,6 +3773,14 @@ export default {
       if (!this.composerHasContent) return;
       this.send();
     },
+    armEmojiDockGhostGuard() {
+      this.emojiDockGhostGuard = true;
+      if (this._emojiGhostGuardTimer) clearTimeout(this._emojiGhostGuardTimer);
+      this._emojiGhostGuardTimer = window.setTimeout(() => {
+        this.emojiDockGhostGuard = false;
+        this._emojiGhostGuardTimer = null;
+      }, 360);
+    },
     onEmojiBtnPointerDown() {
       // Snapshot caret before the button can steal focus.
       this.snapshotInputSelection();
@@ -3778,13 +3790,18 @@ export default {
         if (!this.emojiOpen) this.composerInputMode = 'none';
         return;
       }
-      // Keyboard → panel MUST open in pointerdown. Changing inputmode/dismissing
-      // the soft keyboard reflows the viewport and the subsequent `click` is often
-      // lost (user sees KB close and has to tap again). Panel → keyboard still
-      // uses click so focus()+KB open stay in the activating gesture.
-      if (this.emojiOpen || this.surfaceTransition === 'to-keyboard') return;
+      // Keyboard → panel opens in pointerdown so dismissing the soft keyboard
+      // does not swallow the tap. When the keyboard is already closed, open on
+      // click instead so the newly opened dock never receives the trailing click.
+      if (!this.keyboardOpen || this.emojiOpen || this.surfaceTransition === 'to-keyboard') return;
       this._emojiToggleFromPointer = true;
+      this.armEmojiDockGhostGuard();
       this.openComposerPanel();
+      if (this._emojiPointerResetTimer) clearTimeout(this._emojiPointerResetTimer);
+      this._emojiPointerResetTimer = window.setTimeout(() => {
+        this._emojiToggleFromPointer = false;
+        this._emojiPointerResetTimer = null;
+      }, 420);
     },
     /** Invalidate in-flight surface transitions (fallback timers, pending inset). */
     bumpComposerSurfaceGen() {
@@ -3817,9 +3834,13 @@ export default {
       }
       if (this.searchMode || this.selectionMode) return;
       if (this.mediaCompose?.open || this.mediaViewer?.open) return;
-      this.composerInputMode = keyboard ? 'text' : 'none';
+      const nextMode = keyboard ? 'text' : 'none';
+      this.composerInputMode = nextMode;
       const el = this.$refs.input;
       if (!el || typeof el.focus !== 'function') return;
+      // Sync DOM inputmode attribute BEFORE focus() so mobile browsers never
+      // flash/open the soft keyboard while Vue's v-bind updates asynchronously.
+      try { el.setAttribute('inputmode', nextMode); } catch (err) { /* noop */ }
       try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
       this.composerFocused = true;
       const len = (el.value || '').length;
@@ -4739,11 +4760,13 @@ export default {
         this.startVoiceTimer();
         this.startVoiceLiveWave();
         recorder.start(250);
-        // Keep soft-keyboard up: textarea stays mounted (ghost) and focused.
+        // Keep soft-keyboard up ONLY if it was actually open when recording started;
+        // if keyboard was closed, never focus the textarea (prevents keyboard popup).
         this.$nextTick(() => {
           if (this.emojiOpen) return;
-          const keepKb = !!(this._voiceKeepKeyboard || this.keyboardOpen || this.composerInputMode === 'text');
-          this.keepComposerCaret({ keyboard: keepKb });
+          if (this._voiceKeepKeyboard) {
+            this.keepComposerCaret({ keyboard: true });
+          }
         });
       } catch (e) {
         this.voiceRecording = false;
@@ -4813,7 +4836,13 @@ export default {
           const endBin = Math.min(data.length, 22);
           let sum = 0;
           for (let j = 1; j < endBin; j += 1) sum += data[j] || 0;
-          const level = Math.max(0.12, Math.min(1, ((sum / Math.max(1, endBin - 1)) / 135) ** 0.8));
+          const rawNorm = (sum / Math.max(1, endBin - 1)) / 120;
+          const level = Math.max(0.1, Math.min(1, rawNorm ** 0.78));
+          // Fast attack, smooth decay for real-time speaking pulse around the mic button.
+          const gated = rawNorm < 0.06 ? 0.06 : Math.min(1, ((rawNorm - 0.04) * 1.25) ** 0.75);
+          const prevLvl = this.voiceInstantLevel || 0.08;
+          const alpha = gated > prevLvl ? 0.5 : 0.2;
+          this.voiceInstantLevel = prevLvl + (gated - prevLvl) * alpha;
 
           if (!this.voiceLivePeaks || this.voiceLivePeaks.length !== bars) {
             this.voiceLivePeaks = Array.from({ length: bars }, (_, i) => 0.14 + ((i * 7) % 5) * 0.03);
@@ -4836,6 +4865,7 @@ export default {
       }
     },
     stopVoiceLiveWave() {
+      this.voiceInstantLevel = 0;
       if (this.voiceAnimFrame) {
         cancelAnimationFrame(this.voiceAnimFrame);
         this.voiceAnimFrame = null;
@@ -5034,7 +5064,7 @@ export default {
       e.stopPropagation();
       // Keep emoji panel / soft-keyboard exactly as they are (Telegram-style).
       // Do NOT closeEmojiPanel() or blur the composer here.
-      this._voiceKeepKeyboard = this.isSoftKeyboardOpen() || this.composerInputMode === 'text';
+      this._voiceKeepKeyboard = this.isSoftKeyboardOpen();
       if (this._voiceKeepKeyboard) {
         this.composerInputMode = 'text';
       }
@@ -7690,21 +7720,18 @@ export default {
         this._accPtr = null;
         return;
       }
-      if (!this.isComposerAccessoryOpen()) {
-        this._accPtr = null;
-        return;
-      }
       this._accPtr = {
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
         moved: false,
+        hadAccessory: this.isComposerAccessoryOpen(),
       };
     },
     onChatSurfacePointerMove(e) {
       const g = this._accPtr;
       if (!g || g.id !== e.pointerId) return;
-      if (Math.abs(e.clientX - g.x) > 12 || Math.abs(e.clientY - g.y) > 12) {
+      if (Math.abs(e.clientX - g.x) > 8 || Math.abs(e.clientY - g.y) > 8) {
         g.moved = true;
       }
     },
@@ -7712,10 +7739,11 @@ export default {
       const g = this._accPtr;
       this._accPtr = null;
       if (!g || g.id !== e.pointerId) return;
-      if (g.moved) {
+      if (g.moved || (this._lastChatScrollAt && Date.now() - this._lastChatScrollAt < 320)) {
         this._accScrollGesture = true;
         return;
       }
+      if (!g.hadAccessory) return;
       if (this.isChatChromeTarget(e?.target) || this.isMessageBubbleTarget(e?.target)) return;
       this.consumeChatAccessoryTap();
     },
@@ -7765,6 +7793,7 @@ export default {
     },
     onChatSurfaceClick(e) {
       if (this.isChatChromeTarget(e?.target)) return;
+      if (this._lastChatScrollAt && Date.now() - this._lastChatScrollAt < 320) return;
       // Tapping a message bubble (to open its context menu or act on it) must NOT
       // dismiss the open keyboard / emoji / sticker panel; only empty-space taps do.
       if (this.msgMenu?.visible) return;
@@ -7778,9 +7807,9 @@ export default {
         if (e.target.closest('button, a, label, select, [data-media-interactive]')) return;
       }
       if (this.showStickerSuggestOverlay) return;
-      if (this.isCoarsePointer()) {
-        this.dismissKeyboardKeepCaret();
-      } else {
+      // On mobile, tapping empty chat area when no accessory is open must NOT
+      // touch textarea focus (avoids accidental soft-keyboard popups).
+      if (!this.isCoarsePointer()) {
         this.scheduleComposerFocus({ openKeyboard: false });
       }
     },
@@ -7824,6 +7853,9 @@ export default {
     onScroll() {
       const el = this.$refs.scrollBox;
       if (!el) return;
+      if (!this.pinningToBottom) {
+        this._lastChatScrollAt = Date.now();
+      }
       if (this.pinningToBottom) {
         this.atBottom = true;
         this.scrolledUp = false;

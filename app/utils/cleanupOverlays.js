@@ -6,7 +6,7 @@
 export function cleanupStuckOverlays() {
     if (typeof document === "undefined") return;
 
-    document.querySelectorAll("[drawer-backdrop]").forEach((el) => {
+    document.querySelectorAll("[drawer-backdrop], [modal-backdrop]").forEach((el) => {
         el.remove();
     });
 

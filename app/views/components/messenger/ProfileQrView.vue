@@ -109,7 +109,11 @@ import MessengerAvatar from './MessengerAvatar.vue';
 import SolarIcon from './SolarIcon.vue';
 import { userProfileUrl, copyText } from './inviteLinks';
 import { avatarInitials, firstLetter } from './avatarInitials';
-import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
+import {
+  resolveRenderableAssetUrl,
+  isProtectedMessengerAssetUrl,
+  resolveProtectedAssetUrl,
+} from '@/crypto/messenger/mediaAuth';
 import { buildQrGeometry, ensureQrContrastColor } from '@/utils/roundedQr';
 
 const AVATAR_BG_PAIRS = [
@@ -145,6 +149,17 @@ function loadImageUrl(url) {
 
 async function loadImageSafe(rawUrl) {
   if (!rawUrl || typeof window === 'undefined') return null;
+
+  if (isProtectedMessengerAssetUrl(rawUrl)) {
+    try {
+      const blobUrl = await resolveProtectedAssetUrl(rawUrl);
+      if (blobUrl) {
+        const img = await loadImageUrl(blobUrl);
+        return { img, cleanup: () => {} };
+      }
+    } catch (e) { /* fallback below */ }
+  }
+
   const resolved = resolveRenderableAssetUrl(rawUrl) || rawUrl;
   try {
     const resp = await fetch(resolved, { mode: 'cors' });
@@ -159,12 +174,28 @@ async function loadImageSafe(rawUrl) {
       }
     }
   } catch (e) { /* fallback below */ }
+
   try {
     const img = await loadImageUrl(resolved);
     return { img, cleanup: () => {} };
-  } catch (e) {
-    return null;
-  }
+  } catch (e) { /* fallback to same-origin proxy */ }
+
+  try {
+    const abs = new URL(resolved, window.location.origin).toString();
+    const proxyResp = await fetch(`/api/qr-avatar?url=${encodeURIComponent(abs)}`);
+    if (proxyResp.ok) {
+      const blob = await proxyResp.blob();
+      const objUrl = URL.createObjectURL(blob);
+      try {
+        const img = await loadImageUrl(objUrl);
+        return { img, cleanup: () => URL.revokeObjectURL(objUrl) };
+      } catch (e) {
+        URL.revokeObjectURL(objUrl);
+      }
+    }
+  } catch (e) { /* ignore */ }
+
+  return null;
 }
 
 export default {

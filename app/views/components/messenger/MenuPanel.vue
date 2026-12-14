@@ -92,7 +92,9 @@
                   @click="row.action($event)"
                   :class="['menu-row', idx === rootRowsPrimary.length - 1 ? '' : 'border-b border-black/[0.06] dark:border-white/[0.06]']"
                 >
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" :d="row.icon" /></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" :style="{ backgroundColor: row.bg, color: row.color }">
+                    <SolarIcon :name="row.solarIcon" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t(row.label) }}</span>
                   <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
@@ -105,7 +107,9 @@
                   @click="row.action($event)"
                   :class="['menu-row', idx === rootRowsCreate.length - 1 ? '' : 'border-b border-black/[0.06] dark:border-white/[0.06]']"
                 >
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" :d="row.icon" /></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" :style="{ backgroundColor: row.bg, color: row.color }">
+                    <SolarIcon :name="row.solarIcon" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t(row.label) }}</span>
                   <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
@@ -113,37 +117,42 @@
 
               <div class="tg-card mx-3 mb-3">
                 <button type="button" class="menu-row" @click="go('settings')">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12.22 2h-.44a2 2 0 00-2 2v.18a2 2 0 01-1 1.73l-.43.25a2 2 0 01-2 0l-.15-.08a2 2 0 00-2.73.73l-.22.38a2 2 0 00.73 2.73l.15.1a2 2 0 011 1.72v.51a2 2 0 01-1 1.74l-.15.09a2 2 0 00-.73 2.73l.22.38a2 2 0 002.73.73l.15-.08a2 2 0 012 0l.43.25a2 2 0 011 1.73V20a2 2 0 002 2h.44a2 2 0 002-2v-.18a2 2 0 011-1.73l.43-.25a2 2 0 012 0l.15.08a2 2 0 002.73-.73l.22-.39a2 2 0 00-.73-2.73l-.15-.08a2 2 0 01-1-1.74v-.5a2 2 0 011-1.74l.15-.09a2 2 0 00.73-2.73l-.22-.38a2 2 0 00-2.73-.73l-.15.08a2 2 0 01-2 0l-.43-.25a2 2 0 01-1-1.73V4a2 2 0 00-2-2z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8a4 4 0 100 8 4 4 0 000-8z" />
-                  </svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(100, 116, 139, 0.14); color: #64748b;">
+                    <SolarIcon name="settings" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t('messenger.settings') }}</span>
                   <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
               </div>
 
-              <div v-if="canInstallPwa" class="tg-card mx-3 mb-3">
+              <div class="tg-card mx-3 mb-3">
                 <button type="button" class="menu-row" :disabled="pwaInstalling" @click="installPwa">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M5 20h14" />
-                  </svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(59, 130, 246, 0.14); color: #3b82f6;">
+                    <SolarIcon name="download" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ pwaInstalling ? $t('pwa.install.installing') : $t('messenger.installMessenger') }}</span>
                 </button>
               </div>
 
               <div class="tg-card mx-3 mb-3 overflow-hidden">
                 <button type="button" class="menu-row border-b border-black/[0.06] dark:border-white/[0.06]" @click="openSiteFaq()">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(16, 185, 129, 0.14); color: #10b981;">
+                    <SolarIcon name="doc" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t('messenger.faq') }}</span>
                   <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
                 <button type="button" class="menu-row border-b border-black/[0.06] dark:border-white/[0.06]" @click="openSiteContact()">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(245, 158, 11, 0.14); color: #f59e0b;">
+                    <SolarIcon name="phoneBold" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t('messenger.contactSupport') }}</span>
                   <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
                 <button type="button" class="menu-row" @click="go('about')">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(139, 92, 246, 0.14); color: #8b5cf6;">
+                    <SolarIcon name="alertCircle" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t('messenger.about') }}</span>
                   <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
@@ -151,7 +160,9 @@
 
               <div class="tg-card mx-3 mb-3">
                 <button @click="$emit('exit')" class="menu-row">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(239, 68, 68, 0.14); color: #ef4444;">
+                    <SolarIcon name="logout" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t('messenger.home') }}</span>
                 </button>
               </div>
@@ -193,7 +204,9 @@
                 @click="row.action()"
                 :class="['menu-row', idx === group.length - 1 ? '' : 'border-b border-black/[0.06] dark:border-white/[0.06]']"
               >
-                <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" :d="row.icon" /></svg>
+                <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" :style="{ backgroundColor: row.bg, color: row.color }">
+                  <SolarIcon :name="row.solarIcon" class="w-[15px] h-[15px]" />
+                </span>
                 <span class="menu-row-label">{{ $t(row.label) }}</span>
                 <span v-if="row.trailing" class="text-[13px] text-[#707579]">{{ row.trailing }}</span>
                 <svg v-else class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -221,9 +234,9 @@
                       class="flex-shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] hover:bg-[#e8e8ea] dark:hover:bg-[#15202b] transition select-none"
                       :title="contactSortTitle"
                     >
-                      <svg v-if="contactSort === 'name_asc'" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4"/></svg>
-                      <svg v-else-if="contactSort === 'name_desc'" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l-4-4m4 4l4-4"/></svg>
-                      <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                      <svg v-if="contactSort === 'name_asc'" class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4"/></svg>
+                      <svg v-else-if="contactSort === 'name_desc'" class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m0 0l-4-4m4 4l4-4"/></svg>
+                      <svg v-else class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </button>
                   </div>
                 </div>
@@ -237,7 +250,9 @@
                   :class="['menu-row w-full', idx < contactActionRows.length - 1 ? 'border-b border-black/[0.06] dark:border-white/[0.06]' : '']"
                   @click="row.action()"
                 >
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" :d="row.icon" /></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" :style="{ backgroundColor: row.bg, color: row.color }">
+                    <SolarIcon :name="row.solarIcon" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t(row.label) }}</span>
                 </button>
               </div>
@@ -378,17 +393,21 @@
                     :title="$t('messenger.communityInfo')"
                     @click="openManagedCommunityInfo(c)"
                   >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <svg class="w-[15px] h-[15px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                   </button>
                 </div>
               </div>
               <div class="tg-card mx-3 overflow-hidden">
                 <button type="button" class="menu-row border-b border-black/[0.06] dark:border-white/[0.06]" @click="goCreate('group')">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(245, 158, 11, 0.14); color: #f59e0b;">
+                    <SolarIcon name="usersGroupBold" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t('messenger.newGroup') }}</span>
                 </button>
                 <button type="button" class="menu-row" @click="goCreate('channel')">
-                  <svg class="menu-row-icon" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(236, 72, 153, 0.14); color: #ec4899;">
+                    <SolarIcon name="channelBold" class="w-[15px] h-[15px]" />
+                  </span>
                   <span class="menu-row-label">{{ $t('messenger.newChannel') }}</span>
                 </button>
               </div>
@@ -645,7 +664,7 @@
                           :disabled="sessionTerminateLoading[token.id]"
                           @click="terminateSession(token.id)"
                         >
-                          <svg v-if="!sessionTerminateLoading[token.id]" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <svg v-if="!sessionTerminateLoading[token.id]" class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                           </svg>
                           <svg v-else class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -1160,19 +1179,129 @@
 
           <!-- NOTIFICATIONS -->
           <section v-else-if="view === 'notifications'" class="pt-2 pb-5">
-            <p class="menu-section-title">{{ $t('messenger.notifications') }}</p>
+            <p class="menu-section-title">{{ $t('messenger.notifForChatsTitle') }}</p>
+            <div class="menu-settings-group">
+              <button
+                type="button"
+                class="menu-settings-row menu-settings-row-btn w-full text-start"
+                @click="go('notifPrivate')"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(59, 130, 246, 0.14); color: #3b82f6;">
+                    <SolarIcon name="user" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="flex flex-col min-w-0">
+                    <span>{{ $t('messenger.autoDownloadPrivate') }}</span>
+                    <span class="text-[11px] text-gray-400 truncate mt-0.5">{{ notifContextSummary('private') }}</span>
+                  </span>
+                </span>
+                <svg class="w-4 h-4 shrink-0 opacity-40 rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+              <button
+                type="button"
+                class="menu-settings-row menu-settings-row-btn w-full text-start"
+                @click="go('notifGroups')"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(16, 185, 129, 0.14); color: #10b981;">
+                    <SolarIcon name="usersGroup" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="flex flex-col min-w-0">
+                    <span>{{ $t('messenger.autoDownloadGroups') }}</span>
+                    <span class="text-[11px] text-gray-400 truncate mt-0.5">{{ notifContextSummary('groups') }}</span>
+                  </span>
+                </span>
+                <svg class="w-4 h-4 shrink-0 opacity-40 rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+              <button
+                type="button"
+                class="menu-settings-row menu-settings-row-btn menu-settings-row-last w-full text-start"
+                @click="go('notifChannels')"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(139, 92, 246, 0.14); color: #8b5cf6;">
+                    <SolarIcon name="channel" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="flex flex-col min-w-0">
+                    <span>{{ $t('messenger.autoDownloadChannels') }}</span>
+                    <span class="text-[11px] text-gray-400 truncate mt-0.5">{{ notifContextSummary('channels') }}</span>
+                  </span>
+                </span>
+                <svg class="w-4 h-4 shrink-0 opacity-40 rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+
+            <p class="menu-section-title mt-4">{{ $t('messenger.notifGeneralTitle') }}</p>
             <div class="menu-settings-group">
               <div class="menu-settings-row">
-                <span>{{ $t('messenger.notifSound') }}</span>
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(245, 158, 11, 0.14); color: #f59e0b;">
+                    <SolarIcon name="volumeLoudBold" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span>{{ $t('messenger.notifSound') }}</span>
+                </span>
                 <MessengerToggle :model-value="notif.sound" @update:modelValue="setNotif('sound', $event)" />
               </div>
-              <div class="menu-settings-row">
-                <span>{{ $t('messenger.notifPreview') }}</span>
+              <div class="menu-settings-row menu-settings-row-last">
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(6, 182, 212, 0.14); color: #06b6d4;">
+                    <SolarIcon name="chatPlus" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span>{{ $t('messenger.notifPreview') }}</span>
+                </span>
                 <MessengerToggle :model-value="notif.preview" @update:modelValue="setNotif('preview', $event)" />
               </div>
+            </div>
+
+            <p class="menu-section-title mt-4">{{ $t('messenger.browserPushTitle') }}</p>
+            <div class="menu-settings-group">
               <div class="menu-settings-row menu-settings-row-last">
-                <span>{{ $t('messenger.notifBadge') }}</span>
-                <MessengerToggle :model-value="notif.badge" @update:modelValue="setNotif('badge', $event)" />
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(236, 72, 153, 0.14); color: #ec4899;">
+                    <SolarIcon name="bell" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="flex flex-col min-w-0">
+                    <span>{{ $t('messenger.browserPushLabel') }}</span>
+                    <span class="text-[11px] text-gray-400 truncate mt-0.5">{{ browserNotifStatusText }}</span>
+                  </span>
+                </span>
+                <button
+                  v-if="browserNotifPermission === 'default'"
+                  type="button"
+                  class="px-3 py-1.5 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[12px] font-semibold transition active:scale-95 shrink-0"
+                  @click="enableBrowserNotifications"
+                >
+                  {{ $t('messenger.enable') }}
+                </button>
+                <span
+                  v-else
+                  class="text-[12px] font-semibold shrink-0"
+                  :class="browserNotifPermission === 'granted' ? 'text-emerald-500' : 'text-red-500'"
+                >
+                  {{ browserNotifPermission === 'granted' ? $t('messenger.on') : $t('messenger.off') }}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Per-chat-type Notification settings -->
+          <section
+            v-else-if="view === 'notifPrivate' || view === 'notifGroups' || view === 'notifChannels'"
+            class="pt-2 pb-5"
+          >
+            <p class="menu-section-title">{{ notifContextTitle }}</p>
+            <div class="menu-settings-group">
+              <div class="menu-settings-row">
+                <span>{{ $t('messenger.notifShowAlerts') }}</span>
+                <MessengerToggle :model-value="notifCtxFlag('enabled')" @update:modelValue="setNotifCtx('enabled', $event)" />
+              </div>
+              <div class="menu-settings-row" :class="{ 'opacity-45 pointer-events-none': !notifCtxFlag('enabled') }">
+                <span>{{ $t('messenger.notifSound') }}</span>
+                <MessengerToggle :model-value="notifCtxFlag('sound')" @update:modelValue="setNotifCtx('sound', $event)" />
+              </div>
+              <div class="menu-settings-row menu-settings-row-last" :class="{ 'opacity-45 pointer-events-none': !notifCtxFlag('enabled') }">
+                <span>{{ $t('messenger.notifPreview') }}</span>
+                <MessengerToggle :model-value="notifCtxFlag('preview')" @update:modelValue="setNotifCtx('preview', $event)" />
               </div>
             </div>
           </section>
@@ -1198,6 +1327,42 @@
 
           <!-- DATA & STORAGE -->
           <section v-else-if="view === 'data'" class="pt-2 pb-5">
+            <p class="menu-section-title">{{ $t('messenger.diskAndNetworkUsage') }}</p>
+            <div class="menu-settings-group mb-4">
+              <button
+                type="button"
+                class="menu-settings-row menu-settings-row-btn w-full text-start"
+                @click="go('storageUsage')"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(59, 130, 246, 0.14); color: #3b82f6;">
+                    <SolarIcon name="pieChartBold" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="flex flex-col min-w-0">
+                    <span>{{ $t('messenger.storageUsage') }}</span>
+                    <span v-if="storageSummaryText" class="text-[11px] text-gray-400 truncate mt-0.5">{{ storageSummaryText }}</span>
+                  </span>
+                </span>
+                <svg class="w-4 h-4 shrink-0 opacity-40 rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+              <button
+                type="button"
+                class="menu-settings-row menu-settings-row-btn menu-settings-row-last w-full text-start"
+                @click="go('dataUsage')"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(16, 185, 129, 0.14); color: #10b981;">
+                    <SolarIcon name="transferVerticalBold" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="flex flex-col min-w-0">
+                    <span>{{ $t('messenger.dataUsage') }}</span>
+                    <span v-if="dataUsageSummaryText" class="text-[11px] text-gray-400 truncate mt-0.5">{{ dataUsageSummaryText }}</span>
+                  </span>
+                </span>
+                <svg class="w-4 h-4 shrink-0 opacity-40 rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+
             <p class="menu-section-title">{{ $t('messenger.autoDownloadTitle') }}</p>
             <p class="px-4 pb-2 text-[12px] text-gray-500 dark:text-gray-400 leading-snug">
               {{ $t('messenger.autoDownloadHint') }}
@@ -1253,6 +1418,14 @@
               </div>
             </div>
           </section>
+
+          <!-- Storage & Data Usage subpages -->
+          <DataUsagePanel
+            ref="dataUsagePanel"
+            v-else-if="view === 'storageUsage' || view === 'dataUsage'"
+            :mode="view === 'dataUsage' ? 'data' : 'storage'"
+            @updated="refreshStorageSummary"
+          />
 
           <!-- Auto-download context subpages -->
           <section
@@ -1379,8 +1552,8 @@
 
     <ActionSheet
       :open="iosInstallSheet"
-      :title="$t('pwa.install.title')"
-      :message="iosInstallMessage"
+      :title="installSheetTitle"
+      :message="installSheetMessage"
       :actions="[]"
       @close="iosInstallSheet = false"
     />
@@ -1408,6 +1581,16 @@ import ContactSyncPanel from './ContactSyncPanel.vue';
 import PrivacyRulePanel from './PrivacyRulePanel.vue';
 import SolarIcon from './SolarIcon.vue';
 import ProfileQrView from './ProfileQrView.vue';
+import DataUsagePanel from './DataUsagePanel.vue';
+import { analyzeStorageUsage, analyzeDataUsage, formatStorageBytes } from './storageUsage';
+import {
+  getNotificationPermissionState,
+  requestNotificationPermission,
+  readNotificationPrefs,
+  writeNotificationPrefs,
+  playNotificationSound,
+  unlockNotificationAudio,
+} from '@/utils/messengerNotifications';
 import { formatPresenceText } from '@/utils/messengerPresence';
 import { shouldPeriodicSync, contactsFromCache } from '@/utils/contactSync';
 import { FONTS, FONT_SLOTS, FONT_SLOT_GROUPS, ACCENT_PRESETS, TELEGRAM_CHAT_THEMES, loadChatAppearance, saveChatAppearance, fontFamily, getFontSlot, defaultFontId, shapeUiDigits } from './appearance';
@@ -1417,7 +1600,7 @@ import { autoDownloadContextSummary } from './autoDownloadSettings';
 import { applyThemePreference } from '@/utils/themePreference';
 import { userProfileUrl, copyText } from './inviteLinks';
 import { bindCopyOnPress } from './clipboardPress';
-import { promptPwaInstall, getPwaInstallState } from '@/composables/usePwaInstall';
+import { promptPwaInstallDetailed, getPwaInstallState } from '@/composables/usePwaInstall';
 import PasscodePad from './PasscodePad.vue';
 import {
   AUTO_LOCK_OPTIONS,
@@ -1440,16 +1623,12 @@ const DEFAULT_AVATAR = 'https://static.zanburak.ir/images/avatar/default.png';
 const NOTIF_KEY = 'messenger_notifications';
 
 function readNotif() {
-  try {
-    const v = JSON.parse(localStorage.getItem(NOTIF_KEY));
-    if (v && typeof v === 'object') return { sound: v.sound !== false, preview: v.preview !== false, badge: v.badge !== false };
-  } catch (e) { /* noop */ }
-  return { sound: true, preview: true, badge: true };
+  return readNotificationPrefs();
 }
 
 export default {
 		setup() { return { authStore: useAuthStore(), messengerStore: useMessengerStore() } },
-  components: { WallpaperPicker, MessengerAvatar, MessengerToggle, ContextMenu, AvatarCropEditor, MediaViewerOverlay, ActionSheet, MessengerSkeleton, SessionDeviceIcon, CreateCommunityForm, PasscodePad, ContactSyncPanel, PrivacyRulePanel, SolarIcon, ProfileQrView },
+  components: { WallpaperPicker, MessengerAvatar, MessengerToggle, ContextMenu, AvatarCropEditor, MediaViewerOverlay, ActionSheet, MessengerSkeleton, SessionDeviceIcon, CreateCommunityForm, PasscodePad, ContactSyncPanel, PrivacyRulePanel, SolarIcon, ProfileQrView, DataUsagePanel },
   props: {
     contacts: { type: Array, default: () => [] },
   },
@@ -1507,6 +1686,7 @@ export default {
       pwaInstalling: false,
       copiedMenuKey: null,
       iosInstallSheet: false,
+      installSheetKind: 'ios',
       usernameCopied: false,
       bioCopied: false,
       usernameCopiedTimer: null,
@@ -1532,6 +1712,9 @@ export default {
       appVersion: '0.1.0',
       privacyExceptionMode: null,
       privacyKey: null, // last_seen | online | profile_photo | bio | phone
+      storageSummaryText: '',
+      dataUsageSummaryText: '',
+      browserNotifPermission: getNotificationPermissionState(),
     };
   },
   computed: {
@@ -1761,41 +1944,41 @@ export default {
     },
     settingsGroups() {
       const general = [
-        { key: 'privacy', label: 'messenger.privacySecurity', icon: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z', action: () => this.go('privacy') },
-        { key: 'passcode', label: 'messenger.passcodeLock', icon: 'M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z', action: () => this.go('passcode') },
-        { key: 'notifications', label: 'messenger.notifications', icon: 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9', action: () => this.go('notifications') },
-        { key: 'chat', label: 'messenger.chatSettings', icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z', action: () => this.go('chat') },
-        { key: 'data', label: 'messenger.dataAndStorage', icon: 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4', action: () => this.go('data') },
-        { key: 'devices', label: 'messenger.devices', icon: 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z', action: () => this.go('devices') },
+        { key: 'privacy', label: 'messenger.privacySecurity', solarIcon: 'lockBold', color: '#64748b', bg: 'rgba(100, 116, 139, 0.14)', action: () => this.go('privacy') },
+        { key: 'passcode', label: 'messenger.passcodeLock', solarIcon: 'lockUnlockedBold', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', action: () => this.go('passcode') },
+        { key: 'notifications', label: 'messenger.notifications', solarIcon: 'bellBold', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)', action: () => this.go('notifications') },
+        { key: 'chat', label: 'messenger.chatSettings', solarIcon: 'chatPlus', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)', action: () => this.go('chat') },
+        { key: 'data', label: 'messenger.dataAndStorage', solarIcon: 'pieChartBold', color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', action: () => this.go('data') },
+        { key: 'devices', label: 'messenger.devices', solarIcon: 'qrCode', color: '#06b6d4', bg: 'rgba(6, 182, 212, 0.14)', action: () => this.go('devices') },
       ];
       const look = [
-        { key: 'appearance', label: 'messenger.appearance', icon: 'M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01', action: () => this.go('appearance') },
-        { key: 'fonts', label: 'messenger.fonts', icon: 'M4 6h16M12 6v13m-4 0h8', trailing: this.fontsSummary, action: () => this.go('fonts') },
-        { key: 'language', label: 'messenger.language', icon: 'M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129', trailing: this.currentLocale === 'fa' ? 'فارسی' : 'English', action: () => this.go('language') },
+        { key: 'appearance', label: 'messenger.appearance', solarIcon: 'wallpaper', color: '#ec4899', bg: 'rgba(236, 72, 153, 0.14)', action: () => this.go('appearance') },
+        { key: 'fonts', label: 'messenger.fonts', solarIcon: 'pen', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.14)', trailing: this.fontsSummary, action: () => this.go('fonts') },
+        { key: 'language', label: 'messenger.language', solarIcon: 'tuning', color: '#6366f1', bg: 'rgba(99, 102, 241, 0.14)', trailing: this.currentLocale === 'fa' ? 'فارسی' : 'English', action: () => this.go('language') },
       ];
       return [general, look];
     },
     rootRowsPrimary() {
       const rows = [];
       if (this.canMessengerFeature('saved_messages')) {
-        rows.push({ key: 'saved', label: 'messenger.savedMessages', icon: 'M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z', action: () => { this.$emit('open-saved'); this.$emit('close'); } });
+        rows.push({ key: 'saved', label: 'messenger.savedMessages', solarIcon: 'bookmarkBold', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)', action: () => { this.$emit('open-saved'); this.$emit('close'); } });
       }
       if (this.canMessengerFeature('contacts')) {
-        rows.push({ key: 'contacts', label: 'messenger.contacts', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z', action: () => this.go('contacts') });
+        rows.push({ key: 'contacts', label: 'messenger.contacts', solarIcon: 'usersGroupBold', color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', action: () => this.go('contacts') });
       }
       if (this.canMessengerFeature('groups') || this.canMessengerFeature('channels')) {
-        rows.push({ key: 'communities', label: 'messenger.myCommunities', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z', action: () => this.go('communities') });
-        rows.push({ key: 'joinCommunity', label: 'messenger.joinCommunity', icon: 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z', action: () => this.go('joinCommunity') });
+        rows.push({ key: 'communities', label: 'messenger.myCommunities', solarIcon: 'usersGroup', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.14)', action: () => this.go('communities') });
+        rows.push({ key: 'joinCommunity', label: 'messenger.joinCommunity', solarIcon: 'chatPlus', color: '#06b6d4', bg: 'rgba(6, 182, 212, 0.14)', action: () => this.go('joinCommunity') });
       }
       return rows;
     },
     rootRowsCreate() {
       const rows = [];
       if (this.canMessengerFeature('groups')) {
-        rows.push({ key: 'newGroup', label: 'messenger.newGroup', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z', action: () => this.goCreate('group') });
+        rows.push({ key: 'newGroup', label: 'messenger.newGroup', solarIcon: 'usersGroupBold', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', action: () => this.goCreate('group') });
       }
       if (this.canMessengerFeature('channels')) {
-        rows.push({ key: 'newChannel', label: 'messenger.newChannel', icon: 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z', action: () => this.goCreate('channel') });
+        rows.push({ key: 'newChannel', label: 'messenger.newChannel', solarIcon: 'channelBold', color: '#ec4899', bg: 'rgba(236, 72, 153, 0.14)', action: () => this.goCreate('channel') });
       }
       return rows;
     },
@@ -1804,7 +1987,9 @@ export default {
         {
           key: 'syncContacts',
           label: 'messenger.syncContacts',
-          icon: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+          solarIcon: 'refresh',
+          color: '#10b981',
+          bg: 'rgba(16, 185, 129, 0.14)',
           action: () => this.go('contactSync'),
         },
       ];
@@ -1880,8 +2065,13 @@ export default {
         fonts: 'messenger.fonts',
         language: 'messenger.language',
         notifications: 'messenger.notifications',
+        notifPrivate: 'messenger.autoDownloadPrivate',
+        notifGroups: 'messenger.autoDownloadGroups',
+        notifChannels: 'messenger.autoDownloadChannels',
         chat: 'messenger.chatSettings',
         data: 'messenger.dataAndStorage',
+        storageUsage: 'messenger.storageUsage',
+        dataUsage: 'messenger.dataUsage',
         dataPrivate: 'messenger.autoDownloadPrivate',
         dataGroups: 'messenger.autoDownloadGroups',
         dataChannels: 'messenger.autoDownloadChannels',
@@ -1893,6 +2083,24 @@ export default {
         createChannel: 'messenger.newChannel',
       };
       return this.$t(map[this.view] || 'messenger.menu');
+    },
+    notifContextKey() {
+      if (this.view === 'notifPrivate') return 'private';
+      if (this.view === 'notifGroups') return 'groups';
+      if (this.view === 'notifChannels') return 'channels';
+      return null;
+    },
+    notifContextTitle() {
+      if (this.view === 'notifPrivate') return this.$t('messenger.autoDownloadPrivate');
+      if (this.view === 'notifGroups') return this.$t('messenger.autoDownloadGroups');
+      if (this.view === 'notifChannels') return this.$t('messenger.autoDownloadChannels');
+      return '';
+    },
+    browserNotifStatusText() {
+      if (this.browserNotifPermission === 'granted') return this.$t('messenger.browserPushGranted');
+      if (this.browserNotifPermission === 'denied') return this.$t('messenger.browserPushDenied');
+      if (this.browserNotifPermission === 'unsupported') return this.$t('messenger.browserPushUnsupported');
+      return this.$t('messenger.browserPushDefault');
     },
     autoLockOptions() {
       return AUTO_LOCK_OPTIONS;
@@ -1959,7 +2167,14 @@ export default {
       const state = getPwaInstallState();
       return !state.isStandalone && (state.canInstall || state.isIos);
     },
-    iosInstallMessage() {
+    installSheetTitle() {
+      if (this.installSheetKind === 'installed') return this.$t('messenger.alreadyInstalledTitle');
+      if (this.installSheetKind === 'manual') return this.$t('messenger.manualInstallTitle');
+      return this.$t('pwa.install.title');
+    },
+    installSheetMessage() {
+      if (this.installSheetKind === 'installed') return this.$t('messenger.alreadyInstalledHint');
+      if (this.installSheetKind === 'manual') return this.$t('messenger.manualInstallHint');
       return `${this.$t('pwa.install.iosHint')}\n\n${this.$t('pwa.install.iosSteps')}`;
     },
     headerMenuItems() {
@@ -2261,6 +2476,21 @@ export default {
     onContactsScroll() {
       /* all contacts loaded */
     },
+    async enableBrowserNotifications() {
+      this.browserNotifPermission = await requestNotificationPermission({ force: true });
+    },
+    async refreshStorageSummary() {
+      const locale = this.$i18n?.locale || 'fa';
+      try {
+        const res = await analyzeStorageUsage(this.messengerStore);
+        this.storageSummaryText = res?.totalBytes > 0 ? formatStorageBytes(res.totalBytes, locale) : this.$t('messenger.cacheEmpty');
+      } catch (e) { /* noop */ }
+      try {
+        const res = await analyzeDataUsage(this.messengerStore, this.authStore?.user?.id);
+        const total = (res?.totalSent || 0) + (res?.totalReceived || 0);
+        this.dataUsageSummaryText = formatStorageBytes(total, locale);
+      } catch (e) { /* noop */ }
+    },
     go(view) {
       if (view === 'contacts') {
         this.messengerStore.fetchContacts().catch(() => {});
@@ -2292,6 +2522,8 @@ export default {
         this.appLock = getLockSnapshot();
       }
       if (view === 'e2eRecovery') this.openE2eRecoveryPage();
+      if (view === 'data') this.refreshStorageSummary();
+      if (view === 'notifications') this.browserNotifPermission = getNotificationPermissionState();
       if (view === 'joinCommunity') this.$nextTick(() => this.$refs.joinInput?.focus());
     },
     openProfileFromRoot() {
@@ -2388,6 +2620,16 @@ export default {
         return true;
       }
       if (this.view === 'fonts') { this.view = 'appearance'; return true; }
+      if (this.view === 'storageUsage' || this.view === 'dataUsage') {
+        if (this.$refs.dataUsagePanel?.handleBack?.()) return true;
+        this.view = 'data';
+        this.refreshStorageSummary();
+        return true;
+      }
+      if (['notifPrivate', 'notifGroups', 'notifChannels'].includes(this.view)) {
+        this.view = 'notifications';
+        return true;
+      }
       if (['dataPrivate', 'dataGroups', 'dataChannels'].includes(this.view)) {
         this.view = 'data';
         return true;
@@ -2893,8 +3135,35 @@ export default {
       try { localStorage.setItem(NOTIF_KEY, JSON.stringify(this.notif)); } catch (e) { /* noop */ }
     },
     setNotif(key, value) {
-      this.notif[key] = value;
-      this.saveNotif();
+      this.notif = writeNotificationPrefs({ ...this.notif, [key]: !!value });
+      if (key === 'sound' && value) {
+        unlockNotificationAudio();
+        playNotificationSound({ force: true });
+      }
+    },
+    notifCtxFlag(key) {
+      const ctx = this.notifContextKey;
+      if (!ctx) return true;
+      return this.notif?.[ctx]?.[key] !== false;
+    },
+    setNotifCtx(key, value) {
+      const ctx = this.notifContextKey;
+      if (!ctx) return;
+      const curSlice = this.notif?.[ctx] || { enabled: true, sound: true, preview: true };
+      this.notif = writeNotificationPrefs({
+        ...this.notif,
+        [ctx]: { ...curSlice, [key]: !!value },
+      });
+      if (key === 'sound' && value) {
+        unlockNotificationAudio();
+        playNotificationSound({ force: true });
+      }
+    },
+    notifContextSummary(ctx) {
+      const slice = this.notif?.[ctx] || { enabled: true, sound: true, preview: true };
+      if (!slice.enabled) return this.$t('messenger.off');
+      if (!slice.sound || !this.notif?.sound) return this.$t('messenger.notifMuted');
+      return this.$t('messenger.on');
     },
     applyLocale(lang) {
       this.currentLocale = lang.locale;
@@ -2954,8 +3223,15 @@ export default {
     toggleAutoDl(mediaKey, value) {
       const ctx = this.dataContextKey;
       if (!ctx) return;
+      const cur = this.settings?.auto_download || {};
+      const nextAutoDownload = {
+        private: { ...(cur.private || {}) },
+        groups: { ...(cur.groups || {}) },
+        channels: { ...(cur.channels || {}) },
+        [ctx]: { ...(cur[ctx] || {}), [mediaKey]: !!value },
+      };
       this.messengerStore.saveSettings({
-        auto_download: { [ctx]: { [mediaKey]: !!value } },
+        auto_download: nextAutoDownload,
       });
     },
     toggleAutoPlay(kind, value) {
@@ -3189,15 +3465,21 @@ export default {
     },
     async installPwa() {
       if (this.pwaInstalling) return;
-      const state = getPwaInstallState();
-      if (state.isStandalone) return;
       this.pwaInstalling = true;
       try {
-        if (state.canInstall || state.hasDeferredPrompt) {
-          await promptPwaInstall();
+        const res = await promptPwaInstallDetailed();
+        if (res.status === 'already-installed') {
+          this.installSheetKind = 'installed';
+          this.iosInstallSheet = true;
           return;
         }
-        if (state.isIos) {
+        if (res.status === 'ios-instructions') {
+          this.installSheetKind = 'ios';
+          this.iosInstallSheet = true;
+          return;
+        }
+        if (res.status === 'manual-instructions') {
+          this.installSheetKind = 'manual';
           this.iosInstallSheet = true;
         }
       } finally {
@@ -3372,9 +3654,9 @@ export default {
 .menu-row {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 12px;
   width: 100%;
-  padding: 9px 18px;
+  padding: 7px 14px;
   text-align: start;
   transition: background-color 0.15s ease;
 }
@@ -3422,7 +3704,7 @@ export default {
   font-weight: 500;
   color: var(--tg-blue, #3390ec);
 }
-:global(.dark) .menu-section-title { color: var(--tg-blue-dark, #6ab2f2); }
+.dark .menu-section-title { color: var(--tg-blue-dark, #6ab2f2); }
 
 .menu-settings-group {
   margin: 0 12px 12px;
@@ -3440,7 +3722,7 @@ export default {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 16px;
+  padding: 9px 16px;
   font-size: 15px;
   color: #222;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
@@ -3484,7 +3766,7 @@ export default {
   font-size: 14px;
   color: var(--tg-blue, #3390ec);
 }
-:global(.dark) .tg-settings-status { color: var(--tg-blue-dark, #6ab2f2); }
+.dark .tg-settings-status { color: var(--tg-blue-dark, #6ab2f2); }
 
 .tg-card {
   background: #fff;
@@ -3584,7 +3866,7 @@ export default {
   font-weight: 600;
   color: var(--tg-blue, #3390ec);
 }
-:global(.dark) .session-section-label { color: var(--tg-blue-dark, #6ab2f2); }
+.dark .session-section-label { color: var(--tg-blue-dark, #6ab2f2); }
 
 .session-body {
   flex: 1;
@@ -3618,7 +3900,7 @@ export default {
   color: var(--tg-blue, #3390ec);
   line-height: 1;
 }
-:global(.dark) .session-online { color: var(--tg-blue-dark, #6ab2f2); }
+.dark .session-online { color: var(--tg-blue-dark, #6ab2f2); }
 
 .session-meta {
   margin: 1px 0 0;
@@ -3744,8 +4026,8 @@ export default {
   font-size: 12px;
   color: var(--tg-blue, #3390ec);
 }
-:global(.dark) .tg-field-input:focus ~ .tg-field-label,
-:global(.dark) .tg-field-input:not(:placeholder-shown) ~ .tg-field-label {
+.dark .tg-field-input:focus ~ .tg-field-label,
+.dark .tg-field-input:not(:placeholder-shown) ~ .tg-field-label {
   color: var(--tg-blue-dark, #6ab2f2);
 }
 
@@ -3807,7 +4089,7 @@ export default {
   background: transparent;
   border: 0;
 }
-:global(.dark) .passcode-setup__cancel { color: var(--tg-blue-dark, #6ab2f2); }
+.dark .passcode-setup__cancel { color: var(--tg-blue-dark, #6ab2f2); }
 .passcode-setup__cancel:disabled {
   opacity: 0.5;
 }
@@ -3897,7 +4179,7 @@ export default {
   height: 16px;
   color: var(--tg-blue, #3390ec);
 }
-:global(.dark) .tg-theme-check { color: var(--tg-blue-dark, #6ab2f2); }
+.dark .tg-theme-check { color: var(--tg-blue-dark, #6ab2f2); }
 .tg-range {
   -webkit-appearance: none;
   appearance: none;

@@ -949,14 +949,14 @@ export default {
           this.previewUrls = { ...this.previewUrls, [m.id]: src };
         }
         if (!src && remote) {
+          const wasDownloaded = this.isMediaRowDownloaded(m);
           this.playingLoadingId = m.id;
           try {
             const { downloadMedia } = await import('./mediaCache');
             const res = await downloadMedia(remote, {
               message: m,
-              progressive: true,
-              preferSigned: true,
-              background: true,
+              progressive: false,
+              preferSigned: false,
             });
             src = res?.blobUrl || '';
             if (getMediaTaskState(remote)?.cancelled) return;
@@ -971,6 +971,8 @@ export default {
           } finally {
             if (this.playingLoadingId === m.id) this.playingLoadingId = null;
           }
+          // Music downloads without auto-playing; voice auto-plays after download.
+          if (!wasDownloaded && this.tab === 'audio') return;
         }
         if (!src && remote && !requiresBlobPlayback(remote, m)) src = remote;
         if (!src) return;

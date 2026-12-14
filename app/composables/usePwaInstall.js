@@ -1,6 +1,7 @@
 import { ref, onMounted } from 'vue';
 
 const DISMISS_KEY = 'zanburak-pwa-install-dismissed';
+const INSTALLED_KEY_PREFIX = 'zanburak-pwa-installed:';
 const DISMISS_DAYS = 3;
 
 const deferredPrompt = ref(null);
@@ -8,8 +9,35 @@ const canInstall = ref(false);
 const isStandalone = ref(false);
 const isIos = ref(false);
 const bannerVisible = ref(false);
+const installedScopes = ref({});
 /** Survives repeated beforeinstallprompt events in the same page. localStorage covers the next visit. */
 let dismissedThisSession = false;
+
+function currentAppScope() {
+	if (typeof window === 'undefined' || !window.location) return '/';
+	const p = window.location.pathname || '/';
+	if (p === '/messenger' || p.startsWith('/messenger/')) return '/messenger';
+	if (p === '/admin' || p.startsWith('/admin/')) return '/admin';
+	return '/';
+}
+
+function readInstalledFlag(scope) {
+	try {
+		return localStorage.getItem(`${INSTALLED_KEY_PREFIX}${scope}`) === '1';
+	} catch {
+		return false;
+	}
+}
+
+function writeInstalledFlag(scope, val) {
+	installedScopes.value = { ...installedScopes.value, [scope]: !!val };
+	try {
+		if (val) localStorage.setItem(`${INSTALLED_KEY_PREFIX}${scope}`, '1');
+		else localStorage.removeItem(`${INSTALLED_KEY_PREFIX}${scope}`);
+	} catch {
+		/* ignore */
+	}
+}
 
 function readDismissed() {
 	try {
@@ -76,6 +104,8 @@ function onBeforeInstallPrompt(e) {
 	e.preventDefault();
 	deferredPrompt.value = e;
 	canInstall.value = true;
+	// If Chrome fires beforeinstallprompt on this scope, it is not currently installed here.
+	writeInstalledFlag(currentAppScope(), false);
 	if (shouldShowBanner()) {
 		scheduleShow();
 	}
@@ -84,6 +114,7 @@ function onBeforeInstallPrompt(e) {
 function onAppInstalled() {
 	deferredPrompt.value = null;
 	canInstall.value = false;
+	writeInstalledFlag(currentAppScope(), true);
 	rememberDismiss();
 }
 
@@ -149,21 +180,57 @@ export function usePwaInstall() {
 	};
 }
 
+export async function isMessengerInstalledAsync() {
+	if (typeof window === 'undefined') return false;
+	if (detectStandalone()) return true;
+	if (deferredPrompt.value) return false;
+	if (typeof navigator !== 'undefined' && typeof navigator.getInstalledRelatedApps === 'function') {
+		try {
+			const related = await navigator.getInstalledRelatedApps();
+			if (Array.isArray(related) && related.some((app) => String(app?.url || '').includes('messenger'))) {
+				writeInstalledFlag('/messenger', true);
+				return true;
+			}
+		} catch {
+			/* ignore */
+		}
+	}
+	return !!(installedScopes.value['/messenger'] || readInstalledFlag('/messenger'));
+}
+
+export async function promptPwaInstallDetailed() {
+	if (await isMessengerInstalledAsync()) {
+		return { status: 'already-installed' };
+	}
+	if (deferredPrompt.value) {
+		const promptEvent = deferredPrompt.value;
+		deferredPrompt.value = null;
+		canInstall.value = false;
+		promptEvent.prompt();
+		const { outcome } = await promptEvent.userChoice;
+		if (outcome === 'accepted') {
+			writeInstalledFlag(currentAppScope(), true);
+		}
+		rememberDismiss();
+		return { status: outcome === 'accepted' ? 'accepted' : 'dismissed' };
+	}
+	if (isIos.value || detectIos()) {
+		return { status: 'ios-instructions' };
+	}
+	return { status: 'manual-instructions' };
+}
+
 export async function promptPwaInstall() {
-	if (!deferredPrompt.value) return false;
-	const promptEvent = deferredPrompt.value;
-	deferredPrompt.value = null;
-	canInstall.value = false;
-	promptEvent.prompt();
-	const { outcome } = await promptEvent.userChoice;
-	rememberDismiss();
-	return outcome === 'accepted';
+	const res = await promptPwaInstallDetailed();
+	return res.status === 'accepted';
 }
 
 export function getPwaInstallState() {
+	const scope = currentAppScope();
 	return {
 		canInstall: canInstall.value || !!deferredPrompt.value,
 		isStandalone: isStandalone.value || detectStandalone(),
+		isInstalled: detectStandalone() || !!(installedScopes.value[scope] || readInstalledFlag(scope)),
 		isIos: isIos.value || detectIos(),
 		hasDeferredPrompt: !!deferredPrompt.value,
 	};

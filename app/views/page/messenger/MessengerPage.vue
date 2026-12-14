@@ -48,6 +48,7 @@
             :network-online="networkOnline"
             :conv-has-more="conversationsHasMore"
             :conv-loading-more="conversationsLoadingMore"
+            :compact="isSidebarCompact"
             @select="onSelectConversation"
             @open-join-preview="onOpenJoinPreviewFromMenu"
             @load-more-conversations="loadMoreConversations"
@@ -437,12 +438,12 @@ import {
 
 const PANEL_WIDTHS_KEY = 'messenger_panel_widths';
 function loadPanelWidths() {
-  if (!import.meta.client) return { sidebar: 380, profile: 340 };
+  if (!import.meta.client) return { sidebar: 380, profile: 340, sidebarCollapsed: false };
   try {
     const v = JSON.parse(localStorage.getItem(PANEL_WIDTHS_KEY));
-    return { sidebar: v?.sidebar || 380, profile: v?.profile || 340 };
+    return { sidebar: v?.sidebar || 380, profile: v?.profile || 340, sidebarCollapsed: !!v?.sidebarCollapsed };
   } catch (e) {
-    return { sidebar: 380, profile: 340 };
+    return { sidebar: 380, profile: 340, sidebarCollapsed: false };
   }
 }
 
@@ -519,6 +520,7 @@ export default {
       panelOrder: [],
       sidebarPanelName: 'list',
       profileReturnToGroupInfo: false,
+      chatExplicitlyClosed: false,
       exitBlockedNotice: { visible: false, timer: null },
     };
   },
@@ -590,9 +592,20 @@ export default {
     fontStyle() {
       return fontSlotStyle(this.fontSlots);
     },
+    isSidebarCompact() {
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) return false;
+      if (this.sidebarPanelName && this.sidebarPanelName !== 'list') return false;
+      return !!this.panelWidths.sidebarCollapsed;
+    },
     sidebarStyle() {
       if (typeof window !== 'undefined' && window.innerWidth < 1024) return {};
-      return { width: `${this.panelWidths.sidebar}px`, maxWidth: '42vw' };
+      const transition = this.resizing?.which === 'sidebar'
+        ? 'none'
+        : 'width 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+      if (this.isSidebarCompact) {
+        return { width: '74px', minWidth: '74px', maxWidth: '74px', transition };
+      }
+      return { width: `${this.panelWidths.sidebar}px`, maxWidth: '42vw', transition };
     },
     profileStyle() {
       if (typeof window !== 'undefined' && window.innerWidth < 1024) return {};
@@ -756,7 +769,7 @@ export default {
       },
     },
     '$route.fullPath'() {
-      if (!this.bootReady) return;
+      if (!this.bootReady || this.syncingChatUrl) return;
       if (this.$route?.params?.code || this.getRouteTargetUsername()) {
         this.handleJoinRoute();
         return;
@@ -1387,6 +1400,12 @@ export default {
     // Returns true if a navigation level was popped (stay in messenger),
     // false when nothing was left to close (at list root).
     handleMessengerBack() {
+      if (this.appLocked && this.activeCall && !this.callMinimized) {
+        const co = this.$refs.callOverlay;
+        if (co && typeof co.handleBack === 'function' && co.handleBack()) return true;
+        this.setCallMinimized(true);
+        return true;
+      }
       if (this.appLocked || this.accessBlocked) return true;
 
       const closeActiveConfirmOrSheet = () => {
@@ -1517,7 +1536,8 @@ export default {
     },
 
     startResize(which, e) {
-      this.resizing = { which, startX: e.clientX, startW: this.panelWidths[which] };
+      const startW = which === 'sidebar' && this.isSidebarCompact ? 74 : this.panelWidths[which];
+      this.resizing = { which, startX: e.clientX, startW };
       document.body.style.cursor = 'col-resize';
       document.body.style.userSelect = 'none';
     },
@@ -1528,8 +1548,20 @@ export default {
       const delta = rtl ? -dx : dx;
       let next = this.resizing.startW + (this.resizing.which === 'sidebar' ? delta : -delta);
       if (this.resizing.which === 'sidebar') {
-        next = Math.min(520, Math.max(300, next));
-        this.panelWidths.sidebar = next;
+        if (this.panelWidths.sidebarCollapsed) {
+          if (next > 145) {
+            this.panelWidths.sidebarCollapsed = false;
+            this.panelWidths.sidebar = Math.min(520, Math.max(300, next));
+            this.resizing.startX = e.clientX;
+            this.resizing.startW = this.panelWidths.sidebar;
+          }
+        } else if (next < 200) {
+          this.panelWidths.sidebarCollapsed = true;
+          this.resizing.startX = e.clientX;
+          this.resizing.startW = 74;
+        } else {
+          this.panelWidths.sidebar = Math.min(520, Math.max(300, next));
+        }
       } else {
         next = Math.min(480, Math.max(280, next));
         this.panelWidths.profile = next;
@@ -1563,6 +1595,7 @@ export default {
     },
 
     async onSelectConversation(conv, opts) {
+      this.chatExplicitlyClosed = false;
       // Conversation rows can receive repeated pointer/click events while the
       // async history request is still in flight. Serialize normal selections
       // so the legacy store cannot start overlapping fetch/subscribe cycles.
@@ -2558,6 +2591,10 @@ export default {
         }
         return;
       }
+      if (this.chatExplicitlyClosed && !this.activeConversationId) {
+        this.syncChatUrl(null);
+        return;
+      }
       const id = decodeChatId(chatId);
       if (id == null) {
         this.messengerStore.setActiveConversation(null);
@@ -2907,6 +2944,7 @@ export default {
     },
 
     backToList() {
+      this.chatExplicitlyClosed = true;
       this.emojiSidebarOpen = false;
       this.profileOpen = false;
       this.groupInfoOpen = false;

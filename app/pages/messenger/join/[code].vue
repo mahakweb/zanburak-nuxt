@@ -1,4 +1,6 @@
 <script setup>
+import AppSplash from '@/views/components/pwa/AppSplash.vue'
+
 definePageMeta({
   name: 'panel-messenger-join',
   middleware: ['auth'],
@@ -13,9 +15,7 @@ const MessengerPage = defineAsyncComponent(() =>
   <ClientOnly>
     <MessengerPage />
     <template #fallback>
-      <div class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-100 dark:bg-[#0e1621]">
-        <div class="h-10 w-10 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
-      </div>
+      <AppSplash :visible="true" app-kind="messenger" only-standalone />
     </template>
   </ClientOnly>
 </template>

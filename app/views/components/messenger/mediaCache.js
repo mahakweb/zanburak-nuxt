@@ -3,6 +3,8 @@
  * Stores plaintext blobs (never E2E ciphertext) in IndexedDB.
  */
 
+import { recordDataUsage } from './storageUsage';
+
 const DB_NAME = 'zanburak_messenger_media';
 const DB_VERSION = 2;
 const STORE = 'media';
@@ -162,7 +164,16 @@ export async function putCachedBlob(url, blob, message = null, isThumb = false) 
         tx.objectStore(STORE).put({ key: url, blob, savedAt: now, size: blob.size });
         try { tx.objectStore(PARTIAL_STORE).delete(url); } catch (e) { /* noop */ }
       }
-      tx.oncomplete = () => resolve(true);
+      tx.oncomplete = () => {
+        if (!thumb && blob?.size > 0) {
+          recordDataUsage({
+            direction: 'received',
+            category: message?.type || 'file',
+            bytes: blob.size,
+          });
+        }
+        resolve(true);
+      };
       tx.onerror = () => resolve(false);
     } catch (e) {
       resolve(false);

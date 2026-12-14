@@ -259,7 +259,6 @@ export function useSEO(options = {}) {
         { name: 'googlebot', content: `${noindex ? 'noindex' : 'index'}, ${nofollow ? 'nofollow' : 'follow'}, max-image-preview:large, max-snippet:-1, max-video-preview:-1` },
         { name: 'bingbot', content: `${noindex ? 'noindex' : 'index'}, ${nofollow ? 'nofollow' : 'follow'}` },
         { name: 'format-detection', content: 'telephone=no' },
-        { name: 'theme-color', content: '#fed700' },
         ...(googleSiteVerification ? [{ name: 'google-site-verification', content: googleSiteVerification }] : []),
         ...(bingSiteVerification ? [{ name: 'msvalidate.01', content: bingSiteVerification }] : []),
         ...(yandexSiteVerification ? [{ name: 'yandex-verification', content: yandexSiteVerification }] : []),

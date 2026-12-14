@@ -190,6 +190,7 @@ function createMockBrowserEnv({
       try {
         dispatchDom('pointerdown');
         if (typeof fn === 'function') fn();
+        dispatchDom('click');
       } finally {
         userActivationActive = false;
       }
@@ -355,8 +356,8 @@ test('Scenario 1 & 2 & 3: nested settings + profile + overlay back steps strictl
   assert.equal(env.mockWindow.location.pathname, '/messenger');
   assert.equal(vueRouterPopCalls.length, 0);
 
-  // Pressing Back again while Exit Sheet is open dismisses Exit Sheet cleanly
-  env.mockWindow.history.back();
+  // Tapping Stay in App closes Exit Sheet cleanly and restores cushion for next Back
+  env.triggerUserTap(() => { state.exitSheetOpen = false; });
   assert.equal(state.exitSheetOpen, false);
   assert.equal(env.mockWindow.location.pathname, '/messenger');
 
@@ -481,6 +482,77 @@ test('Exact User Repro (Google Search -> Settings -> Data -> Private Chats -> Ba
   env.mockWindow.history.back();
   assert.equal(exitSheetOpen, true);
   assert.equal(env.mockWindow.location.pathname, '/messenger');
+  nav.disarm();
+});
+
+test('Exact User Repro #2 (Deep-linked chat /messenger/chat9 -> close chat -> list -> Settings -> Back): never reopens closed chat or skips levels', () => {
+  const env = createMockBrowserEnv({
+    initialHref: '/messenger/chat9',
+    initialEntries: [
+      { url: '/courses', state: { back: null, current: '/courses', position: 0 }, skippable: false },
+      { url: '/messenger/chat9', state: { back: '/courses', current: '/messenger/chat9', position: 1 }, skippable: false },
+    ],
+    initialUserActivation: false,
+  });
+
+  const vueRouterPopCalls = [];
+  env.addBubbleListener('popstate', () => {
+    vueRouterPopCalls.push(env.mockWindow.location.pathname);
+  });
+
+  let activeChatId = 'chat9';
+  const menuPath = [];
+  let exitSheetOpen = false;
+
+  const nav = createNavigationHistory({
+    isAtRoot: () => !activeChatId && menuPath.length === 0 && !exitSheetOpen,
+    onBack: () => {
+      if (exitSheetOpen) { exitSheetOpen = false; return true; }
+      if (menuPath.length) { menuPath.pop(); return true; }
+      if (activeChatId) { activeChatId = null; return true; }
+      return false;
+    },
+    onRootBack: () => { exitSheetOpen = true; },
+  });
+  nav.arm();
+
+  // User taps header back inside deep-linked chat9 -> closes chat & syncs URL to /messenger
+  env.triggerUserTap(() => {
+    activeChatId = null;
+    nav.setPendingUrl('/messenger');
+    env.mockWindow.history.replaceState({ back: '/courses', current: '/messenger', position: 2 }, '', '/messenger');
+    nav.stampTrap('/messenger');
+  });
+  assert.equal(activeChatId, null);
+  assert.equal(env.mockWindow.location.pathname, '/messenger');
+
+  // User opens Menu -> Settings -> Privacy
+  env.triggerUserTap(() => menuPath.push('root'));
+  env.triggerUserTap(() => menuPath.push('settings'));
+  env.triggerUserTap(() => menuPath.push('privacy'));
+
+  // Press OS Back repeatedly: privacy -> settings -> root -> list -> Exit Sheet
+  env.mockWindow.history.back();
+  assert.deepEqual(menuPath, ['root', 'settings']);
+  assert.equal(activeChatId, null);
+  assert.equal(env.mockWindow.location.pathname, '/messenger');
+
+  env.mockWindow.history.back();
+  assert.deepEqual(menuPath, ['root']);
+  assert.equal(activeChatId, null);
+  assert.equal(env.mockWindow.location.pathname, '/messenger');
+
+  env.mockWindow.history.back();
+  assert.deepEqual(menuPath, []);
+  assert.equal(activeChatId, null);
+  assert.equal(exitSheetOpen, false);
+  assert.equal(env.mockWindow.location.pathname, '/messenger');
+
+  env.mockWindow.history.back();
+  assert.equal(exitSheetOpen, true);
+  assert.equal(activeChatId, null);
+  assert.equal(env.mockWindow.location.pathname, '/messenger');
+  assert.equal(vueRouterPopCalls.length, 0);
   nav.disarm();
 });
 

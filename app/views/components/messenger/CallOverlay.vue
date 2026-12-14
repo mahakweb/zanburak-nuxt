@@ -12,9 +12,9 @@
 
     <!-- Minimized Video Call floating PiP window (Google Meet / Telegram style, draggable) -->
     <div
-      v-if="call && minimized && !isEnded && call.type === 'video'"
+      v-if="call && minimized && !osPipActive && !isEnded && call.type === 'video'"
       ref="minimizedPill"
-      class="call-glass-pip fixed z-[1200] w-[156px] h-[218px] sm:w-[184px] sm:h-[252px] rounded-[22px] overflow-hidden text-white cursor-grab active:cursor-grabbing select-none touch-none flex flex-col justify-between"
+      class="call-glass-pip fixed z-[2147483500] w-[156px] h-[218px] sm:w-[184px] sm:h-[252px] rounded-[22px] overflow-hidden text-white cursor-grab active:cursor-grabbing select-none touch-none flex flex-col justify-between"
       :class="minimizedPos.x === null ? 'top-16 ltr:right-4 rtl:left-4' : ''"
       :style="minimizedPillStyle"
       @pointerdown="onPillPointerDown"
@@ -122,9 +122,9 @@
 
     <!-- Minimized Audio Call floating pill (draggable anywhere on screen) -->
     <div
-      v-else-if="call && minimized && !isEnded"
+      v-else-if="call && minimized && !osPipActive && !isEnded"
       ref="minimizedPill"
-      class="call-glass-pill fixed z-[1200] flex items-center gap-2.5 px-3.5 py-2 rounded-full text-white cursor-grab active:cursor-grabbing select-none touch-none max-w-[94vw]"
+      class="call-glass-pill fixed z-[2147483500] flex items-center gap-2.5 px-3.5 py-2 rounded-full text-white cursor-grab active:cursor-grabbing select-none touch-none max-w-[94vw]"
       :class="minimizedPos.x === null ? 'top-16 left-1/2 -translate-x-1/2' : ''"
       :style="minimizedPillStyle"
       @pointerdown="onPillPointerDown"
@@ -183,8 +183,9 @@
     <!-- Telegram-style Call Window (Desktop: floating draggable modal by default with fullscreen toggle; Mobile: full screen) -->
     <div
       v-if="call && !minimized"
+      v-show="!osPipActive"
       ref="callWindow"
-      class="fixed z-[1200] flex flex-col justify-between bg-[#090f18] text-white select-none overflow-hidden"
+      class="fixed z-[2147483500] flex flex-col justify-between bg-[#090f18] text-white select-none overflow-hidden"
       :class="[
         isWindowedDesktop
           ? 'call-desktop-window w-[390px] lg:w-[420px] max-w-[94vw] h-[min(82vh,640px)] rounded-[28px] cursor-grab active:cursor-grabbing'
@@ -423,8 +424,8 @@
         tabindex="0"
         class="absolute z-[15] rtl:left-4 ltr:right-4 rounded-xl overflow-hidden shadow-2xl border-2 border-white/25 bg-black cursor-pointer transition-all duration-200 active:scale-95"
         :class="[
-          isWindowedDesktop ? 'w-24 h-32' : 'w-28 h-40 sm:w-36 sm:h-48',
-          uiHidden ? 'bottom-6' : (isWindowedDesktop ? 'bottom-28' : 'bottom-32 sm:bottom-36'),
+          isWindowedDesktop ? 'w-24 h-32' : 'w-20 h-28 sm:w-32 sm:h-44',
+          uiHidden ? 'bottom-6' : (isWindowedDesktop ? 'bottom-28' : 'bottom-40 sm:bottom-40'),
         ]"
         @pointerdown.stop
         @click.stop="toggleSwap"
@@ -639,6 +640,7 @@ export default {
       voiceMonitorTrackId: null,
       pipWindow: null,
       pipDom: null,
+      osPipActive: false,
       pipFallbackCanvas: null,
       pipFallbackVideo: null,
       pipFallbackTimer: null,
@@ -778,6 +780,7 @@ export default {
         this.speakerEnabled = this.call?.type === 'video' || !this.isMobileOrTablet;
         this.videoEnabled = this.call?.type === 'video';
         this.elapsedSeconds = 0;
+        if (!this.minimized) this.dismissActiveKeyboard();
 
         if (this.call?.status === 'ringing') {
           this.startTone(this.call.direction === 'incoming' ? 'incoming' : 'outgoing');
@@ -821,7 +824,8 @@ export default {
         this.drainPendingSignals();
       },
     },
-    minimized() {
+    minimized(v) {
+      if (!v && this.call) this.dismissActiveKeyboard();
       this.$nextTick(() => {
         this.attachVideoStreams();
         this.clampMinimizedPos();
@@ -1346,6 +1350,7 @@ export default {
             height: isVid ? 216 : 92,
           });
           this.pipWindow = pipWin;
+          this.osPipActive = true;
           const doc = pipWin.document;
           doc.documentElement.dir = document.documentElement.dir || 'rtl';
           const style = doc.createElement('style');
@@ -1374,6 +1379,7 @@ export default {
 
           const returnToCall = () => {
             try { window.focus(); } catch (e) { /* noop */ }
+            this.osPipActive = false;
             this.messengerStore.setCallMinimized(false);
             this.closeOsFloatingCallWindow();
           };
@@ -1444,6 +1450,11 @@ export default {
             const ctrls = doc.createElement('div');
             ctrls.style.cssText = 'display:flex;align-items:center;gap:6px;';
             ctrls.onclick = (ev) => ev.stopPropagation();
+            const backBtn = doc.createElement('button');
+            backBtn.className = 'btn';
+            backBtn.innerHTML = this.solarSvgMarkup('fullScreenBold', 14);
+            backBtn.title = this.$t('messenger.callFullscreen');
+            backBtn.onclick = () => returnToCall();
             const muteBtn = doc.createElement('button');
             muteBtn.className = 'btn';
             muteBtn.onclick = () => this.toggleMute();
@@ -1451,6 +1462,7 @@ export default {
             endBtn.className = 'btn-end';
             endBtn.innerHTML = this.solarSvgMarkup('endCallBold', 16);
             endBtn.onclick = () => this.handleEnd();
+            ctrls.appendChild(backBtn);
             ctrls.appendChild(muteBtn);
             ctrls.appendChild(endBtn);
             shell.appendChild(peerDiv);
@@ -1469,20 +1481,38 @@ export default {
             if (this.pipWindow === pipWin) {
               this.pipWindow = null;
               this.pipDom = null;
+              this.osPipActive = false;
+              if (this.call && !this.isEnded) {
+                this.messengerStore.setCallMinimized(false);
+              }
             }
           });
           this.updateOsFloatingCallWindow();
           return;
-        } catch (e) { /* fall back to standard Video PiP */ }
+        } catch (e) {
+          this.osPipActive = false;
+          /* fall back to standard Video PiP */
+        }
       }
 
       // Standard Video PiP fallback (Safari / Firefox / older Chromium / non-Document-PiP)
       const videoEl = this.$refs.mainVideo || this.$refs.minimizedVideo;
       if (videoEl && this.hasRemoteVideo && typeof videoEl.requestPictureInPicture === 'function' && videoEl.readyState >= 1) {
         try {
+          const onLeave = () => {
+            this.osPipActive = false;
+            if (this.call && !this.isEnded) {
+              this.messengerStore.setCallMinimized(false);
+            }
+          };
+          videoEl.addEventListener('leavepictureinpicture', onLeave, { once: true });
           await videoEl.requestPictureInPicture();
+          this.osPipActive = true;
           return;
-        } catch (e) { /* try canvas fallback */ }
+        } catch (e) {
+          this.osPipActive = false;
+          /* try canvas fallback */
+        }
       }
 
       // Canvas-backed Video PiP fallback for audio calls or when remote camera is off
@@ -1507,13 +1537,19 @@ export default {
             v.srcObject = this.pipFallbackCanvas.captureStream(2);
             document.body.appendChild(v);
             v.addEventListener('leavepictureinpicture', () => {
+              this.osPipActive = false;
+              if (this.call && !this.isEnded) {
+                this.messengerStore.setCallMinimized(false);
+              }
               this.cleanupPipFallback();
             });
             this.pipFallbackVideo = v;
           }
           await this.pipFallbackVideo.play();
           await this.pipFallbackVideo.requestPictureInPicture();
+          this.osPipActive = true;
         } catch (e) {
+          this.osPipActive = false;
           this.cleanupPipFallback();
         }
       }
@@ -1613,6 +1649,7 @@ export default {
       }
     },
     closeOsFloatingCallWindow() {
+      this.osPipActive = false;
       if (this.pipWindow) {
         try {
           if (!this.pipWindow.closed) this.pipWindow.close();
@@ -1978,8 +2015,16 @@ export default {
       }
       this.messengerStore.setCallMinimized(true);
     },
+    dismissActiveKeyboard() {
+      if (typeof document === 'undefined') return;
+      const el = document.activeElement;
+      if (el && el !== document.body && typeof el.blur === 'function') {
+        try { el.blur(); } catch (e) { /* noop */ }
+      }
+      try { window.getSelection?.()?.removeAllRanges?.(); } catch (e) { /* noop */ }
+    },
     handleBack() {
-      if (!this.call || this.minimized) return false;
+      if (!this.call || this.minimized || this.osPipActive) return false;
       if (this.isEnded) {
         this.messengerStore.clearActiveCall();
         return true;

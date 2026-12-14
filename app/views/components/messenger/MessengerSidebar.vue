@@ -1,6 +1,7 @@
 <template>
   <div
     class="messenger-sidebar flex flex-col h-full relative"
+    :class="{ 'is-compact': compact }"
     data-msg-font="sidebar"
     @pointerdown.capture="onSidebarPointerDown"
   >
@@ -8,7 +9,8 @@
     <div
       v-if="panel === 'list' || panel === 'search'"
       ref="listHeader"
-      class="messenger-list-header flex items-center gap-1.5 px-2 h-14 border-b border-black/[0.05] dark:border-white/5 flex-shrink-0 relative z-40"
+      class="messenger-list-header flex items-center gap-1.5 h-14 border-b border-black/[0.05] dark:border-white/5 flex-shrink-0 relative z-40"
+      :class="compact ? 'justify-center px-0' : 'px-2'"
     >
       <button
         ref="menuBtn"
@@ -30,7 +32,7 @@
         />
       </button>
 
-      <div class="messenger-header-main flex-1 min-w-0 relative h-10 flex items-center">
+      <div v-if="!compact" class="messenger-header-main flex-1 min-w-0 relative h-10 flex items-center">
         <!-- Brand / connection status (hidden while search expanded) -->
         <div
           class="messenger-header-title-slot absolute inset-y-0 start-0 end-10 flex items-center pe-2"
@@ -138,7 +140,7 @@
       </div>
 
       <button
-        v-if="appLockEnabled && !searchExpanded"
+        v-if="appLockEnabled && !searchExpanded && !compact"
         type="button"
         class="p-2 -me-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90 flex-shrink-0"
         :title="$t('messenger.lockNow')"
@@ -148,7 +150,7 @@
         <SolarIcon :name="appLocked ? 'lockBold' : 'lockUnlockedBold'" class="w-5 h-5" />
       </button>
 
-      <div v-if="!searchExpanded" ref="headerMenuWrap" class="relative flex-shrink-0">
+      <div v-if="!searchExpanded && !compact" ref="headerMenuWrap" class="relative flex-shrink-0">
         <button
           type="button"
           class="p-2 -me-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90"
@@ -224,7 +226,7 @@
     <!-- ============ BODY: LIST ============ -->
     <div
       v-show="panel === 'list'"
-      class="flex-1 min-h-0 relative tg-card mx-3 my-2"
+      :class="compact ? 'flex-1 min-h-0 relative' : 'flex-1 min-h-0 relative tg-card mx-3 my-2'"
     >
       <div
         ref="scrollBox"
@@ -287,14 +289,24 @@
                 idx < conversations.length - 1 ? 'has-divider' : '',
                 c.unread_count > 0 ? 'has-unread' : '',
               ]"
+              :title="compact ? convName(c) : undefined"
             >
-              <MessengerAvatar
-                :user="convUser(c)"
-                size="md"
-                :saved="isSaved(c)"
-                :online="showOnline(c)"
-              />
-              <div class="conv-row-body flex-1 min-w-0">
+              <div class="conv-avatar-wrap">
+                <MessengerAvatar
+                  :user="convUser(c)"
+                  size="md"
+                  :saved="isSaved(c)"
+                  :online="showOnline(c)"
+                />
+                <span
+                  v-if="compact && c.unread_count > 0"
+                  class="conv-compact-badge"
+                  :class="{ 'is-muted': isMuted(c) }"
+                >
+                  {{ unreadLabel(c.unread_count) }}
+                </span>
+              </div>
+              <div v-if="!compact" class="conv-row-body flex-1 min-w-0">
                 <div class="conv-row-top">
                   <div class="conv-row-title min-w-0">
                     <SolarIcon
@@ -423,7 +435,7 @@
       <!-- Contacts FAB -->
       <transition name="fab-pop">
         <button
-          v-show="fabVisible"
+          v-show="fabVisible && !compact"
           type="button"
           class="absolute bottom-5 rtl:left-5 ltr:right-5 w-14 h-14 rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] shadow-lg active:scale-95 transition flex items-center justify-center z-20"
           :title="$t('messenger.contacts')"
@@ -876,6 +888,7 @@ export default {
     networkOnline: { type: Boolean, default: true },
     convHasMore: { type: Boolean, default: false },
     convLoadingMore: { type: Boolean, default: false },
+    compact: { type: Boolean, default: false },
   },
   emits: [
     "select",
@@ -2509,6 +2522,55 @@ export default {
   background: #9aa4af;
   color: #fff;
   box-shadow: none;
+}
+
+.conv-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.conv-compact-badge {
+  position: absolute;
+  top: -3px;
+  inset-inline-start: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.dark .conv-compact-badge {
+  border-color: #17212b;
+}
+
+.conv-compact-badge.is-muted {
+  background: #9aa4af;
+  color: #fff;
+}
+
+.messenger-sidebar.is-compact .conv-row {
+  justify-content: center;
+  padding: 8px 6px;
+  margin: 2px 6px;
+  width: calc(100% - 12px);
+  border-radius: 14px;
+}
+
+.messenger-sidebar.is-compact .conv-row.has-divider::after {
+  display: none;
 }
 
 .dark .conv-row-badge.is-muted {

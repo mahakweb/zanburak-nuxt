@@ -118,6 +118,14 @@ import {
 import { loadFont, saveFont, loadFontSlots, saveFontSlot, saveFontSlots, resetFontSlots, applyDirectionFontDefaults } from '@/views/components/messenger/appearance';
 import { loadAllDrafts, getDraft, saveDraft, clearDraft } from '@/views/components/messenger/drafts';
 import {
+  readNotificationPrefs,
+  resolveNotificationPolicy,
+  isConversationMuted,
+  playNotificationSound,
+  showBrowserNotification,
+  markNotificationStreamResumed } from
+'@/utils/messengerNotifications';
+import {
   defaultAutoDownload,
   defaultAutoPlay,
   normalizeAutoDownload,
@@ -1813,6 +1821,7 @@ const state = {
     pending: false,
     prompt: null
   },
+  inAppNotifications: [],
   /** Local composer drafts keyed by conversation id (not synced). */
   drafts: loadAllDrafts(),
   /** Active 1-to-1 WebRTC call state */
@@ -7496,6 +7505,7 @@ const actions = {
     if (!userId) return Promise.resolve();
     if (!isMessengerRoute()) return Promise.resolve();
     if (recoveryPromise) return recoveryPromise;
+    markNotificationStreamResumed();
 
     let recovered = false;
     recoveryPromise = (async () => {
@@ -7869,7 +7879,8 @@ const actions = {
             const tabHidden = typeof document !== 'undefined' && document.hidden;
             const activeCid = st.activeConversationId;
             const sameChat = activeCid != null && Number(cid) === Number(activeCid);
-            const muted = !!st.conversations.find((c) => Number(c.id) === Number(cid))?.pivot?.muted_at;
+            const convObj = st.conversations.find((c) => Number(c.id) === Number(cid));
+            const muted = isConversationMuted(convObj) || !!finalMsg?.meta?.silent;
             if (!isMine && !muted && (!sameChat || tabHidden)) {
               piniaStore.pushMessageNotification({ msg: finalMsg, cid });
             }
@@ -8276,6 +8287,7 @@ const actions = {
     const userId = authUserId(rootState);
     if (!userId) return Promise.resolve();
     if (!force && !isMessengerRoute()) return Promise.resolve();
+    markNotificationStreamResumed();
     messengerSurfaceActive = true;
     if (!import.meta.server) {
       connectionManager.setAuthenticated(true);
@@ -8705,10 +8717,89 @@ const actions = {
     piniaStore._apply_CLEAR_DRAFT_TEXT(conversationId);
   },
 
-  // Browser / OS notifications disabled — unreliable and unwanted.
-  pushMessageNotification() {
+  dismissInAppNotification(id) {
+    const state = this.$state;
+    state.inAppNotifications = (state.inAppNotifications || []).filter((n) => n.id !== id);
+  },
 
-    /* intentionally no-op */}, _apply_SET_WALLPAPER(cfg) {const state = this.$state;state.wallpaper = normalizeWallpaper({ ...state.wallpaper, ...(cfg || {}) });saveWallpaper(state.wallpaper);}, _apply_REPLACE_WALLPAPER(cfg) {const state = this.$state;state.wallpaper = normalizeWallpaper(cfg || {});saveWallpaper(state.wallpaper);}, _apply_SET_MY_WALLPAPERS(list) {const state = this.$state;state.myWallpapers = Array.isArray(list) ? list : [];}, _apply_PREPEND_MY_WALLPAPER(item) {const state = this.$state;if (!item?.id) return;const rest = state.myWallpapers.filter((w) => Number(w.id) !== Number(item.id));state.myWallpapers = [item, ...rest];}, _apply_REMOVE_MY_WALLPAPER(wallpaperId) {const state = this.$state;state.myWallpapers = state.myWallpapers.filter((w) => Number(w.id) !== Number(wallpaperId));}, _apply_SET_CONVERSATION_WALLPAPER({ conversationId, config }) {const state = this.$state;if (conversationId == null) return;const key = String(conversationId);state.conversationWallpapers = { ...state.conversationWallpapers, [key]: config ? normalizeWallpaper(config) : null };}, _apply_SET_FONT(id) {const state = this.$state;state.font = id;saveFont(id);state.fontSlots = loadFontSlots();}, _apply_SET_FONT_SLOT({ slot, id }) {const state = this.$state;state.fontSlots = saveFontSlot(slot, id);if (slot === 'message') state.font = id;}, _apply_SET_FONT_SLOTS(slots) {const state = this.$state;state.fontSlots = saveFontSlots(slots);state.font = state.fontSlots.message;}, _apply_RESET_FONT_SLOTS(dir) {const state = this.$state;state.fontSlots = resetFontSlots(dir);state.font = state.fontSlots.message;}, _apply_APPLY_FONT_DIRECTION(dir) {const state = this.$state;state.fontSlots = applyDirectionFontDefaults(dir);state.font = state.fontSlots.message;}, _apply_SET_CONVERSATIONS(list) {const state = this.$state;const prevById = new Map((state.conversations || []).map((c) => [String(c.id), c]));state.conversations = (list || []).filter((c) => {if (!c || c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}).map((c) => {const prev = prevById.get(String(c.id));let unread = mergeSidebarUnread(state, c.id, c.unread_count, prev?.unread_count);let last = c.last_message; // When this chat's history is loaded locally, the in-memory tip is source
+  pushMessageNotification({ msg, cid } = {}) {
+    if (typeof window === 'undefined' || !msg) return;
+    const state = this.$state;
+    const conv = (state.conversations || []).find((c) => String(c.id) === String(cid)) || null;
+    const prefs = readNotificationPrefs();
+    const policy = resolveNotificationPolicy(conv, msg, prefs);
+    if (!policy.show) return;
+
+    const sender = msg.sender || msg.user || conv?.other_user || null;
+    const senderName = (() => {
+      if (!policy.preview) return 'پیام‌رسان زنبورک';
+      if (conv?.type === 'group' || conv?.type === 'channel') {
+        const sName = sender ? [sender.first_name, sender.last_name].filter(Boolean).join(' ').trim() || sender.username : '';
+        return conv.title ? (sName ? `${sName} (${conv.title})` : conv.title) : (sName || 'پیام جدید');
+      }
+      if (sender) {
+        const full = [sender.first_name, sender.last_name].filter(Boolean).join(' ').trim();
+        if (full) return full;
+        if (sender.username) return `@${sender.username}`;
+      }
+      return conv?.title || 'پیام جدید';
+    })();
+
+    const previewBody = (() => {
+      if (!policy.preview) return 'یک پیام جدید دارید';
+      const t = String(msg.type || 'text');
+      if (t === 'photo') return msg.meta?.sticker ? 'استیکر' : (msg.body ? `🖼 ${msg.body}` : '🖼 عکس');
+      if (t === 'video') return msg.meta?.animation ? 'گیف' : (msg.body ? `🎬 ${msg.body}` : '🎬 ویدیو');
+      if (t === 'voice') return '🎤 پیام صوتی';
+      if (t === 'audio') return msg.meta?.title ? `🎵 ${msg.meta.title}` : '🎵 موزیک';
+      if (t === 'file') return msg.meta?.name ? `📎 ${msg.meta.name}` : '📎 فایل';
+      if (t === 'location') return '📍 موقعیت مکانی';
+      if (t === 'contact') return '👤 مخاطب';
+      if (t === 'call') return '📞 تماس';
+      if (msg._e2e_locked) return '🔒 پیام رمزنگاری‌شده';
+      return String(msg.body || msg.preview || 'پیام جدید').slice(0, 140);
+    })();
+
+    const tabHidden = typeof document !== 'undefined' && document.hidden;
+    const onMessenger = isMessengerRoute();
+
+    let soundPlayed = false;
+    if (policy.sound) {
+      soundPlayed = playNotificationSound({ isAway: tabHidden || !onMessenger });
+    }
+
+    if (tabHidden || !onMessenger) {
+      const icon = (policy.preview && sender?.profile_pic && !String(sender.profile_pic).includes('avatar/default'))
+        ? sender.profile_pic
+        : '/icons/messenger-192.png';
+      showBrowserNotification({
+        title: senderName,
+        body: previewBody,
+        icon,
+        conversationId: cid,
+        silent: !policy.sound || soundPlayed,
+        onClick: ({ conversationId }) => {
+          if (conversationId != null && typeof this.selectConversation === 'function') {
+            this.selectConversation(conversationId);
+          }
+        },
+      });
+    }
+
+    if (!tabHidden) {
+      const notifId = `msg-${msg.id ?? msg.client_id ?? Date.now()}`;
+      const existing = state.inAppNotifications || [];
+      if (existing.some((n) => n.id === notifId)) return;
+      const item = {
+        id: notifId,
+        conversationId: cid,
+        sender,
+        senderName,
+        body: previewBody,
+      };
+      state.inAppNotifications = [item, ...existing].slice(0, 3);
+    }
+  }, _apply_SET_WALLPAPER(cfg) {const state = this.$state;state.wallpaper = normalizeWallpaper({ ...state.wallpaper, ...(cfg || {}) });saveWallpaper(state.wallpaper);}, _apply_REPLACE_WALLPAPER(cfg) {const state = this.$state;state.wallpaper = normalizeWallpaper(cfg || {});saveWallpaper(state.wallpaper);}, _apply_SET_MY_WALLPAPERS(list) {const state = this.$state;state.myWallpapers = Array.isArray(list) ? list : [];}, _apply_PREPEND_MY_WALLPAPER(item) {const state = this.$state;if (!item?.id) return;const rest = state.myWallpapers.filter((w) => Number(w.id) !== Number(item.id));state.myWallpapers = [item, ...rest];}, _apply_REMOVE_MY_WALLPAPER(wallpaperId) {const state = this.$state;state.myWallpapers = state.myWallpapers.filter((w) => Number(w.id) !== Number(wallpaperId));}, _apply_SET_CONVERSATION_WALLPAPER({ conversationId, config }) {const state = this.$state;if (conversationId == null) return;const key = String(conversationId);state.conversationWallpapers = { ...state.conversationWallpapers, [key]: config ? normalizeWallpaper(config) : null };}, _apply_SET_FONT(id) {const state = this.$state;state.font = id;saveFont(id);state.fontSlots = loadFontSlots();}, _apply_SET_FONT_SLOT({ slot, id }) {const state = this.$state;state.fontSlots = saveFontSlot(slot, id);if (slot === 'message') state.font = id;}, _apply_SET_FONT_SLOTS(slots) {const state = this.$state;state.fontSlots = saveFontSlots(slots);state.font = state.fontSlots.message;}, _apply_RESET_FONT_SLOTS(dir) {const state = this.$state;state.fontSlots = resetFontSlots(dir);state.font = state.fontSlots.message;}, _apply_APPLY_FONT_DIRECTION(dir) {const state = this.$state;state.fontSlots = applyDirectionFontDefaults(dir);state.font = state.fontSlots.message;}, _apply_SET_CONVERSATIONS(list) {const state = this.$state;const prevById = new Map((state.conversations || []).map((c) => [String(c.id), c]));state.conversations = (list || []).filter((c) => {if (!c || c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}).map((c) => {const prev = prevById.get(String(c.id));let unread = mergeSidebarUnread(state, c.id, c.unread_count, prev?.unread_count);let last = c.last_message; // When this chat's history is loaded locally, the in-memory tip is source
         // of truth (clear / delete must not be overwritten by a stale list tip).
         const localKey = Object.prototype.hasOwnProperty.call(state.messages, c.id) ? c.id : Object.prototype.hasOwnProperty.call(state.messages, String(c.id)) ? String(c.id) : Object.keys(state.messages || {}).find((k) => Number(k) === Number(c.id));const localMsgs = (localKey != null ? state.messages[localKey] : null) || [];const loaded = !!(state.loadedConversationIds[c.id] || state.loadedConversationIds[String(c.id)] || state.loadedConversationIds[Number(c.id)]);if (loaded) {const nonSystem = localMsgs.filter((m) => m && m.type !== 'system');const tip = nonSystem.length ? nonSystem[nonSystem.length - 1] : localMsgs.length ? localMsgs[localMsgs.length - 1] : null;if (tip) {last = pickSidebarTip(prev?.last_message, tip);last = applyCachedSidebarPreview(c.id, last);} else {last = null;}} else {// Never let a lagging list response stomp a fresher realtime tip.
           last = pickSidebarTip(prev?.last_message, last);if (last) {last = applyCachedSidebarPreview(c.id, last);if (prev?.last_message && sameMessageId(prev.last_message.id, last.id)) {last = { ...last, delivered_at: last.delivered_at || prev.last_message.delivered_at || null, read_at: last.read_at || prev.last_message.read_at || null };}} else if (prev?.last_message?.system_kind === 'cleared') {last = prev.last_message;}}return { ...c, unread_count: unread, last_message: last, last_message_at: last?.created_at || c.last_message_at || prev?.last_message_at || null };}).filter((c) => {if (!c || c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}); // Keep navbar/global badge aligned with sidebar rows.

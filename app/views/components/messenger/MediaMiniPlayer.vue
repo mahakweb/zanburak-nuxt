@@ -349,7 +349,7 @@ export default {
         enqueueBackgroundDownload(neighbor.meta.url, {
           message: neighbor,
           priority: 1,
-          progressive: true,
+          progressive: false,
         }).catch(() => {});
       }
       this.switching = true;
@@ -422,6 +422,7 @@ export default {
         conversationId: cid,
         type: message.type,
         duration: info.duration,
+        downloadProgress: 1,
       });
     },
   },
