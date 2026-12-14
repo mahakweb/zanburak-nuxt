@@ -123,8 +123,12 @@ import {
   isConversationMuted,
   playNotificationSound,
   showBrowserNotification,
-  markNotificationStreamResumed } from
+  markNotificationStreamResumed,
+  createNotificationDeduplicator,
+  upsertGroupedInAppNotification } from
 '@/utils/messengerNotifications';
+
+const notificationDeduplicator = createNotificationDeduplicator(300);
 import {
   defaultAutoDownload,
   defaultAutoPlay,
@@ -3562,6 +3566,11 @@ const actions = {
 
     // 1) Activate immediately — never wait on history/pins/wallpaper/HTTP.
     piniaStore._apply_SET_ACTIVE_CONVERSATION(conversationId);
+    if (Array.isArray(state.inAppNotifications) && state.inAppNotifications.length) {
+      state.inAppNotifications = state.inAppNotifications.filter(
+        (n) => n && !(n.conversationId != null && Number(n.conversationId) === Number(conversationId))
+      );
+    }
     if (state.overlayConversation && Number(state.overlayConversation.id) !== Number(conversationId)) {
       piniaStore._apply_CLEAR_OVERLAY_CONVERSATION();
     }
@@ -8729,6 +8738,7 @@ const actions = {
     const prefs = readNotificationPrefs();
     const policy = resolveNotificationPolicy(conv, msg, prefs);
     if (!policy.show) return;
+    if (notificationDeduplicator.checkAndMark(msg, cid)) return;
 
     const sender = msg.sender || msg.user || conv?.other_user || null;
     const senderName = (() => {
@@ -8787,17 +8797,22 @@ const actions = {
     }
 
     if (!tabHidden) {
-      const notifId = `msg-${msg.id ?? msg.client_id ?? Date.now()}`;
-      const existing = state.inAppNotifications || [];
-      if (existing.some((n) => n.id === notifId)) return;
-      const item = {
-        id: notifId,
-        conversationId: cid,
-        sender,
-        senderName,
-        body: previewBody,
-      };
-      state.inAppNotifications = [item, ...existing].slice(0, 3);
+      const msgSenderName = sender
+        ? ([sender.first_name, sender.last_name].filter(Boolean).join(' ').trim() || (sender.username ? `@${sender.username}` : ''))
+        : '';
+      state.inAppNotifications = upsertGroupedInAppNotification(
+        state.inAppNotifications,
+        {
+          conversationId: cid,
+          messageId: msg.id ?? msg.client_id ?? null,
+          sender,
+          senderName,
+          msgSenderName,
+          body: previewBody,
+          time: msg.created_at || Date.now(),
+        },
+        3
+      );
     }
   }, _apply_SET_WALLPAPER(cfg) {const state = this.$state;state.wallpaper = normalizeWallpaper({ ...state.wallpaper, ...(cfg || {}) });saveWallpaper(state.wallpaper);}, _apply_REPLACE_WALLPAPER(cfg) {const state = this.$state;state.wallpaper = normalizeWallpaper(cfg || {});saveWallpaper(state.wallpaper);}, _apply_SET_MY_WALLPAPERS(list) {const state = this.$state;state.myWallpapers = Array.isArray(list) ? list : [];}, _apply_PREPEND_MY_WALLPAPER(item) {const state = this.$state;if (!item?.id) return;const rest = state.myWallpapers.filter((w) => Number(w.id) !== Number(item.id));state.myWallpapers = [item, ...rest];}, _apply_REMOVE_MY_WALLPAPER(wallpaperId) {const state = this.$state;state.myWallpapers = state.myWallpapers.filter((w) => Number(w.id) !== Number(wallpaperId));}, _apply_SET_CONVERSATION_WALLPAPER({ conversationId, config }) {const state = this.$state;if (conversationId == null) return;const key = String(conversationId);state.conversationWallpapers = { ...state.conversationWallpapers, [key]: config ? normalizeWallpaper(config) : null };}, _apply_SET_FONT(id) {const state = this.$state;state.font = id;saveFont(id);state.fontSlots = loadFontSlots();}, _apply_SET_FONT_SLOT({ slot, id }) {const state = this.$state;state.fontSlots = saveFontSlot(slot, id);if (slot === 'message') state.font = id;}, _apply_SET_FONT_SLOTS(slots) {const state = this.$state;state.fontSlots = saveFontSlots(slots);state.font = state.fontSlots.message;}, _apply_RESET_FONT_SLOTS(dir) {const state = this.$state;state.fontSlots = resetFontSlots(dir);state.font = state.fontSlots.message;}, _apply_APPLY_FONT_DIRECTION(dir) {const state = this.$state;state.fontSlots = applyDirectionFontDefaults(dir);state.font = state.fontSlots.message;}, _apply_SET_CONVERSATIONS(list) {const state = this.$state;const prevById = new Map((state.conversations || []).map((c) => [String(c.id), c]));state.conversations = (list || []).filter((c) => {if (!c || c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}).map((c) => {const prev = prevById.get(String(c.id));let unread = mergeSidebarUnread(state, c.id, c.unread_count, prev?.unread_count);let last = c.last_message; // When this chat's history is loaded locally, the in-memory tip is source
         // of truth (clear / delete must not be overwritten by a stale list tip).

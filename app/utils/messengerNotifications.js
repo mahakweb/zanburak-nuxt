@@ -214,7 +214,7 @@ export async function showBrowserNotification({
   const options = {
     body: String(body || ''),
     icon: icon || '/icons/messenger-192.png',
-    badge: '/icons/messenger-192.png',
+    badge: '/icons/messenger-badge-96.png',
     tag,
     renotify,
     silent: !!silent,
@@ -245,4 +245,93 @@ export async function showBrowserNotification({
   } catch (e) {
     return false;
   }
+}
+
+export function createNotificationDeduplicator(maxSize = 300) {
+  const seen = new Set();
+  const order = [];
+
+  const addKey = (key) => {
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    order.push(key);
+    while (order.length > maxSize) {
+      const oldest = order.shift();
+      if (oldest) seen.delete(oldest);
+    }
+  };
+
+  return {
+    /**
+     * Returns true if this message has already been processed for notification.
+     * Records both msg.id and msg.client_id keys when new.
+     */
+    checkAndMark(msg, cid) {
+      if (!msg) return false;
+      const prefix = cid != null ? String(cid) : '';
+      const keys = [];
+      if (msg.id != null) keys.push(`id:${prefix}:${msg.id}`);
+      if (msg.client_id) keys.push(`cid:${prefix}:${msg.client_id}`);
+      if (!keys.length) return false;
+      if (keys.some((k) => seen.has(k))) return true;
+      keys.forEach(addKey);
+      return false;
+    },
+    clear() {
+      seen.clear();
+      order.length = 0;
+    },
+  };
+}
+
+export function upsertGroupedInAppNotification(existingList = [], incoming = {}, maxCards = 3) {
+  const list = Array.isArray(existingList) ? existingList : [];
+  const cid = incoming.conversationId ?? null;
+  const groupId = cid != null ? `chat-${cid}` : String(incoming.id || `msg-${Date.now()}`);
+  const msgKey = String(incoming.messageId || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const now = incoming.updatedAt || Date.now();
+
+  const msgEntry = {
+    id: msgKey,
+    text: String(incoming.body || ''),
+    senderName: incoming.msgSenderName || incoming.senderName || '',
+    time: incoming.time || now,
+  };
+
+  const prevIdx = list.findIndex(
+    (n) => n && (n.id === groupId || (cid != null && n.conversationId != null && String(n.conversationId) === String(cid)))
+  );
+
+  if (prevIdx !== -1) {
+    const prev = list[prevIdx];
+    const prevMsgs = Array.isArray(prev.messages) ? prev.messages : [];
+    if (incoming.messageId && prevMsgs.some((m) => String(m.id) === String(incoming.messageId))) {
+      return list;
+    }
+    const updated = {
+      ...prev,
+      id: groupId,
+      conversationId: cid,
+      sender: incoming.sender || prev.sender,
+      senderName: incoming.senderName || prev.senderName,
+      body: incoming.body,
+      count: (Number(prev.count) || prevMsgs.length || 1) + 1,
+      messages: [...prevMsgs, msgEntry].slice(-12),
+      updatedAt: now,
+    };
+    const rest = list.filter((_, idx) => idx !== prevIdx);
+    return [updated, ...rest].slice(0, maxCards);
+  }
+
+  const created = {
+    id: groupId,
+    conversationId: cid,
+    sender: incoming.sender || null,
+    senderName: incoming.senderName || 'پیام جدید',
+    body: incoming.body || '',
+    count: 1,
+    messages: [msgEntry],
+    updatedAt: now,
+  };
+  return [created, ...list].slice(0, maxCards);
 }

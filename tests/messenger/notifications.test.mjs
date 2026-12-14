@@ -7,6 +7,8 @@ import {
   resetNotificationCooldownState,
   defaultNotificationPrefs,
   resolveNotificationPolicy,
+  createNotificationDeduplicator,
+  upsertGroupedInAppNotification,
 } from '../../app/utils/messengerNotifications.js';
 
 test('catch-up burst after stream resume plays notification sound only once', () => {
@@ -72,4 +74,57 @@ test('resolveNotificationPolicy enforces muted chats, silent messages, and per-c
     resolveNotificationPolicy({ type: 'private' }, { type: 'text' }, custom),
     { show: true, sound: true, preview: true },
   );
+});
+
+test('createNotificationDeduplicator blocks duplicate id and client_id across whisper and durable events', () => {
+  const dedup = createNotificationDeduplicator(5);
+  assert.equal(dedup.checkAndMark({ id: 101, client_id: 'c-1' }, 42), false);
+  // Same id again
+  assert.equal(dedup.checkAndMark({ id: 101 }, 42), true);
+  // Same client_id again
+  assert.equal(dedup.checkAndMark({ client_id: 'c-1' }, 42), true);
+  // Different conversation with same client_id is distinct
+  assert.equal(dedup.checkAndMark({ id: 202, client_id: 'c-1' }, 43), false);
+});
+
+test('upsertGroupedInAppNotification groups messages per conversation and caps visible cards', () => {
+  let list = [];
+  list = upsertGroupedInAppNotification(list, {
+    conversationId: 10,
+    messageId: 1,
+    senderName: 'Ali',
+    body: 'سلام',
+  }, 2);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, 'chat-10');
+  assert.equal(list[0].count, 1);
+  assert.equal(list[0].messages.length, 1);
+
+  // Second message in same chat updates card in place instead of stacking
+  list = upsertGroupedInAppNotification(list, {
+    conversationId: 10,
+    messageId: 2,
+    senderName: 'Ali',
+    body: 'چطوری؟',
+  }, 2);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].count, 2);
+  assert.equal(list[0].body, 'چطوری؟');
+  assert.equal(list[0].messages.length, 2);
+
+  // Duplicate messageId in same chat is ignored
+  list = upsertGroupedInAppNotification(list, {
+    conversationId: 10,
+    messageId: 2,
+    senderName: 'Ali',
+    body: 'چطوری؟',
+  }, 2);
+  assert.equal(list[0].count, 2);
+
+  // Different chats cap at maxCards=2
+  list = upsertGroupedInAppNotification(list, { conversationId: 20, messageId: 3, senderName: 'Sara', body: 'hi' }, 2);
+  list = upsertGroupedInAppNotification(list, { conversationId: 30, messageId: 4, senderName: 'Reza', body: 'hey' }, 2);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].conversationId, 30);
+  assert.equal(list[1].conversationId, 20);
 });

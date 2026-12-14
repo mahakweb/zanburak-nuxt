@@ -29,7 +29,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body: payload.body || 'پیام جدید',
       icon: payload.icon || '/icons/messenger-192.png',
-      badge: '/icons/messenger-192.png',
+      badge: '/icons/messenger-badge-96.png',
       tag: cid != null ? `zb-msg-${cid}` : 'zb-msg-general',
       renotify: true,
       data: { url: targetUrl, conversationId: cid },

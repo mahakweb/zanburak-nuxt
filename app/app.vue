@@ -207,6 +207,9 @@ function onVisibilityChange() {
 function onOpenInAppNotification(n) {
   if (!n) return
   messengerStore.dismissInAppNotification(n.id)
+  if (messengerStore.activeCall && !messengerStore.callMinimized) {
+    messengerStore.setCallMinimized?.(true)
+  }
   if (n.conversationId != null) {
     if (isMessengerPath(route.path)) {
       messengerStore.selectConversation?.(n.conversationId)
@@ -228,7 +231,11 @@ function onFirstUserGesture() {
 function onServiceWorkerMessage(e) {
   const data = e?.data
   if (!data || data.type !== 'zb-open-chat') return
+  if (messengerStore.activeCall && !messengerStore.callMinimized) {
+    messengerStore.setCallMinimized?.(true)
+  }
   if (data.conversationId != null) {
+    messengerStore.dismissInAppNotification(`chat-${data.conversationId}`)
     if (isMessengerPath(route.path)) {
       messengerStore.selectConversation?.(data.conversationId)
     } else {
