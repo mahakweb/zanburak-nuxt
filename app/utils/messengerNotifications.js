@@ -214,7 +214,7 @@ export async function showBrowserNotification({
   const options = {
     body: String(body || ''),
     icon: icon || '/icons/messenger-192.png',
-    badge: '/icons/messenger-badge-96.png',
+    badge: '/icons/messenger-badge-96.png?v=2',
     tag,
     renotify,
     silent: !!silent,
@@ -334,4 +334,113 @@ export function upsertGroupedInAppNotification(existingList = [], incoming = {},
     updatedAt: now,
   };
   return [created, ...list].slice(0, maxCards);
+}
+
+export function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (String(base64String || '').length % 4)) % 4);
+  const base64 = (String(base64String || '') + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = typeof atob === 'function'
+    ? atob(base64)
+    : Buffer.from(base64, 'base64').toString('binary');
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+let cachedVapidKey = null;
+let syncedPushKey = null;
+let pushSubscribeInFlight = null;
+
+export async function subscribeWebPush({ getPublicKey, saveSubscription, userId = null, force = false } = {}) {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return { ok: false, reason: 'ssr' };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return { ok: false, reason: 'unsupported' };
+  }
+  if (Notification.permission !== 'granted') {
+    return { ok: false, reason: 'permission' };
+  }
+  if (typeof getPublicKey !== 'function' || typeof saveSubscription !== 'function') {
+    return { ok: false, reason: 'missing_handlers' };
+  }
+  if (pushSubscribeInFlight && !force) return pushSubscribeInFlight;
+
+  pushSubscribeInFlight = (async () => {
+    try {
+      if (typeof navigator.serviceWorker.getRegistration === 'function') {
+        const existingReg = await navigator.serviceWorker.getRegistration('/');
+        if (!existingReg && typeof navigator.serviceWorker.register === 'function') {
+          await navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => null);
+        }
+      }
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      if (!reg || !reg.pushManager) return { ok: false, reason: 'no_sw' };
+
+      if (!cachedVapidKey || force) {
+        cachedVapidKey = await getPublicKey();
+      }
+      if (!cachedVapidKey) return { ok: false, reason: 'no_vapid_key' };
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub || force) {
+        if (sub && force) {
+          try { await sub.unsubscribe(); } catch (e) { /* noop */ }
+        }
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(cachedVapidKey),
+        });
+      }
+
+      if (!sub || !sub.endpoint) return { ok: false, reason: 'subscribe_failed' };
+      const syncKey = `${userId ?? ''}:${sub.endpoint}`;
+      if (!force && syncedPushKey === syncKey) {
+        return { ok: true, endpoint: sub.endpoint, cached: true };
+      }
+
+      const json = typeof sub.toJSON === 'function' ? sub.toJSON() : {};
+      const contentEncoding = (Array.isArray(PushManager.supportedContentEncodings) && PushManager.supportedContentEncodings[0])
+        || 'aes128gcm';
+
+      await saveSubscription({
+        endpoint: sub.endpoint,
+        keys: {
+          p256dh: json.keys?.p256dh || '',
+          auth: json.keys?.auth || '',
+        },
+        content_encoding: contentEncoding,
+      });
+
+      syncedPushKey = syncKey;
+      return { ok: true, endpoint: sub.endpoint };
+    } catch (e) {
+      return { ok: false, reason: 'error', error: e?.message || String(e) };
+    } finally {
+      pushSubscribeInFlight = null;
+    }
+  })();
+
+  return pushSubscribeInFlight;
+}
+
+export async function unsubscribeWebPush({ deleteSubscription } = {}) {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg?.pushManager?.getSubscription();
+    if (!sub) return true;
+    const endpoint = sub.endpoint;
+    if (typeof deleteSubscription === 'function' && endpoint) {
+      try { await deleteSubscription(endpoint); } catch (e) { /* noop */ }
+    }
+    await sub.unsubscribe();
+    if (syncedPushKey && endpoint && syncedPushKey.endsWith(`:${endpoint}`)) syncedPushKey = null;
+    return true;
+  } catch (e) {
+    return false;
+  }
 }

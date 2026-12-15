@@ -14,6 +14,7 @@ import { defineStore, getActivePinia } from "pinia";import { useAuthStore } from
   unpinMessage,
   unpinAllMessages,
   markRead,
+  markUnread,
   markDelivered,
   sendTyping,
   getContacts,
@@ -25,6 +26,8 @@ import { defineStore, getActivePinia } from "pinia";import { useAuthStore } from
   deleteConversation,
   clearConversation,
   muteConversation,
+  archiveConversation,
+  pinConversation,
   forwardMessages,
   bulkDeleteMessages,
   getSettings,
@@ -48,7 +51,8 @@ import { defineStore, getActivePinia } from "pinia";import { useAuthStore } from
   getSystemConfig,
   requestConversationKey,
   listCryptoDevices,
-  clearMessengerHttpCaches } from
+  clearMessengerHttpCaches,
+  getCallDetails } from
 '@/services/messenger';
 import { nextRecoverDelay, shouldPingPresence } from '@/utils/requestGate';
 import { clearAllMessengerLocalData } from '@/utils/messengerLogoutCleanup';
@@ -91,6 +95,7 @@ import {
   trySeamlessIdentityRestore } from
 '@/crypto/messenger';
 import { typingClearMs } from '@/views/components/messenger/typingHelpers';
+import { parseCallLogData } from '@/views/components/messenger/callLogHelpers';
 import { withLinkFlag } from '@/views/components/messenger/messageLinks';
 import { connectionManager } from '@/services/connectionManager';
 import {
@@ -1830,6 +1835,7 @@ const state = {
   drafts: loadAllDrafts(),
   /** Active 1-to-1 WebRTC call state */
   activeCall: null,
+  pendingCallLaunch: null,
   callMinimized: false,
   pendingCallSignals: []
 };
@@ -7213,6 +7219,53 @@ const actions = {
   setCallMinimized(val) {
     this.$state.callMinimized = !!val;
   },
+  removeDeletedCallMessagesLocally(deletedMessages = []) {
+    if (!Array.isArray(deletedMessages) || !deletedMessages.length) return;
+    const state = this.$state;
+    const byConv = new Map();
+    deletedMessages.forEach((entry) => {
+      const cid = entry?.conversation_id;
+      const mid = entry?.message_id;
+      if (cid == null || mid == null) return;
+      const key = Number(cid);
+      if (!byConv.has(key)) byConv.set(key, new Set());
+      byConv.get(key).add(Number(mid));
+    });
+    if (!byConv.size) return;
+    const nextMsgs = { ...(state.messages || {}) };
+    byConv.forEach((idSet, cid) => {
+      const bucketKey = Object.prototype.hasOwnProperty.call(nextMsgs, cid)
+        ? cid
+        : Object.keys(nextMsgs).find((k) => Number(k) === cid);
+      if (bucketKey != null && Array.isArray(nextMsgs[bucketKey])) {
+        nextMsgs[bucketKey] = nextMsgs[bucketKey].filter((m) => !idSet.has(Number(m?.id)));
+      }
+    });
+    state.messages = nextMsgs;
+    byConv.forEach((_idSet, cid) => {
+      this._apply_SYNC_CONVERSATION_PREVIEW({ conversationId: cid });
+    });
+  },
+  setPendingCallLaunch(payload) {
+    this.$state.pendingCallLaunch = payload ? { ...payload } : null;
+  },
+  async hydrateIncomingCallFromPush({ callUuid, action = 'show' } = {}) {
+    if (!callUuid) return { ok: false };
+    try {
+      const res = await getCallDetails(callUuid);
+      const call = res?.call;
+      if (!call || !['ringing', 'active'].includes(call.status)) {
+        return { ok: false, ended: true };
+      }
+      this.handleRealtimeEvent({
+        type: 'call.incoming',
+        data: res,
+      });
+      return { ok: true, call, action };
+    } catch (e) {
+      return { ok: false };
+    }
+  },
   consumeCallSignals(callUuid) {
     const all = Array.isArray(this.$state.pendingCallSignals) ? this.$state.pendingCallSignals : [];
     const matched = all.filter((s) => s.call_uuid === callUuid);
@@ -7450,6 +7503,46 @@ const actions = {
     const mute = !(conv && conv.pivot && conv.pivot.muted_at);
     await muteConversation(conversationId, mute);
     piniaStore._apply_SET_CONVERSATION_MUTE({ conversationId: id, mute });
+  },
+
+  async archiveConversationAction(conversationId, explicitArchived = null) {const piniaStore = this,st = piniaStore.$state;
+    const id = Number(conversationId);
+    const conv = st.conversations.find((c) => Number(c.id) === id) || (
+    st.overlayConversation && Number(st.overlayConversation.id) === id ?
+    st.overlayConversation :
+    null);
+    if (conv && (conv.is_saved || conv.type === 'saved')) return;
+    const archived = explicitArchived !== null ? !!explicitArchived : !(conv && conv.pivot && conv.pivot.archived_at);
+    const res = await archiveConversation(conversationId, archived);
+    piniaStore._apply_SET_CONVERSATION_ARCHIVE({
+      conversationId: id,
+      archived,
+      archivedAt: res?.archived_at ?? (archived ? new Date().toISOString() : null),
+    });
+  },
+
+  async pinConversationAction(conversationId, explicitPinned = null) {const piniaStore = this,st = piniaStore.$state;
+    const id = Number(conversationId);
+    const conv = st.conversations.find((c) => Number(c.id) === id) || (
+    st.overlayConversation && Number(st.overlayConversation.id) === id ?
+    st.overlayConversation :
+    null);
+    if (conv && (conv.is_saved || conv.type === 'saved')) return;
+    const pinned = explicitPinned !== null ? !!explicitPinned : !(conv && conv.pivot && conv.pivot.pinned_at);
+    const res = await pinConversation(conversationId, pinned);
+    piniaStore._apply_SET_CONVERSATION_PIN({
+      conversationId: id,
+      pinned,
+      pinnedAt: res?.pinned_at ?? (pinned ? new Date().toISOString() : null),
+    });
+  },
+
+  async markConversationUnreadAction(conversationId) {const piniaStore = this,st = piniaStore.$state;
+    const id = Number(conversationId);
+    const conv = st.conversations.find((c) => Number(c.id) === id);
+    if (conv && (conv.is_saved || conv.type === 'saved')) return;
+    piniaStore._apply_SET_CONVERSATION_UNREAD({ conversationId: id });
+    await markUnread(conversationId);
   },
 
   async markConversationReadAction(conversationId) {const piniaStore = this;
@@ -8043,6 +8136,26 @@ const actions = {
         }
       case 'conversation.muted':{
           piniaStore._apply_SET_CONVERSATION_MUTE({ conversationId: data.conversation_id, mute: data.muted });
+          break;
+        }
+      case 'conversation.archived':{
+          piniaStore._apply_SET_CONVERSATION_ARCHIVE({
+            conversationId: data.conversation_id,
+            archived: data.archived,
+            archivedAt: data.archived_at ?? (data.archived ? new Date().toISOString() : null),
+          });
+          break;
+        }
+      case 'conversation.pinned':{
+          piniaStore._apply_SET_CONVERSATION_PIN({
+            conversationId: data.conversation_id,
+            pinned: data.pinned,
+            pinnedAt: data.pinned_at ?? (data.pinned ? new Date().toISOString() : null),
+          });
+          break;
+        }
+      case 'conversation.unread':{
+          piniaStore._apply_SET_CONVERSATION_UNREAD({ conversationId: data.conversation_id });
           break;
         }
       case 'conversation.updated':{
@@ -8741,17 +8854,25 @@ const actions = {
     if (notificationDeduplicator.checkAndMark(msg, cid)) return;
 
     const sender = msg.sender || msg.user || conv?.other_user || null;
+    const resolveSenderDisplayName = (u) => {
+      if (!u) return '';
+      const uid = u.id != null ? Number(u.id) : null;
+      if (uid != null && Array.isArray(state.contacts)) {
+        const contact = state.contacts.find((ct) => Number(ct?.contact_user?.id ?? ct?.contact_user_id) === uid);
+        const savedName = typeof contact?.name === 'string' ? contact.name.trim() : '';
+        if (savedName) return savedName;
+      }
+      const full = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+      if (full) return full;
+      return u.username ? `@${u.username}` : '';
+    };
+    const resolvedSenderName = resolveSenderDisplayName(sender);
     const senderName = (() => {
       if (!policy.preview) return 'پیام‌رسان زنبورک';
       if (conv?.type === 'group' || conv?.type === 'channel') {
-        const sName = sender ? [sender.first_name, sender.last_name].filter(Boolean).join(' ').trim() || sender.username : '';
-        return conv.title ? (sName ? `${sName} (${conv.title})` : conv.title) : (sName || 'پیام جدید');
+        return conv.title ? (resolvedSenderName ? `${resolvedSenderName} (${conv.title})` : conv.title) : (resolvedSenderName || 'پیام جدید');
       }
-      if (sender) {
-        const full = [sender.first_name, sender.last_name].filter(Boolean).join(' ').trim();
-        if (full) return full;
-        if (sender.username) return `@${sender.username}`;
-      }
+      if (resolvedSenderName) return resolvedSenderName;
       return conv?.title || 'پیام جدید';
     })();
 
@@ -8765,7 +8886,22 @@ const actions = {
       if (t === 'file') return msg.meta?.name ? `📎 ${msg.meta.name}` : '📎 فایل';
       if (t === 'location') return '📍 موقعیت مکانی';
       if (t === 'contact') return '👤 مخاطب';
-      if (t === 'call') return '📞 تماس';
+      const callData = parseCallLogData(msg);
+      if (callData || t === 'call' || t === 'call_log') {
+        const isVideo = callData?.call_type === 'video' || callData?.type === 'video' || msg.meta?.call_type === 'video';
+        const st = String(callData?.status || msg.meta?.status || '').toLowerCase();
+        if (st === 'missed' || st === 'unanswered' || st === 'no_answer' || st === 'timeout') {
+          return isVideo ? '📹 تماس تصویری از دست‌رفته' : '📞 تماس صوتی از دست‌رفته';
+        }
+        if (st === 'rejected' || st === 'declined') {
+          return isVideo ? '📹 تماس تصویری رد شده' : '📞 تماس صوتی رد شده';
+        }
+        if (st === 'cancelled' || st === 'canceled') {
+          return isVideo ? '📹 تماس تصویری لغو شده' : '📞 تماس صوتی لغو شده';
+        }
+        return isVideo ? '📹 تماس تصویری' : '📞 تماس صوتی';
+      }
+      if (t === 'system' && String(msg.body || '').trim().startsWith('{')) return 'پیام سیستمی';
       if (msg._e2e_locked) return '🔒 پیام رمزنگاری‌شده';
       return String(msg.body || msg.preview || 'پیام جدید').slice(0, 140);
     })();
@@ -8797,9 +8933,7 @@ const actions = {
     }
 
     if (!tabHidden) {
-      const msgSenderName = sender
-        ? ([sender.first_name, sender.last_name].filter(Boolean).join(' ').trim() || (sender.username ? `@${sender.username}` : ''))
-        : '';
+      const msgSenderName = resolvedSenderName;
       state.inAppNotifications = upsertGroupedInAppNotification(
         state.inAppNotifications,
         {
@@ -8877,9 +9011,9 @@ const actions = {
     if (isDraftConversationId(conversationId) || conversationId == null || Number.isNaN(Number(conversationId))) {if (isDraftConversationId(conversationId) && state.draftConversation) {state.draftConversation = { ...state.draftConversation, last_message: message, last_message_at: message?.created_at || state.draftConversation.last_message_at };}return;}if (!message) return;const id = Number(conversationId);const idx = state.conversations.findIndex((c) => Number(c.id) === id);if (idx === -1) {// First message promotes an overlay / unseen chat into the sidebar.
       const base = state.overlayConversation && Number(state.overlayConversation.id) === id ? state.overlayConversation : { id: conversationId, type: 'private' };const tip = applyCachedSidebarPreview(conversationId, message) || message;const promoted = { ...base, is_preview: false, last_message: tip, last_message_at: tip.created_at || message.created_at };state.conversations = [promoted, ...state.conversations.filter((c) => Number(c.id) !== id)];if (state.overlayConversation && Number(state.overlayConversation.id) === id) {state.overlayConversation = null;}if (tip.type !== 'system') cacheSidebarPreview(conversationId, tip);return;}const conv = { ...state.conversations[idx] };const prevLast = conv.last_message; // Explicit preview updates (send / decrypt / echo) must advance the tip.
     // Never keep a stuck pending media row over a newer message.
-    let tip = pickSidebarTip(prevLast, message);if (prevLast && message && !sameMessageId(prevLast.id, message.id) && isFresherMessage(message, prevLast)) {tip = normalizeSidebarTip(message);clearSidebarPreview(conversationId);} else if (prevLast && tip && !sameMessageId(prevLast.id, tip.id) && isFresherMessage(tip, prevLast)) {clearSidebarPreview(conversationId);}tip = applyCachedSidebarPreview(conversationId, tip) || tip;tip = normalizeSidebarTip(tip);if (prevLast && tip && sameMessageId(prevLast.id, tip.id)) {tip = { ...tip, delivered_at: tip.delivered_at || prevLast.delivered_at || null, read_at: tip.read_at || prevLast.read_at || null };}conv.last_message = tip;conv.last_message_at = tip?.created_at || message.created_at || conv.last_message_at;conv.is_preview = false;const list = [...state.conversations];list.splice(idx, 1);list.unshift(conv);state.conversations = list;if (tip && tip.type !== 'system') cacheSidebarPreview(conversationId, tip);}, _apply_SET_CONVERSATION_MUTE({ conversationId, mute }) {const state = this.$state;const id = Number(conversationId);const conv = state.conversations.find((c) => Number(c.id) === id);if (conv) {conv.pivot = { ...(conv.pivot || {}), muted_at: mute ? new Date().toISOString() : null };}if (state.overlayConversation && Number(state.overlayConversation.id) === id) {state.overlayConversation = { ...state.overlayConversation, pivot: { ...(state.overlayConversation.pivot || {}), muted_at: mute ? new Date().toISOString() : null } };}}, _apply_REMOVE_CONVERSATION(conversationId) {const state = this.$state;const id = Number(conversationId);const conv = state.conversations.find((c) => Number(c.id) === id);if (conv && conv.unread_count) {state.unreadCount = Math.max(0, state.unreadCount - conv.unread_count);}clearCountedUnreadMessages(conversationId);state.conversations = state.conversations.filter((c) => Number(c.id) !== id); // Purge cached history so a deleted conversation can't resurface stale messages.
+    let tip = pickSidebarTip(prevLast, message);if (prevLast && message && !sameMessageId(prevLast.id, message.id) && isFresherMessage(message, prevLast)) {tip = normalizeSidebarTip(message);clearSidebarPreview(conversationId);} else if (prevLast && tip && !sameMessageId(prevLast.id, tip.id) && isFresherMessage(tip, prevLast)) {clearSidebarPreview(conversationId);}tip = applyCachedSidebarPreview(conversationId, tip) || tip;tip = normalizeSidebarTip(tip);if (prevLast && tip && sameMessageId(prevLast.id, tip.id)) {tip = { ...tip, delivered_at: tip.delivered_at || prevLast.delivered_at || null, read_at: tip.read_at || prevLast.read_at || null };}conv.last_message = tip;conv.last_message_at = tip?.created_at || message.created_at || conv.last_message_at;conv.is_preview = false;const list = [...state.conversations];list.splice(idx, 1);list.unshift(conv);state.conversations = list;if (tip && tip.type !== 'system') cacheSidebarPreview(conversationId, tip);}, _apply_SET_CONVERSATION_MUTE({ conversationId, mute }) {const state = this.$state;const id = Number(conversationId);const nextVal = mute ? new Date().toISOString() : null;state.conversations = (state.conversations || []).map((c) => Number(c.id) === id ? { ...c, pivot: { ...(c.pivot || {}), muted_at: nextVal } } : c);if (state.overlayConversation && Number(state.overlayConversation.id) === id) {state.overlayConversation = { ...state.overlayConversation, pivot: { ...(state.overlayConversation.pivot || {}), muted_at: nextVal } };}}, _apply_SET_CONVERSATION_ARCHIVE({ conversationId, archived, archivedAt = null }) {const state = this.$state;const id = Number(conversationId);const nextVal = archived ? (archivedAt || new Date().toISOString()) : null;state.conversations = (state.conversations || []).map((c) => Number(c.id) === id ? { ...c, pivot: { ...(c.pivot || {}), archived_at: nextVal } } : c);if (state.overlayConversation && Number(state.overlayConversation.id) === id) {state.overlayConversation = { ...state.overlayConversation, pivot: { ...(state.overlayConversation.pivot || {}), archived_at: nextVal } };}}, _apply_SET_CONVERSATION_PIN({ conversationId, pinned, pinnedAt = null }) {const state = this.$state;const id = Number(conversationId);const nextVal = pinned ? (pinnedAt || new Date().toISOString()) : null;state.conversations = (state.conversations || []).map((c) => Number(c.id) === id ? { ...c, pivot: { ...(c.pivot || {}), pinned_at: nextVal } } : c);if (state.overlayConversation && Number(state.overlayConversation.id) === id) {state.overlayConversation = { ...state.overlayConversation, pivot: { ...(state.overlayConversation.pivot || {}), pinned_at: nextVal } };}}, _apply_SET_CONVERSATION_UNREAD({ conversationId }) {const state = this.$state;const id = Number(conversationId);const idx = (state.conversations || []).findIndex((c) => Number(c.id) === id);if (idx === -1) return;const conv = state.conversations[idx];if (conv?.is_saved || conv?.type === 'saved') return;const prevUnread = Number(conv.unread_count) || 0;const nextUnread = Math.max(1, prevUnread);if (prevUnread === 0) state.unreadCount = (state.unreadCount || 0) + 1;const list = [...state.conversations];list[idx] = { ...conv, unread_count: nextUnread, pivot: { ...(conv.pivot || {}), marked_unread: true } };state.conversations = list;}, _apply_REMOVE_CONVERSATION(conversationId) {const state = this.$state;const id = Number(conversationId);const conv = state.conversations.find((c) => Number(c.id) === id);if (conv && conv.unread_count) {state.unreadCount = Math.max(0, state.unreadCount - conv.unread_count);}clearCountedUnreadMessages(conversationId);state.conversations = state.conversations.filter((c) => Number(c.id) !== id); // Purge cached history so a deleted conversation can't resurface stale messages.
     const wipedMsgs = [...(state.messages[conversationId] || state.messages[id] || [])];const wipedShared = clearConversationSharedMediaCache(conversationId);stopMediaPlayerIfConversation(conversationId);clearSidebarPreview(conversationId);const messages = { ...state.messages };delete messages[conversationId];delete messages[id];state.messages = messages;const otherMsgs = [];Object.values(messages).forEach((arr) => {if (Array.isArray(arr)) otherMsgs.push(...arr);});purgeMediaCacheForMessages([...wipedMsgs, ...wipedShared], otherMsgs).catch(() => {});const meta = { ...state.messagesMeta };delete meta[conversationId];delete meta[id];state.messagesMeta = meta;const loaded = { ...state.loadedConversationIds };delete loaded[conversationId];delete loaded[id];state.loadedConversationIds = loaded;const pinned = { ...state.pinnedMessages };delete pinned[conversationId];delete pinned[id];state.pinnedMessages = pinned;const typing = { ...state.typingUsers };delete typing[conversationId];delete typing[id];state.typingUsers = typing;}, _apply_REMOVE_FROM_SIDEBAR(conversationId) {const state = this.$state;const id = Number(conversationId);state.conversations = state.conversations.filter((c) => Number(c.id) !== id);}, _apply_INCREMENT_UNREAD(payload) {const state = this.$state;const conversationId = payload && typeof payload === 'object' ? payload.conversationId : payload;const messageId = payload && typeof payload === 'object' ? payload.messageId : null;if (conversationId == null) return;if (Number(conversationId) === Number(state.activeConversationId)) return; // Same message_id must never bump unread twice (WS replay / API+WS race).
-    if (messageId != null) {if (hasCountedUnreadMessage(conversationId, messageId)) return;if (!markCountedUnreadMessage(conversationId, messageId)) return;}clearUnreadClearedMark(conversationId);markUnreadBumped(conversationId);const idx = state.conversations.findIndex((c) => Number(c.id) === Number(conversationId));if (idx === -1) {state.unreadCount++;return;}const conv = state.conversations[idx];const list = [...state.conversations];list[idx] = { ...conv, unread_count: (conv.unread_count || 0) + 1 };state.conversations = list;state.unreadCount++;}, _apply_RESET_CONVERSATION_UNREAD(conversationId) {const state = this.$state;markUnreadCleared(conversationId);markConversationBucketReadLocally(state, conversationId);const idx = state.conversations.findIndex((c) => Number(c.id) === Number(conversationId));if (idx === -1) return;const conv = state.conversations[idx];if (!conv?.unread_count) return;state.unreadCount = Math.max(0, state.unreadCount - conv.unread_count);const list = [...state.conversations];list[idx] = { ...conv, unread_count: 0 };state.conversations = list;}, _apply_SYNC_CONVERSATION_PREVIEW(payload) {const state = this.$state;const conversationId = payload && typeof payload === 'object' ? payload.conversationId : payload;const fallbackLastMessage = payload && typeof payload === 'object' ? payload.fallbackLastMessage : undefined;if (conversationId == null || isDraftConversationId(conversationId)) return;const idx = state.conversations.findIndex((c) => c.id === conversationId || Number(c.id) === Number(conversationId));const listKey = Object.prototype.hasOwnProperty.call(state.messages, conversationId) ? conversationId : Object.keys(state.messages || {}).find((k) => Number(k) === Number(conversationId));const all = (listKey != null ? state.messages[listKey] : null) || []; // Prefer real chat tip; fall back to system note (e.g. history cleared).
+    if (messageId != null) {if (hasCountedUnreadMessage(conversationId, messageId)) return;if (!markCountedUnreadMessage(conversationId, messageId)) return;}clearUnreadClearedMark(conversationId);markUnreadBumped(conversationId);const idx = state.conversations.findIndex((c) => Number(c.id) === Number(conversationId));if (idx === -1) {state.unreadCount++;return;}const conv = state.conversations[idx];const list = [...state.conversations];list[idx] = { ...conv, unread_count: (conv.unread_count || 0) + 1 };state.conversations = list;state.unreadCount++;}, _apply_RESET_CONVERSATION_UNREAD(conversationId) {const state = this.$state;markUnreadCleared(conversationId);markConversationBucketReadLocally(state, conversationId);const idx = state.conversations.findIndex((c) => Number(c.id) === Number(conversationId));if (idx === -1) return;const conv = state.conversations[idx];const hadMarkedUnread = !!(conv?.pivot?.marked_unread);if (!conv?.unread_count && !hadMarkedUnread) return;if (conv?.unread_count) state.unreadCount = Math.max(0, state.unreadCount - conv.unread_count);const list = [...state.conversations];list[idx] = { ...conv, unread_count: 0, pivot: { ...(conv.pivot || {}), marked_unread: false } };state.conversations = list;}, _apply_SYNC_CONVERSATION_PREVIEW(payload) {const state = this.$state;const conversationId = payload && typeof payload === 'object' ? payload.conversationId : payload;const fallbackLastMessage = payload && typeof payload === 'object' ? payload.fallbackLastMessage : undefined;if (conversationId == null || isDraftConversationId(conversationId)) return;const idx = state.conversations.findIndex((c) => c.id === conversationId || Number(c.id) === Number(conversationId));const listKey = Object.prototype.hasOwnProperty.call(state.messages, conversationId) ? conversationId : Object.keys(state.messages || {}).find((k) => Number(k) === Number(conversationId));const all = (listKey != null ? state.messages[listKey] : null) || []; // Prefer real chat tip; fall back to system note (e.g. history cleared).
     const nonSystem = all.filter((m) => m && m.type !== 'system');let tip = nonSystem.length ? nonSystem[nonSystem.length - 1] : all.length ? all[all.length - 1] : null;const historyLoaded = !!(state.loadedConversationIds && (state.loadedConversationIds[conversationId] || state.loadedConversationIds[Number(conversationId)]));if (!tip && !historyLoaded && fallbackLastMessage) {tip = fallbackLastMessage;}const current = idx >= 0 ? state.conversations[idx]?.last_message || null : null;let last = tip;if (!tip) {// Empty history — never keep a stale sidebar snippet.
       last = null;clearSidebarPreview(conversationId);} else if (current && sameMessageId(current.id, tip.id)) {// Same tip: keep decrypted plaintext if the echo is still locked.
       last = preferPreviewMessage(current, tip);last = applyCachedSidebarPreview(conversationId, last);} else {// Tip changed (delete / new message / clear) — trust messages list.
@@ -8888,7 +9022,7 @@ const actions = {
       conv.last_message_at = last?.created_at || conv.last_message_at;}const list = [...state.conversations];list.splice(idx, 1);list.unshift(conv);state.conversations = list;if (last && last.type !== 'system') {cacheSidebarPreview(conversationId, last);} else if (!last) {clearSidebarPreview(conversationId);}}, _apply_SET_ACTIVE_AT_BOTTOM(val) {const state = this.$state;state.activeAtBottom = !!val;}, _apply_SET_SELECTION_MODE(val) {const state = this.$state;state.selectionMode = val;if (!val) state.selectedIds = [];}, _apply_TOGGLE_SELECT(messageId) {const state = this.$state;state.selectedIds = state.selectedIds.includes(messageId) ? state.selectedIds.filter((id) => id !== messageId) : [...state.selectedIds, messageId];}, _apply_SELECT_ALL(ids) {const state = this.$state;const list = Array.isArray(ids) ? ids.filter((id) => id != null) : [];state.selectionMode = true;state.selectedIds = [...new Set(list)];}, _apply_CLEAR_SELECTION() {const state = this.$state;state.selectedIds = [];state.selectionMode = false;}, _apply_SET_REPLY(message) {const state = this.$state;state.replyTo = message;}, _apply_SET_FORWARD_PICK(payload) {const state = this.$state;state.forwardPick = payload || null;}, _apply_CLEAR_FORWARD_PICK() {const state = this.$state;state.forwardPick = null;}, _apply_SET_PENDING_FORWARD(payload) {const state = this.$state;state.pendingForward = payload || null;}, _apply_CLEAR_PENDING_FORWARD() {const state = this.$state;state.pendingForward = null;}, _apply_SET_PENDING_FORWARD_DROP_AUTHOR(dropAuthor) {const state = this.$state;if (!state.pendingForward) return;state.pendingForward = { ...state.pendingForward, dropAuthor: !!dropAuthor };}, _apply_SET_SETTINGS(settings) {const state = this.$state;const merged = { ...state.settings, ...(settings || {}) };merged.auto_download = normalizeAutoDownload(settings?.auto_download ?? merged.auto_download, merged);merged.auto_play = normalizeAutoPlay(settings?.auto_play ?? merged.auto_play);const priv = merged.auto_download.private || {};merged.auto_download_photos = !!priv.photos;merged.auto_download_videos = !!priv.videos;merged.auto_download_files = !!priv.files;merged.auto_download_voice = !!priv.voice;merged.auto_download_audio = !!priv.audio;state.settings = merged;}, _apply_SET_SYSTEM_CONFIG(cfg) {const state = this.$state;state.systemConfig = cfg || null;const allowed = cfg?.access_allowed !== false && cfg?.enabled !== false;state.accessBlocked = !allowed;state.accessBlockedMessage = !cfg?.enabled ? cfg?.disabled_message || null : cfg?.access_denied_message || cfg?.access_reason || null;}, _apply_SET_BLOCKED(list) {const state = this.$state;state.blockedContacts = list;}, _apply_SET_SYNCED_CONTACTS(payload) {const state = this.$state;state.syncedContacts = { registered: Array.isArray(payload?.registered) ? payload.registered : [], inviteable: Array.isArray(payload?.inviteable) ? payload.inviteable : [], last_synced_at: payload?.last_synced_at || null };}, _apply_SET_SYNCED_CONTACTS_LOADING(v) {const state = this.$state;state.syncedContactsLoading = !!v;}, _apply_SET_PRESENCE_TIMER(id) {const state = this.$state;state.presenceTimer = id;}, _apply_APPLY_PRESENCE({ userId, isOnline, lastSeen, profilePic, coverPic, firstName, lastName, username, bio, mobile, email, isBlocked, isBlockedBetween, showProfileChat }) {const state = this.$state;const uid = Number(userId);if (!Number.isFinite(uid)) return;state.presence = { ...state.presence, [uid]: { ...(state.presence[uid] || {}), ...(isOnline !== undefined ? { is_online: isOnline } : {}), ...(lastSeen !== undefined ? { last_seen: lastSeen } : {}) } };const profilePatch = {};if (isOnline !== undefined) profilePatch.is_online = isOnline;if (lastSeen !== undefined) profilePatch.last_seen = lastSeen;if (profilePic !== undefined) profilePatch.profile_pic = profilePic;if (coverPic !== undefined) profilePatch.cover_pic = coverPic;if (firstName !== undefined) profilePatch.first_name = firstName;if (lastName !== undefined) profilePatch.last_name = lastName;if (username !== undefined) profilePatch.username = username;if (bio !== undefined) profilePatch.bio = bio;if (mobile !== undefined) profilePatch.mobile = mobile;if (email !== undefined) profilePatch.email = email;if (isBlocked !== undefined) profilePatch.is_blocked = isBlocked;if (isBlockedBetween !== undefined) profilePatch.is_blocked_between = isBlockedBetween;if (showProfileChat !== undefined) profilePatch.show_profile_chat = showProfileChat;if (Object.keys(profilePatch).length) {state.liveUserProfiles = { ...state.liveUserProfiles, [uid]: { ...(state.liveUserProfiles[uid] || {}), ...profilePatch } };} // Replace user objects (not mutate-in-place) so avatar/name/privacy bindings refresh.
     const patchUser = (u) => {if (!u || Number(u.id) !== uid) return u;const next = { ...u };if (isOnline !== undefined) next.is_online = isOnline;if (lastSeen !== undefined) next.last_seen = lastSeen;if (profilePic !== undefined) next.profile_pic = profilePic;if (coverPic !== undefined) next.cover_pic = coverPic;if (firstName !== undefined) next.first_name = firstName;if (lastName !== undefined) next.last_name = lastName;if (username !== undefined) next.username = username;if (bio !== undefined) next.bio = bio;if (mobile !== undefined) next.mobile = mobile;if (email !== undefined) next.email = email;if (isBlocked !== undefined) next.is_blocked = isBlocked;if (isBlockedBetween !== undefined) next.is_blocked_between = isBlockedBetween;if (showProfileChat !== undefined) next.show_profile_chat = showProfileChat;return next;};state.conversations = (state.conversations || []).map((c) => {const partner = patchUser(c.partner);const owner = patchUser(c.owner);const users = Array.isArray(c.users) ? c.users.map(patchUser) : c.users;if (partner === c.partner && owner === c.owner && users === c.users) return c;return { ...c, partner, owner, users };});if (state.overlayConversation) {const oc = state.overlayConversation;state.overlayConversation = { ...oc, partner: patchUser(oc.partner), owner: patchUser(oc.owner), users: Array.isArray(oc.users) ? oc.users.map(patchUser) : oc.users };}state.contacts = (state.contacts || []).map((ct) => {if (!ct?.contact_user || Number(ct.contact_user.id) !== uid) return ct;return { ...ct, contact_user: patchUser(ct.contact_user) };});if (state.syncedContacts?.registered?.length) {let syncedChanged = false;const registered = state.syncedContacts.registered.map((row) => {if (!row?.user || Number(row.user.id) !== uid) return row;syncedChanged = true;return { ...row, user: patchUser(row.user) };});if (syncedChanged) {state.syncedContacts = { ...state.syncedContacts, registered };}}const msgs = { ...(state.messages || {}) };Object.keys(msgs).forEach((cid) => {msgs[cid] = (msgs[cid] || []).map((m) => {const user = patchUser(m.user);const forwarded_from = patchUser(m.forwarded_from);if (user === m.user && forwarded_from === m.forwarded_from) return m;return { ...m, user, forwarded_from };});});state.messages = msgs;} };const getters = { /** Effective wallpaper for the active chat (per-chat override → global). */effectiveWallpaper: function (state) {const cid = state.activeConversationId;if (cid != null && cid !== 'draft') {const key = String(cid);if (Object.prototype.hasOwnProperty.call(state.conversationWallpapers, key)) {const override = state.conversationWallpapers[key];if (override) return override;}}return state.wallpaper;}, activeConversation: function (state) {if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.draftConversation;}if (state.overlayConversation && Number(state.activeConversationId) === Number(state.overlayConversation.id)) {return state.overlayConversation;}return state.conversations.find((c) => Number(c.id) === Number(state.activeConversationId)) || null;}, activeMessages: function (state) {// Draft chats keep a local message list so first sends paint instantly.
     if (state.draftConversation && state.activeConversationId === state.draftConversation.id) {return state.messages.draft || state.messages[state.activeConversationId] || [];}const aid = state.activeConversationId;if (aid == null) return [];if (state.messages[aid]) return state.messages[aid];const key = Object.keys(state.messages || {}).find((k) => Number(k) === Number(aid));return key != null ? state.messages[key] : [];}, /** Conversations visible in the sidebar (no drafts/previews/empty privates). */sidebarConversations: function (state) {const list = (state.conversations || []).filter((c) => {if (!c || c.id === 'draft') return false;if (c.is_preview) return false;if (c.type === 'private' && !c.last_message && !c.last_message_at) return false;return true;}); // Always newest-activity first so last message / sort stay live.
-    return list.slice().sort((a, b) => {const ta = Date.parse(a.last_message_at || a.last_message?.created_at || '') || 0;const tb = Date.parse(b.last_message_at || b.last_message?.created_at || '') || 0;if (tb !== ta) return tb - ta;return Number(b.id || 0) - Number(a.id || 0);
+    return list.slice().sort((a, b) => {const pa = a?.pivot?.pinned_at ? Date.parse(a.pivot.pinned_at) || 1 : 0;const pb = b?.pivot?.pinned_at ? Date.parse(b.pivot.pinned_at) || 1 : 0;if (Boolean(pb) !== Boolean(pa)) return pb ? 1 : -1;if (pa && pb && pb !== pa) return pb - pa;const ta = Date.parse(a.last_message_at || a.last_message?.created_at || '') || 0;const tb = Date.parse(b.last_message_at || b.last_message?.created_at || '') || 0;if (tb !== ta) return tb - ta;return Number(b.id || 0) - Number(a.id || 0);
       });
   },
   activePinnedMessages: function (state) {return state.pinnedMessages[state.activeConversationId] || [];},

@@ -730,7 +730,12 @@
             {{ $t('messenger.chatLockedNowStaff') }}
           </div>
           <!-- Reply bar -->
-          <div v-if="replyTo && !editingMessage && !pendingForward" class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5">
+          <div
+            v-if="replyTo && !editingMessage && !pendingForward"
+            class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5"
+            @pointerdown.prevent
+            @mousedown.prevent
+          >
             <ReplyQuotePreview
               class="min-w-0 flex-1"
               :message="replyTo"
@@ -739,7 +744,7 @@
               :embedded="false"
               :me-id="meId"
             />
-            <button @click="cancelReply"
+            <button @click.stop="cancelReply"
               class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
               <SolarIcon name="close" class="w-4 h-4" />
             </button>
@@ -3047,7 +3052,11 @@ export default {
     },
     'msgMenu.visible'(open) {
       // Opening the menu must never re-focus (that pops the soft keyboard).
-      if (!open) this.scheduleComposerFocus({ openKeyboard: false });
+      if (!open) {
+        const keepKeyboard = !!this._preserveOpenKeyboardOnMenuClose;
+        this._preserveOpenKeyboardOnMenuClose = false;
+        this.scheduleComposerFocus({ openKeyboard: keepKeyboard });
+      }
     },
     'attachSheet.open'(open) {
       if (!open) this.scheduleComposerFocus({ openKeyboard: false });
@@ -5502,10 +5511,12 @@ export default {
       });
     },
     onReply(message) {
+      this._preserveOpenKeyboardOnMenuClose = true;
       this.messengerStore.clearSelection();
       this.editingMessage = null;
       this.messengerStore.clearPendingForward();
       this.messengerStore.setReply(message);
+      this.focusInput(true);
       this.$nextTick(() => this.scheduleComposerFocus({ openKeyboard: true }));
     },
     cancelReply() {

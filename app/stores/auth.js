@@ -144,6 +144,18 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout() {
+    if (import.meta.client) {
+      try {
+        const [{ unsubscribeWebPush }, { deletePushSubscription }] = await Promise.all([
+          import('@/utils/messengerNotifications'),
+          import('@/services/messenger'),
+        ])
+        await Promise.race([
+          unsubscribeWebPush({ deleteSubscription: deletePushSubscription }),
+          new Promise((resolve) => setTimeout(resolve, 1200)),
+        ])
+      } catch (e) { /* noop */ }
+    }
     try {
       await AuthService.logout()
     } catch (error) {

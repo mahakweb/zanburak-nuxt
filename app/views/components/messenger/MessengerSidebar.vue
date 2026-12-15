@@ -12,16 +12,106 @@
       class="messenger-list-header flex items-center gap-1.5 h-14 border-b border-black/[0.05] dark:border-white/5 flex-shrink-0 relative z-40"
       :class="compact ? 'justify-center px-0' : 'px-2'"
     >
+      <template v-if="convSelectionMode && !compact">
+        <button
+          type="button"
+          class="p-2 -ms-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition flex-shrink-0"
+          :title="$t('messenger.cancel')"
+          :aria-label="$t('messenger.cancel')"
+          @click="clearConvSelection"
+        >
+          <SolarIcon name="close" class="w-5 h-5" />
+        </button>
+
+        <div class="flex-1 min-w-0 px-1 text-[17px] font-bold text-gray-900 dark:text-gray-100 tabular-nums truncate">
+          {{ selectedConvIds.length }}
+        </div>
+
+        <div class="flex items-center gap-0.5 flex-shrink-0">
+          <button
+            type="button"
+            class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90"
+            :title="allSelectedPinned ? $t('messenger.unpin') : $t('messenger.pin')"
+            :aria-label="allSelectedPinned ? $t('messenger.unpin') : $t('messenger.pin')"
+            @click="batchPinSelected"
+          >
+            <SolarIcon :name="allSelectedPinned ? 'unpin' : 'pin'" class="w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90"
+            :title="allSelectedMuted ? $t('messenger.unmute') : $t('messenger.mute')"
+            :aria-label="allSelectedMuted ? $t('messenger.unmute') : $t('messenger.mute')"
+            @click="batchMuteSelected"
+          >
+            <SolarIcon :name="allSelectedMuted ? 'bell' : 'bellOff'" class="w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 hover:text-rose-500 dark:hover:text-rose-400 transition active:scale-90"
+            :title="$t('messenger.delete')"
+            :aria-label="$t('messenger.delete')"
+            @click="batchDeleteSelected"
+          >
+            <SolarIcon name="trash" class="w-5 h-5" />
+          </button>
+
+          <div ref="selectionMenuWrap" class="relative flex-shrink-0">
+            <button
+              type="button"
+              class="p-2 -me-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90"
+              :title="$t('messenger.more')"
+              :aria-label="$t('messenger.more')"
+              :aria-expanded="selectionMenuOpen ? 'true' : 'false'"
+              @click.stop="selectionMenuOpen = !selectionMenuOpen"
+            >
+              <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
+            </button>
+
+            <transition name="tg-pop">
+              <div
+                v-if="selectionMenuOpen"
+                class="messenger-header-menu"
+                role="menu"
+                @click.stop
+              >
+                <button
+                  type="button"
+                  class="messenger-header-menu__item"
+                  role="menuitem"
+                  @click="batchArchiveSelected"
+                >
+                  <SolarIcon name="archive" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300" />
+                  <span>{{ allSelectedArchived ? $t('messenger.unarchiveChat') : $t('messenger.archiveChat') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="messenger-header-menu__item"
+                  role="menuitem"
+                  @click="batchToggleReadSelected"
+                >
+                  <SolarIcon :name="anySelectedUnread ? 'doubleCheck' : 'check'" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300" />
+                  <span>{{ anySelectedUnread ? $t('messenger.markRead') : $t('messenger.markUnread') }}</span>
+                </button>
+              </div>
+            </transition>
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
       <button
         ref="menuBtn"
         type="button"
-        @click="searchExpanded ? collapseSearch() : toggleAccountMenu()"
+        @click="searchExpanded ? collapseSearch() : (showArchived ? closeArchivedView() : toggleAccountMenu())"
         class="p-2 -ms-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition flex-shrink-0"
-        :title="searchExpanded ? $t('messenger.back') : $t('messenger.menu')"
-        :aria-label="searchExpanded ? $t('messenger.back') : $t('messenger.menu')"
+        :title="(searchExpanded || showArchived) ? $t('messenger.back') : $t('messenger.menu')"
+        :aria-label="(searchExpanded || showArchived) ? $t('messenger.back') : $t('messenger.menu')"
       >
         <SolarIcon
-          v-if="searchExpanded"
+          v-if="searchExpanded || showArchived"
           name="back"
           class="w-5 h-5 rtl:rotate-180"
         />
@@ -33,12 +123,18 @@
       </button>
 
       <div v-if="!compact" class="messenger-header-main flex-1 min-w-0 relative h-10 flex items-center">
-        <!-- Brand / connection status (hidden while search expanded) -->
+        <!-- Brand / connection status / archived title (hidden while search expanded) -->
         <div
           class="messenger-header-title-slot absolute inset-y-0 start-0 end-10 flex items-center pe-2"
           :class="{ 'is-hidden': searchExpanded }"
         >
-          <transition name="conn-title" mode="out-in">
+          <div
+            v-if="showArchived"
+            class="text-[16px] font-bold text-gray-900 dark:text-gray-100 truncate"
+          >
+            {{ $t('messenger.archivedChats') }}
+          </div>
+          <transition v-else name="conn-title" mode="out-in">
             <div
               v-if="showConnectionStatus"
               key="status"
@@ -140,7 +236,7 @@
       </div>
 
       <button
-        v-if="appLockEnabled && !searchExpanded && !compact"
+        v-if="appLockEnabled && !searchExpanded && !compact && !showArchived"
         type="button"
         class="p-2 -me-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90 flex-shrink-0"
         :title="$t('messenger.lockNow')"
@@ -150,7 +246,7 @@
         <SolarIcon :name="appLocked ? 'lockBold' : 'lockUnlockedBold'" class="w-5 h-5" />
       </button>
 
-      <div v-if="!searchExpanded && !compact" ref="headerMenuWrap" class="relative flex-shrink-0">
+      <div v-if="!searchExpanded && !compact && !showArchived" ref="headerMenuWrap" class="relative flex-shrink-0">
         <button
           type="button"
           class="p-2 -me-0.5 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-gray-300 transition active:scale-90"
@@ -190,6 +286,16 @@
               <span>{{ $t('messenger.newGroup') }}</span>
             </button>
             <button
+              v-if="canUseCalls"
+              type="button"
+              class="messenger-header-menu__item"
+              role="menuitem"
+              @click="openCallsFromHeader"
+            >
+              <SolarIcon name="phone" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300 flex-shrink-0" />
+              <span>{{ $t('messenger.calls') }}</span>
+            </button>
+            <button
               type="button"
               class="messenger-header-menu__item"
               role="menuitem"
@@ -210,6 +316,7 @@
           </div>
         </transition>
       </div>
+      </template>
     </div>
 
     <!-- Voice/music mini player docks here so conversation tiles sit below it. -->
@@ -274,30 +381,93 @@
           </div>
           <div v-else class="conv-list">
             <button
-              v-for="(c, idx) in conversations"
-              :key="c.id"
-              :data-conv-id="c.id"
+              v-if="!compact && !showArchived && archivedConversations.length > 0"
               type="button"
-              @click="onConvClick(c)"
-              @contextmenu.prevent="openConvMenu($event, c)"
-              @touchstart.passive="lpStart($event, c)"
-              @touchend="lpEnd"
-              @touchmove.passive="lpMove"
-              :class="[
-                'conv-row',
-                activeId === c.id ? 'is-active' : '',
-                idx < conversations.length - 1 ? 'has-divider' : '',
-                c.unread_count > 0 ? 'has-unread' : '',
-              ]"
-              :title="compact ? convName(c) : undefined"
+              class="conv-row has-divider"
+              @click="showArchived = true"
             >
+              <div class="w-11 h-11 rounded-full bg-gradient-to-br from-[#6f7f91] to-[#526274] dark:from-[#566678] dark:to-[#3f4d5c] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <SolarIcon name="archiveBold" class="w-5 h-5" />
+              </div>
+              <div class="conv-row-body flex-1 min-w-0">
+                <div class="conv-row-top">
+                  <span class="conv-row-name">{{ $t("messenger.archivedChats") }}</span>
+                </div>
+                <div class="conv-row-bottom">
+                  <span class="conv-row-preview text-gray-500 dark:text-gray-400 truncate">{{ archivedPreviewText }}</span>
+                  <span class="conv-archive-bubble shrink-0" aria-hidden="true">
+                    <svg class="conv-archive-bubble-bg" viewBox="0 0 28 22" fill="none">
+                      <path
+                        d="M14 1C7.373 1 2 5.477 2 11c0 2.345.973 4.502 2.603 6.208-.39 1.656-1.366 3.01-2.323 3.74a.45.45 0 0 0 .282.804c2.12-.026 4.027-.704 5.36-1.564C9.73 20.713 11.8 21 14 21c6.627 0 12-4.477 12-10S20.627 1 14 1Z"
+                        fill="currentColor"
+                      />
+                    </svg>
+                    <span class="conv-archive-bubble-count">{{ archivedConversations.length }}</span>
+                  </span>
+                </div>
+              </div>
+            </button>
+
+            <div
+              v-for="(c, idx) in visibleConversations"
+              :key="c.id"
+              class="conv-swipe-wrap"
+            >
+              <div
+                v-if="swipeDrag.id === c.id && swipeDrag.distance > 0"
+                class="conv-swipe-strip"
+                :style="{ width: Math.abs(swipeDrag.offset) + 'px', backgroundColor: swipeActionMeta(c).bg }"
+              >
+                <div
+                  class="flex flex-col items-center justify-center gap-0.5 text-white px-2 transition-transform duration-150"
+                  :class="swipeDrag.committed ? 'scale-110' : 'scale-95 opacity-90'"
+                >
+                  <SolarIcon :name="swipeActionMeta(c).icon" class="w-5 h-5 shrink-0" />
+                  <span v-if="swipeDrag.distance >= 52" class="text-[10.5px] font-bold whitespace-nowrap">
+                    {{ swipeActionMeta(c).label }}
+                  </span>
+                </div>
+              </div>
+              <button
+                :data-conv-id="c.id"
+                type="button"
+                draggable="false"
+                @click="onConvClick(c)"
+                @contextmenu.prevent="openConvMenu($event, c)"
+                @touchstart.passive="lpStart($event, c)"
+                @touchend="lpEnd"
+                @touchmove.passive="lpMove"
+                @pointerdown="onSwipePointerDown($event, c)"
+                @pointermove="onSwipePointerMove($event, c)"
+                @pointerup="onSwipePointerUp($event, c)"
+                @pointercancel="onSwipePointerCancel"
+                :style="swipeRowStyle(c.id)"
+                :class="[
+                  'conv-row',
+                  swipeDrag.id === c.id && swipeDrag.distance > 0 ? 'is-swiping' : '',
+                  activeId === c.id ? 'is-active' : '',
+                  isConvSelected(c) ? 'is-selected' : '',
+                  idx < visibleConversations.length - 1 ? 'has-divider' : '',
+                  c.unread_count > 0 ? 'has-unread' : '',
+                ]"
+                :title="compact ? convName(c) : undefined"
+              >
               <div class="conv-avatar-wrap">
                 <MessengerAvatar
                   :user="convUser(c)"
                   size="md"
                   :saved="isSaved(c)"
-                  :online="showOnline(c)"
+                  :online="!isConvSelected(c) && showOnline(c)"
                 />
+                <transition name="tg-pop">
+                  <span
+                    v-if="isConvSelected(c)"
+                    class="conv-select-badge"
+                    aria-hidden="true"
+                  >
+                    <SolarIcon name="checkBold" class="w-3 h-3" />
+                  </span>
+                </transition>
                 <span
                   v-if="compact && c.unread_count > 0"
                   class="conv-compact-badge"
@@ -412,16 +582,30 @@
                       </span>
                     </template>
                   </span>
-                  <span
-                    v-if="c.unread_count > 0"
-                    class="conv-row-badge"
-                    :class="{ 'is-muted': isMuted(c) }"
-                  >
-                    {{ unreadLabel(c.unread_count) }}
-                  </span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <SolarIcon
+                      v-if="isPinned(c)"
+                      name="pinBold"
+                      class="conv-row-pin"
+                    />
+                    <span
+                      v-if="c.unread_count > 0"
+                      class="conv-row-badge"
+                      :class="{ 'is-muted': isMuted(c) }"
+                    >
+                      {{ unreadLabel(c.unread_count) }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </button>
+            </div>
+            <div
+              v-if="showArchived && !archivedConversations.length"
+              class="px-4 py-10 text-center text-[12.5px] text-gray-400"
+            >
+              {{ $t("messenger.archivedEmpty") }}
+            </div>
           </div>
           <MessengerSkeleton
             v-if="convLoadingMore"
@@ -752,6 +936,7 @@
         @open-saved="onMenuOpenSaved"
         @community-created="(c) => $emit('community-created', c)"
         @select-conversation="onMenuSelectConversation"
+        @open-message="onMenuOpenMessage"
         @open-community-info="onMenuOpenCommunityInfo"
         @open-join-preview="(p) => $emit('open-join-preview', p)"
         @exit="$emit('exit')"
@@ -788,6 +973,7 @@
       :x="convMenu.x"
       :y="convMenu.y"
       :items="convMenuItems"
+      icon-set="solar"
       @select="onConvMenuSelect"
       @close="convMenu.visible = false"
     />
@@ -797,6 +983,7 @@
       :x="entityMenu.x"
       :y="entityMenu.y"
       :items="entityMenuItems"
+      icon-set="solar"
       @select="onEntityMenuSelect"
       @close="entityMenu.visible = false"
     />
@@ -826,6 +1013,7 @@ import { stripFormatMarkers } from "./messageFormat";
 import { splitHighlight } from "./textHelpers";
 import { isAnimationMessage, isStickerMessage } from "./stickerGifLibrary";
 import { shapeUiDigits } from "./appearance";
+import { readChatSwipeAction, evaluateStartToEndSwipe } from "./chatSwipeSettings";
 import {
   SEARCH_MIN_CHARS,
   meetsSearchMin,
@@ -900,7 +1088,16 @@ export default {
     "exit",
     "request-logout",
     "mark-read",
+    "mark-unread",
     "mute",
+    "archive",
+    "pin",
+    "batch-pin",
+    "batch-mute",
+    "batch-archive",
+    "batch-mark-read",
+    "batch-mark-unread",
+    "batch-delete-conversations",
     "clear-conversation",
     "delete-conversation",
     "add-contact",
@@ -934,6 +1131,8 @@ export default {
       searchTimer: null,
       recentSearches: readRecents(),
       convMenu: { visible: false, x: 0, y: 0, conv: null },
+      selectedConvIds: [],
+      selectionMenuOpen: false,
       accountMenuOpen: false,
       accountMenuAnchor: null,
       headerMenuOpen: false,
@@ -952,6 +1151,21 @@ export default {
       onboardingSkipped: isContactOnboardingSkipped(),
       syncedContactsReady: false,
       retryingConnection: false,
+      showArchived: false,
+      archivedQuery: "",
+      chatSwipeAction: readChatSwipeAction(),
+      swipeSuppressClickUntil: 0,
+      swipeDrag: {
+        id: null,
+        conv: null,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        offset: 0,
+        distance: 0,
+        committed: false,
+        axis: null,
+      },
     };
   },
   computed: {
@@ -962,6 +1176,47 @@ export default {
     ]),
     syncedRegistered() {
       return this.syncedContacts?.registered || [];
+    },
+    archivedConversations() {
+      return this.sortConversationsList(
+        (this.conversations || []).filter((c) => !this.isSaved(c) && !!(c?.pivot?.archived_at)),
+      );
+    },
+    visibleConversations() {
+      if (this.showArchived && !this.compact) {
+        return this.archivedConversations;
+      }
+      return this.sortConversationsList(
+        (this.conversations || []).filter((c) => !(c?.pivot?.archived_at)),
+      );
+    },
+    convSelectionMode() {
+      return this.selectedConvIds.length > 0;
+    },
+    selectedConvs() {
+      const idSet = new Set(this.selectedConvIds.map((id) => Number(id)));
+      return (this.conversations || []).filter(
+        (c) => this.isConvSelectable(c) && idSet.has(Number(c.id)),
+      );
+    },
+    allSelectedPinned() {
+      return this.selectedConvs.length > 0 && this.selectedConvs.every((c) => this.isPinned(c));
+    },
+    allSelectedMuted() {
+      return this.selectedConvs.length > 0 && this.selectedConvs.every((c) => this.isMuted(c));
+    },
+    allSelectedArchived() {
+      return this.selectedConvs.length > 0 && this.selectedConvs.every((c) => !!(c?.pivot?.archived_at));
+    },
+    anySelectedUnread() {
+      return this.selectedConvs.some((c) => Number(c?.unread_count || 0) > 0);
+    },
+    archivedPreviewText() {
+      return this.archivedConversations
+        .slice(0, 3)
+        .map((c) => this.convName(c))
+        .filter(Boolean)
+        .join("، ");
     },
     hasImported() {
       return hasImportedContacts(this.syncedContacts);
@@ -1062,10 +1317,15 @@ export default {
     canCreateChannels() {
       return this.messengerStore.systemConfig?.features?.channels !== false;
     },
+    canUseCalls() {
+      const calls = this.messengerStore.systemConfig?.calls;
+      return !!(calls?.audio_allowed || calls?.video_allowed);
+    },
     convMatches() {
       const q = this.query.trim().toLowerCase();
       if (!q) return [];
-      return this.conversations.filter((c) =>
+      const source = this.showArchived ? this.archivedConversations : this.conversations;
+      return source.filter((c) =>
         this.convName(c).toLowerCase().includes(q),
       );
     },
@@ -1073,12 +1333,19 @@ export default {
       const c = this.convMenu.conv;
       if (!c) return [];
       const items = [
-        { label: this.$t("messenger.open"), icon: "open", value: "open" },
+        { label: this.$t("messenger.open"), icon: "arrowRight", value: "open" },
       ];
+      if (this.isConvSelectable(c)) {
+        items.push({
+          label: this.$t("messenger.select"),
+          icon: "select",
+          value: "select",
+        });
+      }
       if (c.unread_count > 0) {
         items.push({
           label: this.$t("messenger.markRead"),
-          icon: "check",
+          icon: "doubleCheck",
           value: "mark-read",
         });
       }
@@ -1088,6 +1355,14 @@ export default {
         icon: muted ? "bell" : "bellOff",
         value: "mute",
       });
+      if (!this.isSaved(c)) {
+        const archived = !!(c.pivot && c.pivot.archived_at);
+        items.push({
+          label: archived ? this.$t("messenger.unarchiveChat") : this.$t("messenger.archiveChat"),
+          icon: "archive",
+          value: "archive",
+        });
+      }
       items.push({ divider: true });
       if (canClearConversationHistory(c, this.meId)) {
         items.push({
@@ -1167,6 +1442,7 @@ export default {
   beforeUnmount() {
     this.lpClear();
     document.removeEventListener("pointerdown", this.onDocPointerDown, true);
+    window.removeEventListener("messenger-swipe-setting-changed", this.onSwipeSettingChanged);
     document.documentElement.removeEventListener(
       "onChangeTheme",
       this.syncThemeDark,
@@ -1175,6 +1451,7 @@ export default {
   },
   mounted() {
     document.addEventListener("pointerdown", this.onDocPointerDown, true);
+    window.addEventListener("messenger-swipe-setting-changed", this.onSwipeSettingChanged);
     document.documentElement.addEventListener(
       "onChangeTheme",
       this.syncThemeDark,
@@ -1258,10 +1535,20 @@ export default {
         !this.headerMenuOpen &&
         !this.accountMenuOpen &&
         !this.convMenu.visible &&
-        !this.entityMenu.visible
+        !this.entityMenu.visible &&
+        !this.selectionMenuOpen &&
+        !this.convSelectionMode
       );
     },
     handleBack() {
+      if (this.selectionMenuOpen) {
+        this.selectionMenuOpen = false;
+        return true;
+      }
+      if (this.convSelectionMode) {
+        this.clearConvSelection();
+        return true;
+      }
       if (this.headerMenuOpen) {
         this.headerMenuOpen = false;
         return true;
@@ -1296,7 +1583,14 @@ export default {
         this.collapseSearch();
         return true;
       }
+      if (this.showArchived) {
+        this.closeArchivedView();
+        return true;
+      }
       return false;
+    },
+    closeArchivedView() {
+      this.showArchived = false;
     },
     // -------- Panels --------
     expandSearch() {
@@ -1327,9 +1621,17 @@ export default {
       this.searchingMessages = false;
     },
     onSidebarPointerDown(e) {
+      const target = e.target;
+      if (
+        this.selectionMenuOpen &&
+        this.$refs.selectionMenuWrap &&
+        target instanceof Node &&
+        !this.$refs.selectionMenuWrap.contains(target)
+      ) {
+        this.selectionMenuOpen = false;
+      }
       if (!this.searchExpanded) return;
       const header = this.$refs.listHeader;
-      const target = e.target;
       if (!(target instanceof Node)) return;
       // Clicks inside the header (input / clear / back) stay in search.
       if (header && header.contains(target)) return;
@@ -1392,6 +1694,16 @@ export default {
       this.headerMenuOpen = false;
       this.$emit("open-saved");
     },
+    openCallsFromHeader() {
+      if (!this.canUseCalls) return;
+      this.headerMenuOpen = false;
+      this.panel = "menu";
+      this.$nextTick(() => {
+        const mp = this.$refs.menuPanel;
+        if (mp && typeof mp.openCalls === "function") mp.openCalls("close");
+        else if (mp && typeof mp.go === "function") mp.go("calls");
+      });
+    },
     toggleThemeFromHeader() {
       this.applyTheme(this.themeDark ? "light" : "dark");
     },
@@ -1419,6 +1731,11 @@ export default {
     onMenuSelectConversation(c) {
       if (!c) return;
       this.$emit("select", c);
+      this.closeMenu();
+    },
+    onMenuOpenMessage(payload) {
+      if (!payload?.conversation) return;
+      this.$emit("open-message", payload);
       this.closeMenu();
     },
     onMenuOpenCommunityInfo(c) {
@@ -1803,30 +2120,40 @@ export default {
       this.searchingMessages = true;
       this.searchTimer = setTimeout(async () => {
         const t = (k) => this.$t(k);
+        const scopedConvs = this.showArchived ? this.archivedConversations : this.conversations;
+        const scopedIds = new Set((scopedConvs || []).map((c) => Number(c.id)));
         const localHits = searchCachedMessages({
           messagesByConv: this.messages,
-          conversations: this.conversations,
+          conversations: scopedConvs,
           query: q,
           limit: 40,
           t,
         });
         try {
-          const [users, communities, messagesRes] = await Promise.all([
-            searchUsers(q, 15).catch(() => []),
-            searchCommunities(q.replace(/^@/, '')).catch(() => []),
-            searchAllMessages({ q }).catch(() => ({ data: [] })),
-          ]);
-          this.globalResults = users || [];
-          const existingIds = new Set((this.conversations || []).map((c) => Number(c.id)));
-          this.communityResults = (Array.isArray(communities) ? communities : []).filter((c) => c?.id && !existingIds.has(Number(c.id)));
-          const serverHits = Array.isArray(messagesRes?.data)
-            ? messagesRes.data
-            : [];
-          this.messageResults = mergeMessageSearchHits(localHits, serverHits, 40);
+          if (this.showArchived) {
+            const messagesRes = await searchAllMessages({ q }).catch(() => ({ data: [] }));
+            this.globalResults = [];
+            this.communityResults = [];
+            const serverHits = (Array.isArray(messagesRes?.data) ? messagesRes.data : [])
+              .filter((m) => scopedIds.has(Number(m?.conversation_id)));
+            this.messageResults = mergeMessageSearchHits(localHits, serverHits, 40);
+          } else {
+            const [users, communities, messagesRes] = await Promise.all([
+              searchUsers(q, 15).catch(() => []),
+              searchCommunities(q.replace(/^@/, '')).catch(() => []),
+              searchAllMessages({ q }).catch(() => ({ data: [] })),
+            ]);
+            this.globalResults = users || [];
+            const existingIds = new Set((this.conversations || []).map((c) => Number(c.id)));
+            this.communityResults = (Array.isArray(communities) ? communities : []).filter((c) => c?.id && !existingIds.has(Number(c.id)));
+            const serverHits = Array.isArray(messagesRes?.data)
+              ? messagesRes.data
+              : [];
+            this.messageResults = mergeMessageSearchHits(localHits, serverHits, 40);
+          }
         } catch (e) {
           this.globalResults = [];
-        this.communityResults = [];
-        this.messageResults = [];
+          this.communityResults = [];
           this.messageResults = localHits;
         } finally {
           this.searching = false;
@@ -1980,12 +2307,230 @@ export default {
         conv: c,
       };
     },
+    isPinned(c) {
+      return !this.isSaved(c) && !!(c?.pivot?.pinned_at);
+    },
+    sortConversationsList(list) {
+      return (list || []).slice().sort((a, b) => {
+        const pa = !this.isSaved(a) && a?.pivot?.pinned_at ? Date.parse(a.pivot.pinned_at) || 1 : 0;
+        const pb = !this.isSaved(b) && b?.pivot?.pinned_at ? Date.parse(b.pivot.pinned_at) || 1 : 0;
+        if (Boolean(pb) !== Boolean(pa)) return pb ? 1 : -1;
+        if (pa && pb && pb !== pa) return pb - pa;
+        const ta = Date.parse(a?.last_message_at || a?.last_message?.created_at || "") || 0;
+        const tb = Date.parse(b?.last_message_at || b?.last_message?.created_at || "") || 0;
+        if (tb !== ta) return tb - ta;
+        return Number(b?.id || 0) - Number(a?.id || 0);
+      });
+    },
+    isConvSelectable(c) {
+      return !!c && !this.isSaved(c);
+    },
+    isConvSelected(c) {
+      if (!this.isConvSelectable(c)) return false;
+      return this.selectedConvIds.some((id) => Number(id) === Number(c.id));
+    },
+    toggleConvSelection(c) {
+      if (!this.isConvSelectable(c)) return;
+      const id = Number(c.id);
+      const exists = this.selectedConvIds.some((x) => Number(x) === id);
+      if (exists) {
+        this.selectedConvIds = this.selectedConvIds.filter((x) => Number(x) !== id);
+        if (!this.selectedConvIds.length) this.selectionMenuOpen = false;
+      } else {
+        this.selectedConvIds = [...this.selectedConvIds, id];
+      }
+    },
+    clearConvSelection() {
+      this.selectedConvIds = [];
+      this.selectionMenuOpen = false;
+    },
+    batchPinSelected() {
+      const ids = this.selectedConvs.map((c) => c.id);
+      if (!ids.length) return;
+      this.$emit("batch-pin", { ids, pinned: !this.allSelectedPinned });
+      this.clearConvSelection();
+    },
+    batchMuteSelected() {
+      const ids = this.selectedConvs.map((c) => c.id);
+      if (!ids.length) return;
+      this.$emit("batch-mute", { ids, mute: !this.allSelectedMuted });
+      this.clearConvSelection();
+    },
+    batchArchiveSelected() {
+      const ids = this.selectedConvs.map((c) => c.id);
+      this.selectionMenuOpen = false;
+      if (!ids.length) return;
+      this.$emit("batch-archive", { ids, archived: !this.allSelectedArchived });
+      this.clearConvSelection();
+    },
+    batchToggleReadSelected() {
+      const ids = this.selectedConvs.map((c) => c.id);
+      this.selectionMenuOpen = false;
+      if (!ids.length) return;
+      if (this.anySelectedUnread) this.$emit("batch-mark-read", ids);
+      else this.$emit("batch-mark-unread", ids);
+      this.clearConvSelection();
+    },
+    batchDeleteSelected() {
+      const ids = this.selectedConvs.map((c) => c.id);
+      this.selectionMenuOpen = false;
+      if (!ids.length) return;
+      this.$emit("batch-delete-conversations", ids);
+    },
     onConvClick(c) {
+      if (Date.now() < this.swipeSuppressClickUntil) return;
       if (this.lpSuppressClick) {
         this.lpSuppressClick = false;
         return;
       }
+      if (this.convSelectionMode) {
+        this.toggleConvSelection(c);
+        return;
+      }
       this.$emit("select", c);
+    },
+    onSwipeSettingChanged(e) {
+      this.chatSwipeAction = e?.detail || readChatSwipeAction();
+    },
+    isRtlDir() {
+      if (typeof window !== "undefined" && this.$el) {
+        try {
+          const dir = window.getComputedStyle(this.$el).direction;
+          if (dir) return dir.toLowerCase() === "rtl";
+        } catch (e) { /* noop */ }
+      }
+      if (typeof document === "undefined") return true;
+      return (document.documentElement.dir || "rtl").toLowerCase() === "rtl";
+    },
+    swipeActionMeta(c) {
+      const action = this.chatSwipeAction || "archive";
+      if (action === "delete") {
+        return { bg: "#ef4444", icon: "trashBold", label: this.$t("messenger.swipeDelete") };
+      }
+      if (action === "mute") {
+        const muted = !!(c?.pivot?.muted_at);
+        return {
+          bg: "#f59e0b",
+          icon: muted ? "bellBold" : "bellOffBold",
+          label: muted ? this.$t("messenger.unmute") : this.$t("messenger.mute"),
+        };
+      }
+      if (action === "read") {
+        return { bg: "#10b981", icon: "check", label: this.$t("messenger.swipeRead") };
+      }
+      const archived = !!(c?.pivot?.archived_at);
+      return {
+        bg: archived ? "#64748b" : "#3b82f6",
+        icon: "archiveBold",
+        label: archived ? this.$t("messenger.swipeUnarchive") : this.$t("messenger.swipeArchive"),
+      };
+    },
+    swipeRowStyle(convId) {
+      if (this.swipeDrag.id === convId && this.swipeDrag.offset !== 0) {
+        return {
+          transform: `translate3d(${this.swipeDrag.offset}px, 0, 0)`,
+          transition: "none",
+        };
+      }
+      return {
+        transform: "translate3d(0, 0, 0)",
+        transition: "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)",
+      };
+    },
+    onSwipePointerDown(e, c) {
+      if (this.compact || this.convSelectionMode || this.chatSwipeAction === "none" || this.isSaved(c)) return;
+      if (e.button != null && e.button !== 0) return;
+      this.swipeDrag = {
+        id: c.id,
+        conv: c,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        offset: 0,
+        distance: 0,
+        committed: false,
+        axis: null,
+      };
+    },
+    onSwipePointerMove(e, c) {
+      if (this.swipeDrag.id !== c.id || this.swipeDrag.pointerId !== e.pointerId) return;
+      const rawDx = e.clientX - this.swipeDrag.startX;
+      const rawDy = e.clientY - this.swipeDrag.startY;
+      if (!this.swipeDrag.axis) {
+        if (Math.abs(rawDx) > 8 && Math.abs(rawDx) > Math.abs(rawDy)) {
+          this.swipeDrag.axis = "x";
+          this.lpClear();
+          try {
+            e.currentTarget?.setPointerCapture?.(e.pointerId);
+          } catch (err) { /* noop */ }
+        } else if (Math.abs(rawDy) > 10) {
+          this.swipeDrag.axis = "y";
+          return;
+        } else {
+          return;
+        }
+      }
+      if (this.swipeDrag.axis !== "x") return;
+      if (e.cancelable) e.preventDefault();
+      const res = evaluateStartToEndSwipe(rawDx, { isRtl: this.isRtlDir() });
+      this.swipeDrag.offset = res.offset;
+      this.swipeDrag.distance = res.distance;
+      this.swipeDrag.committed = res.committed;
+    },
+    onSwipePointerUp(e, c) {
+      if (this.swipeDrag.id !== c.id) return;
+      const { committed, distance, conv } = this.swipeDrag;
+      try {
+        e.currentTarget?.releasePointerCapture?.(e.pointerId);
+      } catch (err) { /* noop */ }
+      this.swipeDrag = {
+        id: null,
+        conv: null,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        offset: 0,
+        distance: 0,
+        committed: false,
+        axis: null,
+      };
+      if (distance > 10) {
+        this.swipeSuppressClickUntil = Date.now() + 280;
+      }
+      if (committed) {
+        this.runSwipeAction(conv || c);
+      }
+    },
+    onSwipePointerCancel() {
+      const { committed, conv } = this.swipeDrag;
+      this.swipeDrag = {
+        id: null,
+        conv: null,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        offset: 0,
+        distance: 0,
+        committed: false,
+        axis: null,
+      };
+      if (committed && conv) {
+        this.swipeSuppressClickUntil = Date.now() + 280;
+        this.runSwipeAction(conv);
+      }
+    },
+    runSwipeAction(c) {
+      if (!c) return;
+      const action = this.chatSwipeAction || "archive";
+      if (action === "archive") {
+        this.$emit("archive", c.id);
+      } else if (action === "delete") {
+        if (!this.isSaved(c)) this.$emit("delete-conversation", c.id);
+      } else if (action === "mute") {
+        this.$emit("mute", c.id);
+      } else if (action === "read") {
+        this.$emit("mark-read", c.id);
+      }
     },
     lpStart(event, c) {
       const t = event.touches && event.touches[0];
@@ -2001,7 +2546,11 @@ export default {
             /* noop */
           }
         }
-        this.openConvMenu({ clientX: pos.x, clientY: pos.y }, c);
+        if (this.isConvSelectable(c) && !this.compact) {
+          this.toggleConvSelection(c);
+        } else {
+          this.openConvMenu({ clientX: pos.x, clientY: pos.y }, c);
+        }
         this.lpTimer = null;
         setTimeout(() => {
           this.lpSuppressClick = false;
@@ -2077,10 +2626,18 @@ export default {
       if (item.value === "open") {
         this.$emit("select", c);
         if (this.panel === "search") this.closeSearch();
+      } else if (item.value === "select") {
+        this.toggleConvSelection(c);
+      } else if (item.value === "pin") {
+        this.$emit("pin", c.id);
       } else if (item.value === "mark-read") {
         this.$emit("mark-read", c.id);
+      } else if (item.value === "mark-unread") {
+        this.$emit("mark-unread", c.id);
       } else if (item.value === "mute") {
         this.$emit("mute", c.id);
+      } else if (item.value === "archive") {
+        this.$emit("archive", c.id);
       } else if (item.value === "clear") {
         this.$emit("clear-conversation", c.id);
       } else if (item.value === "delete") {
@@ -2129,9 +2686,67 @@ export default {
   background: transparent;
 }
 
+.conv-swipe-wrap {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+
+.conv-swipe-strip {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.conv-row.is-swiping:not(.is-active) {
+  background: #ffffff;
+}
+
+.dark .conv-row.is-swiping:not(.is-active) {
+  background: #17212b;
+}
+
+.conv-archive-bubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 20px;
+  color: #94a3b8;
+}
+
+.dark .conv-archive-bubble {
+  color: #64748b;
+}
+
+.conv-archive-bubble-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.conv-archive-bubble-count {
+  position: relative;
+  z-index: 1;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+  padding: 0 5px;
+}
+
 .conv-row {
   --conv-divider-inset: 72px;
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2142,7 +2757,7 @@ export default {
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  touch-action: pan-y;
 }
 
 .conv-row.has-divider::after {
@@ -2174,6 +2789,14 @@ export default {
 
 .dark .conv-row:active:not(.is-active) {
   background: rgba(255, 255, 255, 0.06);
+}
+
+.conv-row.is-selected:not(.is-active) {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
+}
+
+.dark .conv-row.is-selected:not(.is-active) {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
 }
 
 .conv-row.is-active {
@@ -2528,6 +3151,39 @@ export default {
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
+}
+
+.conv-select-badge {
+  position: absolute;
+  bottom: -1px;
+  inset-inline-end: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #22c55e;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.dark .conv-select-badge {
+  border-color: #17212b;
+}
+
+.conv-row-pin {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #94a3b8;
+}
+
+.conv-row.is-active .conv-row-pin {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .conv-compact-badge {

@@ -1,7 +1,30 @@
 <template>
   <div class="flex flex-col h-full relative messenger-settings-panel">
-    <!-- Header with contextual back -->
+    <!-- Header with contextual back (or Calls multi-select bar) -->
     <div class="flex items-center gap-1 px-2 h-14 border-b border-black/[0.06] dark:border-white/5 flex-shrink-0 ">
+      <template v-if="view === 'calls' && callsSelectMode">
+        <button
+          type="button"
+          class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] transition active:scale-90 flex-shrink-0"
+          :title="$t('messenger.cancel')"
+          @click="exitCallsSelectMode"
+        >
+          <SolarIcon name="close" class="w-5 h-5" />
+        </button>
+        <h2 class="flex-1 text-[15px] font-bold text-gray-900 dark:text-gray-100 truncate">
+          {{ selectedCallUuids.length }}
+        </h2>
+        <button
+          type="button"
+          class="p-2 rounded-full hover:bg-red-500/10 text-red-500 transition active:scale-90 flex-shrink-0"
+          :title="$t('messenger.delete')"
+          :disabled="!selectedCallUuids.length"
+          @click="openCallDeleteSheet(false)"
+        >
+          <SolarIcon name="trash" class="w-5 h-5" />
+        </button>
+      </template>
+      <template v-else>
       <button
         @click="back"
         class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] transition active:scale-90 flex-shrink-0"
@@ -49,7 +72,37 @@
           </button>
         </div>
       </div>
+      <div v-else-if="view === 'calls' && callHistory.length" ref="callsMenuWrap" class="relative flex-shrink-0">
+        <button
+          type="button"
+          class="p-2 rounded-full hover:bg-black/[0.04] dark:hover:bg-white/10 text-[#707579] dark:text-[#8b98a5] transition active:scale-90"
+          :title="$t('messenger.more')"
+          :aria-label="$t('messenger.more')"
+          @click.stop="callsMenuOpen = !callsMenuOpen"
+        >
+          <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
+        </button>
+        <transition name="tg-pop">
+          <div
+            v-if="callsMenuOpen"
+            class="calls-glass-menu absolute top-full mt-1 rtl:left-0 ltr:right-0 min-w-[190px] p-1.5 rounded-[14px] z-30"
+            role="menu"
+            @click.stop
+          >
+            <button
+              type="button"
+              class="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[13.5px] font-medium text-red-500 hover:bg-red-500/10 transition text-start"
+              role="menuitem"
+              @click="callsMenuOpen = false; openCallDeleteSheet(true)"
+            >
+              <SolarIcon name="trash" class="w-4 h-4 shrink-0" />
+              <span>{{ $t('messenger.deleteAllCalls') }}</span>
+            </button>
+          </div>
+        </transition>
+      </div>
       <div v-else class="w-9 flex-shrink-0" />
+      </template>
     </div>
 
     <div
@@ -65,7 +118,7 @@
         <div
           :key="view"
           :class="menuViewFills
-            ? ['flex-1 min-h-0 flex flex-col h-full', view === 'contacts' ? 'overflow-hidden' : 'overflow-y-auto custom-scrollbar']
+            ? ['flex-1 min-h-0 flex flex-col h-full', ['contacts', 'calls', 'newCall'].includes(view) ? 'overflow-hidden' : 'overflow-y-auto custom-scrollbar']
             : ''"
         >
           <!-- ROOT (same card style as Settings) -->
@@ -164,6 +217,159 @@
                     <SolarIcon name="logout" class="w-[15px] h-[15px]" />
                   </span>
                   <span class="menu-row-label">{{ $t('messenger.home') }}</span>
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <!-- CALLS HISTORY -->
+          <template v-else-if="view === 'calls'">
+            <div
+              ref="callsScrollBox"
+              class="flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-20"
+              @scroll="onCallsScroll"
+            >
+              <div v-if="canAudioCall || canVideoCall" class="tg-card mx-3 mt-3 mb-2">
+                <button type="button" class="menu-row" @click="go('newCall')">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(16, 185, 129, 0.14); color: #10b981;">
+                    <SolarIcon name="phonePlusBold" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="menu-row-label">{{ $t('messenger.newCall') }}</span>
+                  <svg class="menu-row-chevron rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+              </div>
+              <MessengerSkeleton
+                v-if="callsLoading && !callHistory.length"
+                variant="contacts"
+                :count="8"
+                class="mx-3 my-3"
+              />
+              <div
+                v-else-if="!callHistory.length"
+                class="flex flex-col items-center justify-center text-center px-6 py-16"
+              >
+                <div class="w-16 h-16 rounded-full bg-[var(--tg-blue)]/12 text-[var(--tg-blue)] flex items-center justify-center mb-3">
+                  <SolarIcon name="phone" class="w-7 h-7" />
+                </div>
+                <p class="text-[14.5px] font-semibold text-gray-800 dark:text-gray-100">
+                  {{ $t('messenger.callsEmpty') }}
+                </p>
+                <p class="text-[12.5px] text-gray-400 mt-1 max-w-[240px]">
+                  {{ $t('messenger.callsEmptyHint') }}
+                </p>
+              </div>
+              <template v-else>
+                <div class="tg-card mx-3 my-3 overflow-hidden">
+                  <div
+                    v-for="(c, idx) in callHistory"
+                    :key="c.call_uuid"
+                    role="button"
+                    tabindex="0"
+                    class="flex items-center gap-3 px-3.5 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition cursor-pointer select-none"
+                    :class="[
+                      idx < callHistory.length - 1 ? 'border-b border-black/[0.05] dark:border-white/[0.06]' : '',
+                      callsSelectMode && isCallSelected(c.call_uuid) ? 'bg-[var(--tg-blue)]/[0.08] dark:bg-[var(--tg-blue)]/[0.14]' : '',
+                    ]"
+                    @click="onCallRowClick(c)"
+                    @contextmenu.prevent="enterCallSelectMode(c.call_uuid)"
+                    @touchstart.passive="onCallRowTouchStart($event, c.call_uuid)"
+                    @touchend="clearCallLongPress"
+                    @touchmove.passive="onCallRowTouchMove"
+                    @keydown.enter.prevent="onCallRowClick(c)"
+                  >
+                    <span
+                      v-if="callsSelectMode"
+                      class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition"
+                      :class="isCallSelected(c.call_uuid)
+                        ? 'bg-[var(--tg-blue)] text-white'
+                        : 'border-2 border-gray-300 dark:border-gray-600'"
+                    >
+                      <SolarIcon v-if="isCallSelected(c.call_uuid)" name="check" class="w-3 h-3" />
+                    </span>
+                    <MessengerAvatar :user="c.peer" size="md" />
+                    <div class="flex-1 min-w-0">
+                      <div class="text-[14px] font-semibold text-gray-900 dark:text-gray-100 truncate">
+                        {{ callPeerName(c.peer) }}
+                      </div>
+                      <div class="flex items-center gap-1.5 text-[12px] mt-0.5 truncate">
+                        <span
+                          class="font-bold leading-none shrink-0"
+                          :class="isCallMissed(c) ? 'text-red-500' : 'text-emerald-500 dark:text-emerald-400'"
+                        >{{ c.direction === 'outgoing' ? '↗' : '↙' }}</span>
+                        <span class="truncate">
+                          <span
+                            v-if="formatCallMetaParts(c).dateTime"
+                            class="text-gray-400 dark:text-gray-500"
+                          >{{ formatCallMetaParts(c).dateTime }} - </span>
+                          <span :class="isCallMissed(c) ? 'text-red-500' : 'text-emerald-500 dark:text-emerald-400'">{{ formatCallMetaParts(c).statusLabel }}</span>
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      v-if="!callsSelectMode"
+                      type="button"
+                      class="w-9 h-9 rounded-full flex items-center justify-center text-[var(--tg-blue)] hover:bg-[var(--tg-blue)]/10 transition shrink-0"
+                      :title="c.type === 'video' ? $t('messenger.videoCall') : $t('messenger.voiceCall')"
+                      @click.stop="startDirectCall(c.peer, c.type === 'video' ? 'video' : 'audio', c.conversation_id)"
+                    >
+                      <SolarIcon :name="c.type === 'video' ? 'videoLinear' : 'phone'" class="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+                <MessengerSkeleton
+                  v-if="callsLoadingMore"
+                  variant="contacts"
+                  :count="2"
+                  class="mx-3 mb-3"
+                />
+              </template>
+            </div>
+          </template>
+
+          <!-- NEW CALL CONTACT PICKER -->
+          <template v-else-if="view === 'newCall'">
+            <div class="px-3 pt-3 pb-2 shrink-0">
+              <div class="relative flex items-center">
+                <SolarIcon name="search" class="w-4 h-4 text-gray-400 absolute start-3 pointer-events-none" />
+                <input
+                  v-model="newCallQuery"
+                  type="text"
+                  class="w-full h-9 ps-9 pe-8 rounded-xl bg-white dark:bg-[#17212b] text-[13px] text-gray-900 dark:text-gray-100 placeholder:text-gray-400 outline-none border border-black/[0.06] dark:border-white/[0.06]"
+                  :placeholder="$t('messenger.searchPlaceholder')"
+                />
+                <button
+                  v-if="newCallQuery"
+                  type="button"
+                  class="absolute end-2 w-5 h-5 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  @click="newCallQuery = ''"
+                >
+                  <SolarIcon name="close" class="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+            <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-5">
+              <div v-if="!newCallContacts.length" class="px-6 py-12 text-center text-[13px] text-gray-400">
+                {{ $t('messenger.noContacts') }}
+              </div>
+              <div v-else class="tg-card mx-3 overflow-hidden">
+                <button
+                  v-for="(ct, idx) in newCallContacts"
+                  :key="ct.id"
+                  type="button"
+                  class="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition text-start"
+                  :class="{ 'border-b border-black/[0.05] dark:border-white/[0.06]': idx < newCallContacts.length - 1 }"
+                  @click="openCallPicker(ct.contact_user, null, ct.name)"
+                >
+                  <MessengerAvatar :user="ct.contact_user" size="md" />
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[14px] font-semibold text-gray-900 dark:text-gray-100 truncate">
+                      {{ ct.name || callPeerName(ct.contact_user) }}
+                    </div>
+                    <div v-if="ct.contact_user?.username" class="text-[12px] text-gray-400 truncate" dir="ltr">
+                      @{{ ct.contact_user.username }}
+                    </div>
+                  </div>
+                  <SolarIcon name="phone" class="w-4 h-4 text-[var(--tg-blue)] shrink-0 opacity-80" />
                 </button>
               </div>
             </div>
@@ -1255,7 +1461,11 @@
 
             <p class="menu-section-title mt-4">{{ $t('messenger.browserPushTitle') }}</p>
             <div class="menu-settings-group">
-              <div class="menu-settings-row menu-settings-row-last">
+              <div
+                class="menu-settings-row menu-settings-row-last"
+                :class="{ 'cursor-pointer hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition': browserNotifPermission !== 'granted' && browserNotifPermission !== 'unsupported' }"
+                @click="browserNotifPermission !== 'granted' && browserNotifPermission !== 'unsupported' && enableBrowserNotifications()"
+              >
                 <span class="flex items-center gap-3 min-w-0">
                   <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(236, 72, 153, 0.14); color: #ec4899;">
                     <SolarIcon name="bell" class="w-[15px] h-[15px]" />
@@ -1266,21 +1476,30 @@
                   </span>
                 </span>
                 <button
-                  v-if="browserNotifPermission === 'default'"
+                  v-if="browserNotifPermission === 'default' || browserNotifPermission === 'denied'"
                   type="button"
-                  class="px-3 py-1.5 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[12px] font-semibold transition active:scale-95 shrink-0"
-                  @click="enableBrowserNotifications"
+                  class="px-3 py-1.5 rounded-xl text-[12px] font-semibold transition active:scale-95 shrink-0"
+                  :class="browserNotifPermission === 'default'
+                    ? 'bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)]'
+                    : 'bg-red-500/12 text-red-500 hover:bg-red-500/20'"
+                  @click.stop="enableBrowserNotifications"
                 >
-                  {{ $t('messenger.enable') }}
+                  {{ browserNotifPermission === 'default' ? $t('messenger.enable') : $t('messenger.off') }}
                 </button>
                 <span
                   v-else
                   class="text-[12px] font-semibold shrink-0"
-                  :class="browserNotifPermission === 'granted' ? 'text-emerald-500' : 'text-red-500'"
+                  :class="browserNotifPermission === 'granted' ? 'text-emerald-500' : 'text-gray-400'"
                 >
                   {{ browserNotifPermission === 'granted' ? $t('messenger.on') : $t('messenger.off') }}
                 </span>
               </div>
+            </div>
+            <div
+              v-if="browserPushDeniedHelp && browserNotifPermission === 'denied'"
+              class="mt-2 px-3.5 py-2.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11.5px] leading-relaxed"
+            >
+              {{ $t('messenger.browserPushDeniedHint') }}
             </div>
           </section>
 
@@ -1322,6 +1541,37 @@
                 <span>{{ $t('messenger.forwardTapToChat') }}</span>
                 <MessengerToggle :model-value="!!settings.forward_tap_to_chat" @update:modelValue="toggleSetting('forward_tap_to_chat', $event)" />
               </div>
+            </div>
+
+            <p class="menu-section-title mt-4">{{ $t('messenger.swipeActionTitle') }}</p>
+            <p class="px-4 pb-2 text-[12px] text-gray-500 dark:text-gray-400 leading-snug">
+              {{ $t('messenger.swipeActionHint') }}
+            </p>
+            <div class="menu-settings-group">
+              <button
+                v-for="(opt, idx) in chatSwipeOptions"
+                :key="opt.value"
+                type="button"
+                class="menu-settings-row menu-settings-row-btn w-full text-start"
+                :class="{ 'menu-settings-row-last': idx === chatSwipeOptions.length - 1 }"
+                @click="setChatSwipeAction(opt.value)"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span
+                    class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0"
+                    :style="{ backgroundColor: opt.bg, color: opt.color }"
+                  >
+                    <SolarIcon :name="opt.icon" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span>{{ $t(opt.label) }}</span>
+                </span>
+                <span
+                  v-if="chatSwipeAction === opt.value"
+                  class="w-5 h-5 rounded-full bg-[var(--tg-blue)] text-white inline-flex items-center justify-center shrink-0"
+                >
+                  <SolarIcon name="check" class="w-3 h-3" />
+                </span>
+              </button>
             </div>
           </section>
 
@@ -1529,6 +1779,146 @@
       <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h9m5-6v6m3-3h-6"/></svg>
     </button>
 
+    <!-- New Call FAB (calls view — hides on scroll down, shows on scroll up) -->
+    <transition name="tg-fab">
+      <button
+        v-if="view === 'calls' && callsFabVisible && (canAudioCall || canVideoCall)"
+        type="button"
+        class="absolute bottom-5 rtl:left-5 ltr:right-5 w-14 h-14 rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] shadow-lg active:scale-95 transition flex items-center justify-center z-20"
+        :title="$t('messenger.newCall')"
+        @click="go('newCall')"
+      >
+        <SolarIcon name="phonePlusBold" class="w-6 h-6" />
+      </button>
+    </transition>
+
+    <!-- Call type picker bottom sheet (Voice vs Video) -->
+    <transition name="tg-sheet">
+      <div
+        v-if="callPicker.open"
+        class="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 backdrop-blur-[2px] sm:px-3"
+        @click="callPicker.open = false"
+      >
+        <div
+          class="call-picker-sheet w-full sm:max-w-[390px] rounded-t-[24px] sm:rounded-[24px] sm:mb-4 p-4 pb-5 space-y-3.5"
+          @click.stop
+        >
+          <div class="w-9 h-1 rounded-full bg-gray-400/40 mx-auto -mt-1 sm:hidden" />
+          <div class="flex items-center gap-3 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08]">
+            <MessengerAvatar :user="callPicker.peer" size="md" />
+            <div class="min-w-0 flex-1">
+              <div class="text-[14.5px] font-bold text-gray-900 dark:text-gray-100 truncate">
+                {{ callPicker.displayName || callPeerName(callPicker.peer) }}
+              </div>
+              <div class="text-[12px] text-gray-500 dark:text-gray-400">
+                {{ $t('messenger.chooseCallType') }}
+              </div>
+            </div>
+          </div>
+          <div class="grid gap-2" :class="(canAudioCall && canVideoCall) ? 'grid-cols-2' : 'grid-cols-1'">
+            <button
+              v-if="canAudioCall"
+              type="button"
+              class="call-glass-action call-glass-action--audio flex items-center justify-center gap-1.5 h-9 rounded-xl text-[13px] font-semibold transition active:scale-[0.97]"
+              @click="startCallFromPicker('audio')"
+            >
+              <SolarIcon name="phone" class="w-4 h-4 shrink-0" />
+              <span>{{ $t('messenger.voiceCall') }}</span>
+            </button>
+            <button
+              v-if="canVideoCall"
+              type="button"
+              class="call-glass-action call-glass-action--video flex items-center justify-center gap-1.5 h-9 rounded-xl text-[13px] font-semibold transition active:scale-[0.97]"
+              @click="startCallFromPicker('video')"
+            >
+              <SolarIcon name="videoLinear" class="w-4 h-4 shrink-0" />
+              <span>{{ $t('messenger.videoCall') }}</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            class="w-full h-9 rounded-xl text-[12.5px] font-semibold text-gray-600 dark:text-gray-300 bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] transition"
+            @click="callPicker.open = false"
+          >
+            {{ $t('messenger.cancel') }}
+          </button>
+        </div>
+      </div>
+    </transition>
+
+    <!-- Call delete confirmation bottom sheet -->
+    <transition name="tg-sheet">
+      <div
+        v-if="callDeleteSheet.open"
+        class="fixed inset-0 z-[125] flex items-end justify-center bg-black/40 backdrop-blur-[2px] sm:px-3"
+        @click="callDeleteSheet.open = false"
+      >
+        <div
+          class="call-picker-sheet w-full sm:max-w-[390px] rounded-t-[24px] sm:rounded-[24px] sm:mb-4 p-4 pb-5 space-y-3.5"
+          @click.stop
+        >
+          <div class="w-9 h-1 rounded-full bg-gray-400/40 mx-auto -mt-1 sm:hidden" />
+          <div class="space-y-1">
+            <h3 class="text-[15px] font-bold text-gray-900 dark:text-gray-100">
+              {{ callDeleteSheet.all ? $t('messenger.deleteAllCalls') : $t('messenger.deleteCallsTitle') }}
+            </h3>
+            <p class="text-[12.5px] text-gray-500 dark:text-gray-400">
+              {{ callDeleteSheet.all
+                ? $t('messenger.deleteAllCallsConfirm')
+                : $t('messenger.deleteSelectedCallsConfirm', { count: selectedCallUuids.length }) }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] transition text-start select-none"
+            role="checkbox"
+            :aria-checked="callDeleteSheet.forEveryone ? 'true' : 'false'"
+            @click="callDeleteSheet.forEveryone = !callDeleteSheet.forEveryone"
+          >
+            <span
+              class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all duration-150"
+              :class="callDeleteSheet.forEveryone
+                ? 'bg-[var(--tg-blue)] text-white shadow-sm scale-100'
+                : 'bg-black/[0.08] dark:bg-white/[0.12] text-transparent'"
+            >
+              <SolarIcon name="check" class="w-3 h-3" />
+            </span>
+            <span class="text-[13px] font-medium text-gray-800 dark:text-gray-200">
+              {{ $t('messenger.deleteForEveryoneCalls') }}
+            </span>
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              class="h-9 rounded-xl text-[12.5px] font-semibold text-gray-700 dark:text-gray-200 bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] transition"
+              :disabled="callDeleteSheet.busy"
+              @click="callDeleteSheet.open = false"
+            >
+              {{ $t('messenger.cancel') }}
+            </button>
+            <button
+              type="button"
+              class="h-9 rounded-xl text-[12.5px] font-semibold text-white bg-red-500/90 hover:bg-red-500 backdrop-blur-md transition active:scale-[0.98] disabled:opacity-60"
+              :disabled="callDeleteSheet.busy"
+              @click="confirmCallDelete"
+            >
+              {{ $t('messenger.delete') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- Call permission / privacy error toast -->
+    <transition name="tg-pop">
+      <div
+        v-if="callsError"
+        class="absolute top-16 inset-x-4 z-30 px-3.5 py-2.5 rounded-2xl bg-red-500/95 text-white text-[12.5px] font-medium shadow-lg text-center"
+      >
+        {{ callsError }}
+      </div>
+    </transition>
+
     <ContextMenu
       :visible="contactCtx.visible"
       :x="contactCtx.x"
@@ -1590,7 +1980,12 @@ import {
   writeNotificationPrefs,
   playNotificationSound,
   unlockNotificationAudio,
+  subscribeWebPush,
 } from '@/utils/messengerNotifications';
+import { getPushVapidPublicKey, savePushSubscription, getCallHistory, deleteCallHistory, createConversation, initiateCall, endCall } from '@/services/messenger';
+import { primeCallMedia, clearPrimedCallMedia } from '@/views/components/messenger/callMedia';
+import { formatCallDurationClock } from '@/views/components/messenger/callLogHelpers';
+import { readChatSwipeAction, writeChatSwipeAction } from './chatSwipeSettings';
 import { formatPresenceText } from '@/utils/messengerPresence';
 import { shouldPeriodicSync, contactsFromCache } from '@/utils/contactSync';
 import { FONTS, FONT_SLOTS, FONT_SLOT_GROUPS, ACCENT_PRESETS, TELEGRAM_CHAT_THEMES, loadChatAppearance, saveChatAppearance, fontFamily, getFontSlot, defaultFontId, shapeUiDigits } from './appearance';
@@ -1632,7 +2027,7 @@ export default {
   props: {
     contacts: { type: Array, default: () => [] },
   },
-  emits: ['close', 'start-chat', 'rename-contact', 'delete-contact', 'update-contact', 'block-user', 'unblock-user', 'exit', 'request-logout', 'contact-menu', 'open-saved', 'community-created', 'select-conversation', 'open-community-info'],
+  emits: ['close', 'start-chat', 'rename-contact', 'delete-contact', 'update-contact', 'block-user', 'unblock-user', 'exit', 'request-logout', 'contact-menu', 'open-saved', 'community-created', 'select-conversation', 'open-community-info', 'open-message'],
   data() {
     return {
       view: 'root',
@@ -1715,6 +2110,28 @@ export default {
       storageSummaryText: '',
       dataUsageSummaryText: '',
       browserNotifPermission: getNotificationPermissionState(),
+      browserPushDeniedHelp: false,
+      chatSwipeAction: readChatSwipeAction(),
+      fontsBackTo: 'settings',
+      callsBackTo: 'root',
+      callHistory: [],
+      callsLoading: false,
+      callsLoadingMore: false,
+      callsHasMore: false,
+      callsNextBeforeId: null,
+      callsFabVisible: true,
+      callsLastScrollTop: 0,
+      newCallQuery: '',
+      callPicker: { open: false, peer: null, conversationId: null, displayName: '' },
+      callsError: '',
+      callsErrorTimer: null,
+      callsSelectMode: false,
+      selectedCallUuids: [],
+      callsMenuOpen: false,
+      callLpTimer: null,
+      callLpStartPos: null,
+      callLpSuppressClick: false,
+      callDeleteSheet: { open: false, all: false, forEveryone: false, busy: false },
     };
   },
   computed: {
@@ -1853,7 +2270,23 @@ export default {
       return this.contactsSort || 'name_asc';
     },
     menuViewFills() {
-      return ['avatarEdit', 'createGroup', 'createChannel', 'contacts', 'qrCode'].includes(this.view);
+      return ['avatarEdit', 'createGroup', 'createChannel', 'contacts', 'qrCode', 'calls', 'newCall'].includes(this.view);
+    },
+    canAudioCall() {
+      return !!this.messengerStore.systemConfig?.calls?.audio_allowed;
+    },
+    canVideoCall() {
+      return !!this.messengerStore.systemConfig?.calls?.video_allowed;
+    },
+    newCallContacts() {
+      const q = (this.newCallQuery || '').trim().toLowerCase();
+      const list = Array.isArray(this.contacts) ? this.contacts : [];
+      if (!q) return list;
+      return list.filter((ct) => {
+        const name = (ct.name || this.callPeerName(ct.contact_user) || '').toLowerCase();
+        const uname = (ct.contact_user?.username || '').toLowerCase();
+        return name.includes(q) || uname.includes(q);
+      });
     },
     sortedContacts() {
       const list = [...this.filteredContacts];
@@ -2045,6 +2478,8 @@ export default {
       }
       const map = {
         root: 'messenger.menu',
+        calls: 'messenger.calls',
+        newCall: 'messenger.newCall',
         contacts: 'messenger.contacts',
         renameContact: 'messenger.renameContact',
         communities: 'messenger.myCommunities',
@@ -2104,6 +2539,15 @@ export default {
     },
     autoLockOptions() {
       return AUTO_LOCK_OPTIONS;
+    },
+    chatSwipeOptions() {
+      return [
+        { value: 'archive', label: 'messenger.swipeArchive', icon: 'archiveBold', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)' },
+        { value: 'delete', label: 'messenger.swipeDelete', icon: 'trash', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)' },
+        { value: 'mute', label: 'messenger.swipeMute', icon: 'bellOff', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)' },
+        { value: 'read', label: 'messenger.swipeRead', icon: 'check', color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)' },
+        { value: 'none', label: 'messenger.swipeNone', icon: 'close', color: '#64748b', bg: 'rgba(100, 116, 139, 0.14)' },
+      ];
     },
     autoLockLabel() {
       const opt = AUTO_LOCK_OPTIONS.find((o) => o.value === this.appLock.autoLockSeconds);
@@ -2476,8 +2920,324 @@ export default {
     onContactsScroll() {
       /* all contacts loaded */
     },
+    openCalls(backTo = 'root') {
+      this.callsBackTo = backTo;
+      this.go('calls');
+    },
+    async loadCallHistory() {
+      this.callsLoading = true;
+      this.callsHasMore = false;
+      this.callsNextBeforeId = null;
+      try {
+        const res = await getCallHistory({ limit: 30 });
+        this.callHistory = res.data || [];
+        this.callsHasMore = !!res.meta?.has_more;
+        this.callsNextBeforeId = res.meta?.next_before_id ?? null;
+      } catch (e) {
+        this.callHistory = [];
+      } finally {
+        this.callsLoading = false;
+      }
+    },
+    async loadMoreCalls() {
+      if (this.callsLoadingMore || this.callsLoading || !this.callsHasMore || !this.callsNextBeforeId) return;
+      this.callsLoadingMore = true;
+      try {
+        const res = await getCallHistory({ limit: 30, beforeId: this.callsNextBeforeId });
+        const seen = new Set(this.callHistory.map((x) => x.call_uuid));
+        const fresh = (res.data || []).filter((x) => x && !seen.has(x.call_uuid));
+        this.callHistory = [...this.callHistory, ...fresh];
+        this.callsHasMore = !!res.meta?.has_more;
+        this.callsNextBeforeId = res.meta?.next_before_id ?? null;
+      } catch (e) {
+        /* noop */
+      } finally {
+        this.callsLoadingMore = false;
+      }
+    },
+    onCallsScroll(e) {
+      const el = e?.target;
+      if (!el) return;
+      const top = el.scrollTop || 0;
+      if (top < 24) {
+        this.callsFabVisible = true;
+      } else if (top > this.callsLastScrollTop + 8) {
+        this.callsFabVisible = false;
+      } else if (top < this.callsLastScrollTop - 8) {
+        this.callsFabVisible = true;
+      }
+      this.callsLastScrollTop = top;
+      if (this.callsHasMore && !this.callsLoadingMore && (el.scrollHeight - top - el.clientHeight < 140)) {
+        this.loadMoreCalls();
+      }
+    },
+    openCallInChat(c) {
+      if (!c) return;
+      if (c.conversation_id && c.message_id) {
+        this.$emit('open-message', {
+          conversation: { id: c.conversation_id },
+          messageId: c.message_id,
+        });
+        return;
+      }
+      if (c.conversation_id) {
+        this.$emit('select-conversation', { id: c.conversation_id });
+        return;
+      }
+      this.openCallPicker(c.peer, c.conversation_id);
+    },
+    isCallSelected(uuid) {
+      return this.selectedCallUuids.includes(uuid);
+    },
+    enterCallSelectMode(uuid) {
+      if (!uuid) return;
+      this.callsSelectMode = true;
+      if (!this.selectedCallUuids.includes(uuid)) {
+        this.selectedCallUuids = [...this.selectedCallUuids, uuid];
+      }
+    },
+    exitCallsSelectMode() {
+      this.callsSelectMode = false;
+      this.selectedCallUuids = [];
+    },
+    onCallRowClick(c) {
+      if (this.callLpSuppressClick) {
+        this.callLpSuppressClick = false;
+        return;
+      }
+      if (this.callsSelectMode) {
+        const uuid = c?.call_uuid;
+        if (!uuid) return;
+        if (this.selectedCallUuids.includes(uuid)) {
+          this.selectedCallUuids = this.selectedCallUuids.filter((u) => u !== uuid);
+          if (!this.selectedCallUuids.length) this.callsSelectMode = false;
+        } else {
+          this.selectedCallUuids = [...this.selectedCallUuids, uuid];
+        }
+        return;
+      }
+      this.openCallInChat(c);
+    },
+    onCallRowTouchStart(e, uuid) {
+      const t = e.touches && e.touches[0];
+      this.callLpStartPos = t ? { x: t.clientX, y: t.clientY } : null;
+      this.clearCallLongPress();
+      this.callLpTimer = setTimeout(() => {
+        this.callLpSuppressClick = true;
+        try { navigator.vibrate?.(12); } catch (err) { /* noop */ }
+        this.enterCallSelectMode(uuid);
+        this.callLpTimer = null;
+        setTimeout(() => { this.callLpSuppressClick = false; }, 420);
+      }, 450);
+    },
+    onCallRowTouchMove(e) {
+      if (!this.callLpStartPos || !this.callLpTimer) return;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      if (Math.abs(t.clientX - this.callLpStartPos.x) > 10 || Math.abs(t.clientY - this.callLpStartPos.y) > 10) {
+        this.clearCallLongPress();
+      }
+    },
+    clearCallLongPress() {
+      if (this.callLpTimer) {
+        clearTimeout(this.callLpTimer);
+        this.callLpTimer = null;
+      }
+    },
+    openCallDeleteSheet(all = false) {
+      this.callsMenuOpen = false;
+      this.callDeleteSheet = {
+        open: true,
+        all: !!all,
+        forEveryone: false,
+        busy: false,
+      };
+    },
+    async confirmCallDelete() {
+      if (this.callDeleteSheet.busy) return;
+      this.callDeleteSheet.busy = true;
+      const isAll = !!this.callDeleteSheet.all;
+      const forEveryone = !!this.callDeleteSheet.forEveryone;
+      const uuids = isAll ? [] : [...this.selectedCallUuids];
+      try {
+        const res = await deleteCallHistory({ callUuids: uuids, all: isAll, forEveryone });
+        if (isAll) {
+          this.callHistory = [];
+          this.callsHasMore = false;
+          this.callsNextBeforeId = null;
+        } else {
+          const drop = new Set(uuids);
+          this.callHistory = this.callHistory.filter((c) => !drop.has(c.call_uuid));
+        }
+        if (Array.isArray(res?.deleted_messages) && res.deleted_messages.length) {
+          this.messengerStore.removeDeletedCallMessagesLocally?.(res.deleted_messages);
+        }
+        this.exitCallsSelectMode();
+        this.callDeleteSheet.open = false;
+      } catch (e) {
+        this.showCallsError(e?.response?.data?.message || this.$t('messenger.callBlockedError'));
+      } finally {
+        this.callDeleteSheet.busy = false;
+      }
+    },
+    callPeerName(peer) {
+      if (!peer) return this.$t('messenger.user');
+      const contactMatch = (this.contacts || []).find((ct) => Number(ct.contact_user?.id) === Number(peer.id));
+      if (contactMatch?.name) return contactMatch.name;
+      const full = `${peer.first_name || ''} ${peer.last_name || ''}`.trim();
+      return full || (peer.username ? `@${peer.username}` : this.$t('messenger.user'));
+    },
+    isCallMissed(c) {
+      const st = String(c?.status || '').toLowerCase();
+      return ['missed', 'rejected', 'cancelled', 'failed', 'busy'].includes(st);
+    },
+    formatCallMetaParts(c) {
+      const st = String(c?.status || '').toLowerCase();
+      const dur = formatCallDurationClock(c?.duration_seconds);
+      const isFa = this.$i18n?.locale === 'fa';
+      const dateTime = this.formatCallDateTime(c?.started_at || c?.created_at || c?.ended_at, isFa);
+      let statusLabel = '';
+      if (st === 'missed') statusLabel = this.$t('messenger.callMissed');
+      else if (st === 'rejected' || st === 'declined') statusLabel = this.$t('messenger.callRejected');
+      else if (st === 'cancelled') statusLabel = this.$t('messenger.callCancelled');
+      else if (st === 'busy') statusLabel = this.$t('messenger.callBusy');
+      else if (st === 'failed') statusLabel = this.$t('messenger.callFailed');
+      else if (dur) statusLabel = dur;
+      else statusLabel = c?.type === 'video' ? this.$t('messenger.videoCall') : this.$t('messenger.voiceCall');
+      return { dateTime, statusLabel };
+    },
+    formatCallRowMeta(c) {
+      const { dateTime, statusLabel } = this.formatCallMetaParts(c);
+      return dateTime ? `${dateTime} - ${statusLabel}` : statusLabel;
+    },
+    formatCallDateTime(iso, isFa = true) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      const locale = isFa ? 'fa-IR' : 'en-US';
+      const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+      if (diffSec < 60) return isFa ? 'اکنون' : 'Just now';
+      if (diffSec < 3600) {
+        const mins = Math.floor(diffSec / 60);
+        return isFa ? `${mins.toLocaleString('fa-IR')} دقیقه پیش` : `${mins}m ago`;
+      }
+      if (diffSec < 86400 && d.toDateString() === new Date().toDateString()) {
+        const hrs = Math.floor(diffSec / 3600);
+        return isFa ? `${hrs.toLocaleString('fa-IR')} ساعت پیش` : `${hrs}h ago`;
+      }
+      const timePart = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
+      const yest = new Date();
+      yest.setDate(yest.getDate() - 1);
+      if (d.toDateString() === yest.toDateString()) {
+        return isFa ? `دیروز ساعت ${timePart}` : `Yesterday at ${timePart}`;
+      }
+      const datePart = d.toLocaleDateString(locale, { year: 'numeric', day: 'numeric', month: 'long' });
+      return isFa ? `${datePart} ساعت ${timePart}` : `${datePart} at ${timePart}`;
+    },
+    showCallsError(msg) {
+      this.callsError = msg;
+      if (this.callsErrorTimer) clearTimeout(this.callsErrorTimer);
+      this.callsErrorTimer = setTimeout(() => {
+        this.callsError = '';
+      }, 3500);
+    },
+    openCallPicker(peer, conversationId = null, displayName = '') {
+      if (!peer) return;
+      if (!this.canAudioCall && !this.canVideoCall) {
+        this.showCallsError(this.$t('messenger.callBlockedError'));
+        return;
+      }
+      if (peer.is_blocked || peer.is_blocked_between) {
+        this.showCallsError(this.$t('messenger.callBlockedError'));
+        return;
+      }
+      this.callPicker = {
+        open: true,
+        peer,
+        conversationId: conversationId || null,
+        displayName: displayName || this.callPeerName(peer),
+      };
+    },
+    startCallFromPicker(type) {
+      const { peer, conversationId } = this.callPicker;
+      this.callPicker.open = false;
+      this.startDirectCall(peer, type, conversationId);
+    },
+    async startDirectCall(peer, type = 'audio', knownConvId = null) {
+      if (!peer) return;
+      const allowed = type === 'video' ? this.canVideoCall : this.canAudioCall;
+      if (!allowed || peer.is_blocked || peer.is_blocked_between) {
+        this.showCallsError(this.$t('messenger.callBlockedError'));
+        return;
+      }
+      if (this.messengerStore.activeCall) return;
+      primeCallMedia(type);
+      const tempUuid = `pending-${Date.now()}`;
+      this.messengerStore.setCallMinimized(false);
+      this.messengerStore.setActiveCall({
+        call_uuid: tempUuid,
+        conversation_id: knownConvId || null,
+        type,
+        status: 'ringing',
+        direction: 'outgoing',
+        peer,
+        ice_servers: [],
+        ring_timeout_seconds: 45,
+        peer_muted: false,
+        peer_video_enabled: type === 'video',
+        _optimistic: true,
+      });
+      try {
+        let convId = knownConvId;
+        if (!convId) {
+          const conv = await createConversation(peer.id);
+          convId = conv?.id;
+        }
+        if (!convId) throw new Error('no_conv');
+        const res = await initiateCall(convId, type);
+        const cur = this.messengerStore.activeCall;
+        if (!cur || cur.call_uuid !== tempUuid) {
+          if (res?.call?.call_uuid) endCall(res.call.call_uuid, 'cancelled').catch(() => {});
+          return;
+        }
+        if (res?.call) {
+          this.messengerStore.setActiveCall({
+            ...cur,
+            ...res.call,
+            conversation_id: convId,
+            direction: 'outgoing',
+            peer,
+            ice_servers: Array.isArray(res.ice_servers) ? res.ice_servers : [],
+            ring_timeout_seconds: Number(res.ring_timeout_seconds) || 45,
+            _optimistic: false,
+          });
+        }
+        this.$emit('close');
+      } catch (e) {
+        clearPrimedCallMedia();
+        if (this.messengerStore.activeCall?.call_uuid === tempUuid) {
+          this.messengerStore.clearActiveCall();
+        }
+        const msg = e?.response?.data?.message || this.$t('messenger.callBlockedError');
+        this.showCallsError(msg);
+      }
+    },
     async enableBrowserNotifications() {
-      this.browserNotifPermission = await requestNotificationPermission({ force: true });
+      const perm = await requestNotificationPermission({ force: true });
+      this.browserNotifPermission = perm;
+      if (perm === 'granted') {
+        this.browserPushDeniedHelp = false;
+        subscribeWebPush({
+          getPublicKey: getPushVapidPublicKey,
+          saveSubscription: savePushSubscription,
+          force: true,
+        }).catch(() => {});
+      } else if (perm === 'denied') {
+        this.browserPushDeniedHelp = true;
+      }
+    },
+    setChatSwipeAction(val) {
+      this.chatSwipeAction = writeChatSwipeAction(val);
     },
     async refreshStorageSummary() {
       const locale = this.$i18n?.locale || 'fa';
@@ -2492,6 +3252,15 @@ export default {
       } catch (e) { /* noop */ }
     },
     go(view) {
+      if (view === 'calls') {
+        this.callsFabVisible = true;
+        this.callsLastScrollTop = 0;
+        this.loadCallHistory();
+      }
+      if (view === 'newCall') {
+        this.newCallQuery = '';
+        this.messengerStore.fetchContacts().catch(() => {});
+      }
       if (view === 'contacts') {
         this.messengerStore.fetchContacts().catch(() => {});
         this.maybePeriodicContactSync();
@@ -2504,6 +3273,9 @@ export default {
       }
       if (view === 'joinCommunity') {
         this.join = { identifier: '', busy: false, message: '', error: false };
+      }
+      if (view === 'fonts') {
+        this.fontsBackTo = this.view === 'appearance' ? 'appearance' : 'settings';
       }
       if (view === 'createGroup' || view === 'createChannel') {
         if (this.view === 'contacts' || this.view === 'communities' || this.view === 'root') {
@@ -2563,6 +3335,27 @@ export default {
     // Step one level back within the menu. Returns true if a level was popped,
     // false when already at the menu root (so the parent can close the menu).
     handleBack() {
+      if (this.callDeleteSheet.open) { this.callDeleteSheet.open = false; return true; }
+      if (this.callsMenuOpen) { this.callsMenuOpen = false; return true; }
+      if (this.view === 'calls' && this.callsSelectMode) {
+        this.exitCallsSelectMode();
+        return true;
+      }
+      if (this.callPicker.open) { this.callPicker.open = false; return true; }
+      if (this.view === 'newCall') {
+        this.view = 'calls';
+        this.newCallQuery = '';
+        return true;
+      }
+      if (this.view === 'calls') {
+        if (this.callsBackTo === 'close') {
+          this.callsBackTo = 'root';
+          return false;
+        }
+        this.view = this.callsBackTo || 'root';
+        this.callsBackTo = 'root';
+        return true;
+      }
       if (this.iosInstallSheet) { this.iosInstallSheet = false; return true; }
       if (this.headerMenuOpen) { this.headerMenuOpen = false; return true; }
       if (this.avatarViewer.open) { this.avatarViewer.open = false; return true; }
@@ -2619,7 +3412,11 @@ export default {
         this.fontSlotEdit = null;
         return true;
       }
-      if (this.view === 'fonts') { this.view = 'appearance'; return true; }
+      if (this.view === 'fonts') {
+        this.view = this.fontsBackTo || 'settings';
+        this.fontsBackTo = 'settings';
+        return true;
+      }
       if (this.view === 'storageUsage' || this.view === 'dataUsage') {
         if (this.$refs.dataUsagePanel?.handleBack?.()) return true;
         this.view = 'data';
@@ -3413,10 +4210,18 @@ export default {
       }
     },
     onDocClickHeaderMenu(e) {
-      if (!this.headerMenuOpen) return;
-      const wrap = this.$refs.headerMenuWrap;
-      if (wrap && wrap.contains(e.target)) return;
-      this.headerMenuOpen = false;
+      if (this.headerMenuOpen) {
+        const wrap = this.$refs.headerMenuWrap;
+        if (!wrap || !wrap.contains(e.target)) {
+          this.headerMenuOpen = false;
+        }
+      }
+      if (this.callsMenuOpen) {
+        const cWrap = this.$refs.callsMenuWrap;
+        if (!cWrap || !cWrap.contains(e.target)) {
+          this.callsMenuOpen = false;
+        }
+      }
     },
     async onHeaderMenuAction(key) {
       this.headerMenuOpen = false;
@@ -4219,5 +5024,67 @@ export default {
 }
 :global([dir='rtl']) .tg-range {
   --tg-range-dir: left;
+}
+
+.call-picker-sheet {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(26px) saturate(1.75);
+  backdrop-filter: blur(26px) saturate(1.75);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
+}
+
+.dark .call-picker-sheet {
+  background: rgba(23, 33, 43, 0.9);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.55);
+}
+
+.calls-glass-menu {
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(24px) saturate(1.65);
+  backdrop-filter: blur(24px) saturate(1.65);
+  border: none;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+
+.dark .calls-glass-menu {
+  background: rgba(23, 33, 43, 0.88);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+}
+
+.call-glass-action {
+  border: none;
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+.call-glass-action--audio {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
+  color: var(--tg-blue, #3390ec);
+}
+.call-glass-action--audio:hover {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.24);
+}
+.call-glass-action--video {
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+}
+.call-glass-action--video:hover {
+  background: rgba(16, 185, 129, 0.24);
+}
+
+.tg-sheet-enter-active,
+.tg-sheet-leave-active {
+  transition: opacity 0.22s ease;
+}
+.tg-sheet-enter-active .call-picker-sheet,
+.tg-sheet-leave-active .call-picker-sheet {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tg-sheet-enter-from,
+.tg-sheet-leave-to {
+  opacity: 0;
+}
+.tg-sheet-enter-from .call-picker-sheet,
+.tg-sheet-leave-to .call-picker-sheet {
+  transform: translateY(100%);
 }
 </style>

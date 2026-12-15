@@ -66,6 +66,21 @@ export async function muteConversation(conversationId, mute = true) {
   return r.data;
 }
 
+export async function archiveConversation(conversationId, archived = true) {
+  const r = await axiosInstance.post(`/messenger/conversations/${conversationId}/archive`, { archived });
+  return r.data;
+}
+
+export async function pinConversation(conversationId, pinned = true) {
+  const r = await axiosInstance.post(`/messenger/conversations/${conversationId}/pin`, { pinned });
+  return r.data;
+}
+
+export async function markUnread(conversationId) {
+  const r = await axiosInstance.post(`/messenger/conversations/${conversationId}/unread`);
+  return r.data;
+}
+
 // -------------------------------------------------------------------------
 // Messages
 // -------------------------------------------------------------------------
@@ -1275,6 +1290,64 @@ export async function searchCallPolicyUsers(query = '') {
   return r.data;
 }
 
+// -------------------------------------------------------------------------
+// Web Push (VAPID)
+// -------------------------------------------------------------------------
+
+export async function getPushVapidPublicKey() {
+  const r = await axiosInstance.get('/messenger/push-subscriptions/public-key', {
+    skipCancelOnNavigate: true,
+  });
+  return r.data?.public_key || null;
+}
+
+export async function getCallDetails(callUuid) {
+  const r = await axiosInstance.get(`/messenger/calls/${encodeURIComponent(callUuid)}`, {
+    skipCancelOnNavigate: true,
+  });
+  return r.data;
+}
+
+export async function getCallHistory({ limit = 30, beforeId = null } = {}) {
+  const params = { limit };
+  if (beforeId != null) params.before_id = beforeId;
+  const r = await axiosInstance.get('/messenger/calls', {
+    params,
+    skipCancelOnNavigate: true,
+  });
+  return {
+    data: Array.isArray(r.data?.data) ? r.data.data : [],
+    meta: r.data?.meta || { has_more: false, next_before_id: null },
+  };
+}
+
+export async function deleteCallHistory({ callUuids = [], all = false, forEveryone = false } = {}) {
+  const r = await axiosInstance.delete('/messenger/calls', {
+    data: {
+      call_uuids: callUuids,
+      all: !!all,
+      for_everyone: !!forEveryone,
+    },
+    skipCancelOnNavigate: true,
+  });
+  return r.data;
+}
+
+export async function savePushSubscription(payload) {
+  const r = await axiosInstance.post('/messenger/push-subscriptions', payload, {
+    skipCancelOnNavigate: true,
+  });
+  return r.data;
+}
+
+export async function deletePushSubscription(endpoint) {
+  const r = await axiosInstance.delete('/messenger/push-subscriptions', {
+    data: { endpoint },
+    skipCancelOnNavigate: true,
+  });
+  return r.data;
+}
+
 export default {
   getConversations,
   createConversation,
@@ -1282,7 +1355,10 @@ export default {
   deleteConversation,
   clearConversation,
   muteConversation,
-  getMessages,
+  archiveConversation,
+  pinConversation,
+  markRead,
+  markUnread,
   getSharedMedia,
   sendMessage,
   forwardMessages,
@@ -1369,4 +1445,10 @@ export default {
   recordMessageView,
   recordMessageViews,
   transferOwnership,
+  getPushVapidPublicKey,
+  getCallDetails,
+  getCallHistory,
+  deleteCallHistory,
+  savePushSubscription,
+  deletePushSubscription,
 };

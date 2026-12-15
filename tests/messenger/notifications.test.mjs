@@ -9,6 +9,7 @@ import {
   resolveNotificationPolicy,
   createNotificationDeduplicator,
   upsertGroupedInAppNotification,
+  urlBase64ToUint8Array,
 } from '../../app/utils/messengerNotifications.js';
 
 test('catch-up burst after stream resume plays notification sound only once', () => {
@@ -127,4 +128,12 @@ test('upsertGroupedInAppNotification groups messages per conversation and caps v
   assert.equal(list.length, 2);
   assert.equal(list[0].conversationId, 30);
   assert.equal(list[1].conversationId, 20);
+});
+
+test('urlBase64ToUint8Array decodes VAPID base64url keys into Uint8Array', () => {
+  const sample = 'BA9VW1qCua4-s0vX2puMs9mgvYS3mE3M-2YQFCd9p9-_tf04-F3OwiRVsw6D41ofHnYE3mCBAbyfyNCRXpZbiS4';
+  const bytes = urlBase64ToUint8Array(sample);
+  assert.equal(bytes instanceof Uint8Array, true);
+  assert.equal(bytes.length, 65);
+  assert.equal(bytes[0], 0x04);
 });

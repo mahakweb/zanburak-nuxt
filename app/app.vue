@@ -24,7 +24,8 @@ import { getRouteRobotsMeta, isPrivateSeoPath } from '@/composables/usePrivateSe
 import { cleanupStuckOverlays } from '@/utils/cleanupOverlays'
 import { getLanguageByLocale } from '@/config/languages'
 import { syncBrowserThemeColor } from '@/utils/browserThemeColor'
-import { unlockNotificationAudio, requestNotificationPermission } from '@/utils/messengerNotifications'
+import { unlockNotificationAudio, requestNotificationPermission, subscribeWebPush } from '@/utils/messengerNotifications'
+import { getPushVapidPublicKey, savePushSubscription } from '@/services/messenger'
 import PwaInstallBanner from '@/views/components/pwa/PwaInstallBanner.vue'
 import AppSplash from '@/views/components/pwa/AppSplash.vue'
 import MessageNotification from '@/views/components/messenger/MessageNotification.vue'
@@ -221,16 +222,52 @@ function onOpenInAppNotification(n) {
   }
 }
 
+function ensureWebPushSubscribed() {
+  if (!isMessengerSession()) return
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  subscribeWebPush({
+    getPublicKey: getPushVapidPublicKey,
+    saveSubscription: savePushSubscription,
+    userId: authStore.user?.id ?? null,
+  }).catch(() => {})
+}
+
 function onFirstUserGesture() {
   unlockNotificationAudio()
   if (isMessengerPath(route.path)) {
-    requestNotificationPermission()
+    Promise.resolve(requestNotificationPermission()).then((perm) => {
+      if (perm === 'granted' || (typeof Notification !== 'undefined' && Notification.permission === 'granted')) {
+        ensureWebPushSubscribed()
+      }
+    }).catch(() => {})
   }
 }
 
 function onServiceWorkerMessage(e) {
   const data = e?.data
-  if (!data || data.type !== 'zb-open-chat') return
+  if (!data) return
+  if (data.type === 'zb-call-action') {
+    if (data.action === 'reject' && messengerStore.activeCall?.call_uuid === data.callUuid) {
+      messengerStore.clearActiveCall?.()
+    }
+    return
+  }
+  if (data.type === 'zb-open-call') {
+    if (data.callUuid) {
+      messengerStore.setPendingCallLaunch?.({
+        callUuid: data.callUuid,
+        action: data.action || 'show',
+        conversationId: data.conversationId ?? null,
+      })
+    }
+    if (!isMessengerPath(route.path)) {
+      router.push(data.url || '/messenger')
+    } else if (data.conversationId != null) {
+      messengerStore.selectConversation?.(data.conversationId)
+    }
+    return
+  }
+  if (data.type !== 'zb-open-chat') return
   if (messengerStore.activeCall && !messengerStore.callMinimized) {
     messengerStore.setCallMinimized?.(true)
   }
@@ -282,6 +319,7 @@ onMounted(() => {
   if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
     navigator.serviceWorker.addEventListener('message', onServiceWorkerMessage)
   }
+  ensureWebPushSubscribed()
 })
 
 onUnmounted(() => {
@@ -306,10 +344,16 @@ onUnmounted(() => {
   messengerStore.stopStream()
 })
 
+watch(() => authStore.user?.id, (uid) => {
+  if (!import.meta.client || !uid) return
+  ensureWebPushSubscribed()
+})
+
 watch(() => route.path, (newPath, oldPath) => {
   if (!import.meta.client) return
   cleanupStuckOverlays()
   syncBrowserThemeColor(newPath)
+  ensureWebPushSubscribed()
   const nowMsg = isMessengerPath(newPath)
   const wasMsg = isMessengerPath(oldPath)
   if (nowMsg && !wasMsg) {

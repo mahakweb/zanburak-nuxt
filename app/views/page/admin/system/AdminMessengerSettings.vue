@@ -251,20 +251,85 @@
               <p class="text-xs text-gray-500 mt-1">
                 پیش‌فرض سراسری:
                 <span class="font-semibold" :class="defaultAccess ? 'text-emerald-600' : 'text-rose-500'">
-                  {{ defaultAccess ? 'مجاز' : 'مسدود' }}
+                  {{ defaultAccess ? 'باز برای همه (مجاز)' : 'بسته برای همه (فقط مجازها)' }}
                 </span>
-                — می‌توانید برای هر کاربر override بگذارید یا به پیش‌فرض برگردانید.
+                — می‌توانید برای هر کاربر استثنا (مجاز/مسدود) بگذارید یا به پیش‌فرض برگردانید.
               </p>
             </div>
-            <div class="relative w-full max-w-xs">
-              <input
-                v-model.trim="userQuery"
-                type="search"
-                placeholder="جستجوی کاربر..."
-                class="w-full h-9 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
-                @input="onUserSearch"
-              />
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="h-8 px-3 rounded-lg text-xs font-semibold transition"
+                :class="defaultAccess ? 'bg-emerald-500 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'"
+                :disabled="!canUpdate || saving"
+                @click="setGlobalDefaultAccess(true)"
+              >
+                باز برای همه
+              </button>
+              <button
+                type="button"
+                class="h-8 px-3 rounded-lg text-xs font-semibold transition"
+                :class="!defaultAccess ? 'bg-rose-500 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-rose-50 dark:hover:bg-rose-950/30'"
+                :disabled="!canUpdate || saving"
+                @click="setGlobalDefaultAccess(false)"
+              >
+                بسته برای همه (فقط مجازها)
+              </button>
             </div>
+          </div>
+
+          <!-- انتخاب چندتایی سریع با جستجو (مثل انتخاب دوره برای مسیر یادگیری) -->
+          <div class="p-3.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/15 border border-amber-200/70 dark:border-amber-800/40 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span class="text-xs font-bold text-gray-800 dark:text-gray-100">
+                انتخاب گروهی کاربران (با آیدی، موبایل، نام یا نام‌کاربری — حداقل ۳ کاراکتر یا عدد آیدی)
+              </span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  class="h-8 px-3 rounded-lg text-xs font-semibold bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-50"
+                  :disabled="!canManageUsers || !selectedAccessUsers.length || batchUpdatingAccess"
+                  @click="applyBatchUserAccess(true)"
+                >
+                  مجاز کردن انتخابی‌ها ({{ selectedAccessUsers.length }})
+                </button>
+                <button
+                  type="button"
+                  class="h-8 px-3 rounded-lg text-xs font-semibold bg-rose-500 text-white hover:bg-rose-600 disabled:opacity-50"
+                  :disabled="!canManageUsers || !selectedAccessUsers.length || batchUpdatingAccess"
+                  @click="applyBatchUserAccess(false)"
+                >
+                  مسدود کردن انتخابی‌ها
+                </button>
+                <button
+                  type="button"
+                  class="h-8 px-2.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                  :disabled="!canManageUsers || !selectedAccessUsers.length || batchUpdatingAccess"
+                  @click="applyBatchUserAccess(null)"
+                >
+                  پیش‌فرض
+                </button>
+              </div>
+            </div>
+            <AsyncSearchSelect
+              v-model="selectedAccessUsers"
+              search-api="/admin/messenger/users"
+              label-by="label"
+              track-by="id"
+              :multiple="true"
+              :min-query-length="3"
+              placeholder="آیدی کاربر، شماره موبایل، نام یا نام‌کاربری را جستجو و انتخاب کنید..."
+            />
+          </div>
+
+          <div class="relative w-full max-w-md">
+            <input
+              v-model.trim="userQuery"
+              type="search"
+              placeholder="فیلتر لیست پایین با آیدی، موبایل، نام یا نام‌کاربری..."
+              class="w-full h-9 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-amber-400"
+              @input="onUserSearch"
+            />
           </div>
 
           <div v-if="usersLoading" class="text-xs text-gray-500 py-8 text-center">در حال جستجو...</div>
@@ -279,10 +344,13 @@
             >
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
-                  {{ u.name || u.username }}
-                  <span class="text-xs font-normal text-gray-400" dir="ltr">@{{ u.username }}</span>
+                  {{ u.name || u.username || `کاربر #${u.id}` }}
+                  <span class="text-[11px] font-mono text-amber-600 dark:text-amber-400" dir="ltr">#{{ u.id }}</span>
+                  <span v-if="u.username" class="text-xs font-normal text-gray-400" dir="ltr">@{{ u.username }}</span>
                 </p>
-                <p class="text-[11px] text-gray-500 truncate" dir="ltr">{{ u.email }}</p>
+                <p class="text-[11px] text-gray-500 truncate" dir="ltr">
+                  {{ [u.mobile, u.email].filter(Boolean).join(' • ') || '—' }}
+                </p>
                 <p class="text-[11px] mt-0.5" :class="u.effective_access ? 'text-emerald-600' : 'text-rose-500'">
                   دسترسی مؤثر: {{ u.effective_access ? 'مجاز' : 'مسدود' }}
                   <span v-if="u.inherits_default" class="text-gray-400">(از پیش‌فرض)</span>
@@ -356,6 +424,8 @@ export default {
       users: [],
       usersLoading: false,
       userSearchTimer: null,
+      selectedAccessUsers: [],
+      batchUpdatingAccess: false,
       callPolicies: {
         audio: { mode: 'none', users: [] },
         video: { mode: 'none', users: [] },
@@ -423,7 +493,14 @@ export default {
       this.error = '';
       this.success = '';
       try {
-        const { data } = await updateMessengerSettings(this.form);
+        const cleanForm = { ...this.form };
+        delete cleanForm.audio_calls_enabled;
+        delete cleanForm.audio_calls_mode;
+        delete cleanForm.audio_calls_user_ids;
+        delete cleanForm.video_calls_enabled;
+        delete cleanForm.video_calls_mode;
+        delete cleanForm.video_calls_user_ids;
+        const { data } = await updateMessengerSettings(cleanForm);
         const payload = data?.data || {};
         this.form = { ...(payload.settings || this.form) };
         this.defaultAccess = !!this.form.users_default_access;
@@ -457,7 +534,34 @@ export default {
     },
     onUserSearch() {
       clearTimeout(this.userSearchTimer);
+      const q = (this.userQuery || '').trim();
+      if (q.length > 0 && q.length < 3 && !/^\d+$/.test(q)) {
+        return;
+      }
       this.userSearchTimer = setTimeout(() => this.fetchUsers(), 350);
+    },
+    async setGlobalDefaultAccess(enabled) {
+      if (!this.canUpdate || this.saving) return;
+      this.form.messenger_default_access = !!enabled;
+      this.defaultAccess = !!enabled;
+      await this.save();
+    },
+    async applyBatchUserAccess(value) {
+      if (!this.canManageUsers || !this.selectedAccessUsers.length || this.batchUpdatingAccess) return;
+      this.batchUpdatingAccess = true;
+      this.error = '';
+      this.success = '';
+      try {
+        const ids = this.selectedAccessUsers.map((u) => Number(u.id ?? u)).filter((id) => id > 0);
+        await Promise.all(ids.map((id) => updateMessengerUserAccess(id, value)));
+        this.selectedAccessUsers = [];
+        this.success = 'دسترسی کاربران انتخاب‌شده با موفقیت به‌روزرسانی شد.';
+        await this.fetchUsers();
+      } catch (e) {
+        this.error = e?.response?.data?.message || 'خطا در به‌روزرسانی گروهی دسترسی کاربران';
+      } finally {
+        this.batchUpdatingAccess = false;
+      }
     },
     mapCallUser(u) {
       if (!u) return u;

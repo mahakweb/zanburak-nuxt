@@ -56,7 +56,16 @@
             @update-contact="onUpdateContact"
             @delete-contact="onRequestDeleteContact"
             @mark-read="onMarkRead"
+            @mark-unread="onMarkUnread"
             @mute="onMute"
+            @archive="onArchive"
+            @pin="onPin"
+            @batch-pin="onBatchPin"
+            @batch-mute="onBatchMute"
+            @batch-archive="onBatchArchive"
+            @batch-mark-read="onBatchMarkRead"
+            @batch-mark-unread="onBatchMarkUnread"
+            @batch-delete-conversations="onRequestBatchDeleteConversations"
             @clear-conversation="onRequestClear"
             @delete-conversation="onRequestDeleteConversation"
             @open-profile="onOpenProfile"
@@ -496,6 +505,7 @@ export default {
       vvOffsetTop: 0,
       winWidth: typeof window !== 'undefined' ? window.innerWidth : 1024,
       winHeight: typeof window !== 'undefined' ? window.innerHeight : 800,
+      baseVpHeight: typeof window !== 'undefined' ? window.innerHeight : 800,
       /** Locks shell height while the mobile emoji panel replaces the soft keyboard. */
       accessoryLock: null,
       // Exit confirmation frosted bottom sheet
@@ -622,12 +632,15 @@ export default {
       const vv = typeof window !== 'undefined' ? window.visualViewport : null;
       const vvTop = Math.max(0, vv ? (vv.offsetTop || 0) : (this.vvOffsetTop || 0));
       const vvH = vv ? vv.height : (this.vvHeight ?? winH);
-      const kh = Math.max(0, winH - vvH - vvTop);
+      const refH = Math.max(winH, this.baseVpHeight || 0);
+      const kh = Math.max(0, refH - vvH - vvTop);
       const lock = this.accessoryLock;
       // Emoji dock lives INSIDE ChatArea. While it (or the keyboard-pending
-      // spacer) is active, keep full shell height so the dock occupies the same
-      // band the soft keyboard used without an iOS layout jump.
-      if (lock?.active && typeof window !== 'undefined') {
+      // spacer) is active AND the OS soft keyboard is closed (kh < 80), keep
+      // full shell height so the dock occupies the same band cleanly.
+      // Whenever the OS soft keyboard IS open (kh >= 80, e.g. after screen unlock),
+      // always pin to visualViewport height so the input never hides behind it.
+      if (lock?.active && kh < 80 && typeof window !== 'undefined') {
         const lockTop = Number.isFinite(lock.offsetTop)
           ? Math.max(0, Math.round(lock.offsetTop))
           : Math.round(vvTop);
@@ -762,6 +775,14 @@ export default {
     },
   },
   watch: {
+    'messengerStore.pendingCallLaunch': {
+      immediate: true,
+      handler(val) {
+        if (val?.callUuid) {
+          this.launchCallFromNotification(val.callUuid, val.action || 'show');
+        }
+      },
+    },
     displayWallpaper: {
       immediate: true,
       handler(cfg) {
@@ -866,6 +887,9 @@ export default {
     this.onViewportResize();
     window.addEventListener('resize', this.onViewportResize);
     window.addEventListener('focusin', this.onShellFocusViewportSync, true);
+    window.addEventListener('pageshow', this.onViewportResizeWithSettle);
+    window.addEventListener('focus', this.onViewportResizeWithSettle);
+    document.addEventListener('visibilitychange', this.onVisibilityViewportSync);
     if (vv) {
       vv.addEventListener('resize', this.onViewportResize);
       vv.addEventListener('scroll', this.onViewportResize);
@@ -890,6 +914,12 @@ export default {
     this.bindDesktopLayoutMq();
     document.documentElement.addEventListener('onChangeLanguage', this.syncFontsToDirection);
     document.documentElement.addEventListener('onChangeTheme', this.onThemeChanged);
+    if (this.$route?.query?.call_uuid) {
+      this.launchCallFromNotification(
+        String(this.$route.query.call_uuid),
+        String(this.$route.query.call_action || 'show')
+      );
+    }
   },
   beforeUnmount() {
     this._isUnmounted = true;
@@ -909,6 +939,9 @@ export default {
     const vv = typeof window !== 'undefined' ? window.visualViewport : null;
     window.removeEventListener('resize', this.onViewportResize);
     window.removeEventListener('focusin', this.onShellFocusViewportSync, true);
+    window.removeEventListener('pageshow', this.onViewportResizeWithSettle);
+    window.removeEventListener('focus', this.onViewportResizeWithSettle);
+    document.removeEventListener('visibilitychange', this.onVisibilityViewportSync);
     this.clearViewportSettleTimers();
     if (vv) {
       vv.removeEventListener('resize', this.onViewportResize);
@@ -1248,6 +1281,32 @@ export default {
         this._vpSettleTimers = [];
       }
     },
+    onViewportResizeWithSettle() {
+      if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+      this.clearViewportSettleTimers();
+      this.onViewportResize();
+      this._vpSettleTimers = [
+        setTimeout(() => this.onViewportResize(), 60),
+        setTimeout(() => this.onViewportResize(), 180),
+        setTimeout(() => this.onViewportResize(), 380),
+        setTimeout(() => this.onViewportResize(), 650),
+        setTimeout(() => this.onViewportResize(), 1000),
+      ];
+    },
+    onVisibilityViewportSync() {
+      if (typeof document === 'undefined' || typeof window === 'undefined') return;
+      if (window.innerWidth >= 1024) return;
+      if (document.visibilityState === 'hidden') {
+        const ae = document.activeElement;
+        if (ae && ae.matches?.('textarea, input, [contenteditable="true"]') && this.$refs.shell?.contains?.(ae)) {
+          try { ae.blur(); } catch (e) { /* noop */ }
+        }
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        this.onViewportResizeWithSettle();
+      }
+    },
     onShellFocusViewportSync(e) {
       if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
       if (!e?.target?.matches?.('textarea, input, [contenteditable="true"]')) return;
@@ -1260,11 +1319,19 @@ export default {
     },
     onViewportResize() {
       if (typeof window === 'undefined') return;
+      const prevW = this.winWidth;
       this.winWidth = window.innerWidth;
       this.winHeight = window.innerHeight;
       const vv = window.visualViewport;
+      const nextVvH = vv ? Math.round(vv.height) : Math.round(window.innerHeight);
+      if (prevW && Math.abs(this.winWidth - prevW) > 40) {
+        // Orientation changed: reset baseline height.
+        this.baseVpHeight = Math.max(this.winHeight, nextVvH);
+      } else {
+        this.baseVpHeight = Math.max(this.baseVpHeight || 0, this.winHeight, nextVvH);
+      }
       if (vv) {
-        this.vvHeight = Math.round(vv.height);
+        this.vvHeight = nextVvH;
         this.vvOffsetTop = Math.round(vv.offsetTop || 0);
       } else {
         this.vvHeight = Math.round(window.innerHeight);
@@ -1994,6 +2061,17 @@ export default {
           if (payload.id === this.activeConversationId) {
             this.messengerStore.setActiveConversation(null);
           }
+        } else if (kind === 'delete-conversations') {
+          const ids = Array.isArray(payload?.ids) ? payload.ids : [];
+          for (const cid of ids) {
+            await this.deleteConversationAction(cid);
+            if (Number(cid) === Number(this.activeConversationId)) {
+              this.groupInfoOpen = false;
+              this.profileOpen = false;
+              this.messengerStore.setActiveConversation(null);
+            }
+          }
+          this.$refs.sidebar?.clearConvSelection?.();
         } else if (kind === 'delete-contact') {
           await this.deleteContactAction(payload.contactId);
         } else if (kind === 'leave-community' && value === 'leave') {
@@ -2029,9 +2107,92 @@ export default {
       await this.markConversationReadAction(conversationId);
     },
 
+    async onMarkUnread(conversationId) {
+      if (!conversationId) return;
+      await this.messengerStore.markConversationUnreadAction(conversationId);
+    },
+
     async onMute(conversationId) {
       if (!conversationId) return;
       await this.muteConversationAction(conversationId);
+    },
+
+    async onArchive(conversationId) {
+      if (!conversationId) return;
+      await this.messengerStore.archiveConversationAction(conversationId);
+    },
+
+    async onPin(conversationId) {
+      if (!conversationId) return;
+      await this.messengerStore.pinConversationAction(conversationId);
+    },
+
+    async onBatchPin({ ids, pinned }) {
+      for (const cid of (ids || [])) {
+        await this.messengerStore.pinConversationAction(cid, !!pinned);
+      }
+    },
+
+    async onBatchMute({ ids, mute }) {
+      for (const cid of (ids || [])) {
+        const conv = this.messengerStore.conversations.find((c) => Number(c.id) === Number(cid));
+        const currentlyMuted = !!(conv?.pivot?.muted_at);
+        if (currentlyMuted !== !!mute) {
+          await this.muteConversationAction(cid);
+        }
+      }
+    },
+
+    async onBatchArchive({ ids, archived }) {
+      for (const cid of (ids || [])) {
+        await this.messengerStore.archiveConversationAction(cid, !!archived);
+      }
+    },
+
+    async onBatchMarkRead(ids) {
+      for (const cid of (ids || [])) {
+        await this.markConversationReadAction(cid);
+      }
+    },
+
+    async onBatchMarkUnread(ids) {
+      for (const cid of (ids || [])) {
+        await this.messengerStore.markConversationUnreadAction(cid);
+      }
+    },
+
+    onRequestBatchDeleteConversations(ids) {
+      const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+      if (!list.length) return;
+      if (list.length === 1) {
+        this.onRequestDeleteConversation(list[0]);
+        return;
+      }
+      this.openConfirmSheet({
+        title: this.$t('messenger.deleteConversations'),
+        message: this.$t('messenger.deleteConversationsQuestion', { count: list.length }),
+        actions: [{ label: this.$t('messenger.delete'), value: 'ok', danger: true }],
+        kind: 'delete-conversations',
+        payload: { ids: list },
+      });
+    },
+
+    async launchCallFromNotification(callUuid, action = 'show') {
+      if (!callUuid) return;
+      this.messengerStore.setPendingCallLaunch?.(null);
+      if (this.$route?.query?.call_uuid) {
+        const nextQuery = { ...this.$route.query };
+        delete nextQuery.call_uuid;
+        delete nextQuery.call_action;
+        this.$router?.replace?.({ query: nextQuery }).catch(() => {});
+      }
+      const res = await this.messengerStore.hydrateIncomingCallFromPush({ callUuid, action });
+      if (res?.ok && action === 'answer') {
+        await this.$nextTick();
+        setTimeout(() => {
+          this.$refs.callOverlay?.handleAccept?.();
+        }, 80);
+      }
     },
 
     // Reveal a (possibly not-yet-loaded) message: keep page-loading older
