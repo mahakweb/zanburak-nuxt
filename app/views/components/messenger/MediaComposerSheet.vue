@@ -2,6 +2,7 @@
   <!-- Voice / audio / file: sleek glassmorphic bottom sheet -->
   <BottomSheetDrawer
     :model-value="Boolean(open && isSheetType)"
+    no-back-overlay
     :draggable="true"
     :fit-content="true"
     :initial-height="0.32"
@@ -123,25 +124,34 @@
       <SolarIcon name="file" class="w-5 h-5 text-gray-400 dark:text-gray-500 flex-shrink-0" />
     </div>
 
-    <!-- Comfortable Caption + Solar Send button -->
-    <div
-      class="mc-sheet-caption-bar flex items-end gap-2 transition-all duration-200"
-      :class="{ 'is-caption-focused': captionFocused }"
-    >
-      <textarea
-        ref="captionInput"
-        v-model="caption"
-        v-no-autofill="'strong'"
-        name="messenger-caption"
-        rows="1"
-        :dir="captionDir"
-        :placeholder="$t('messenger.captionPlaceholder')"
-        class="mc-sheet-caption custom-scrollbar flex-1 min-w-0 min-h-[40px] max-h-[88px] resize-none rounded-2xl px-3.5 py-2 text-[14px] leading-[1.35] bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.06] dark:border-white/[0.08] focus:border-[rgba(var(--tg-blue-rgb),0.55)] focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition"
-        enterkeyhint="send"
-        @focus="onCaptionFocus"
-        @blur="onCaptionBlur"
-        @input="autoGrowCaption"
-      />
+    <!-- Comfortable Caption + Emoji + Solar Send button -->
+    <div class="mc-sheet-caption-bar flex items-end gap-2 transition-all duration-200">
+      <div class="flex-1 min-w-0 flex items-end gap-1.5 rounded-2xl px-3 py-1.5 bg-black/[0.05] dark:bg-white/[0.08]">
+        <button
+          type="button"
+          class="flex-shrink-0 w-7 h-7 mb-0.5 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-300 hover:bg-black/[0.06] dark:hover:bg-white/10 transition"
+          :class="{ 'text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]': captionEmojiOpen }"
+          :aria-label="$t('messenger.emoji') || 'ایموجی'"
+          @pointerdown.prevent
+          @click="toggleCaptionEmoji('sheet')"
+        >
+          <SolarIcon :name="captionEmojiOpen ? 'keyboard' : 'emoji'" class="w-5 h-5" />
+        </button>
+        <textarea
+          ref="captionInput"
+          v-model="caption"
+          v-no-autofill="'strong'"
+          name="messenger-caption"
+          rows="1"
+          :dir="captionDir"
+          :placeholder="$t('messenger.captionPlaceholder')"
+          class="mc-sheet-caption custom-scrollbar flex-1 min-w-0 min-h-[30px] max-h-[88px] resize-none bg-transparent border-0 py-1 text-[14px] leading-[1.35] focus:outline-none text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+          enterkeyhint="send"
+          @focus="onCaptionFocus"
+          @blur="onCaptionBlur"
+          @input="autoGrowCaption"
+        />
+      </div>
       <button
         type="button"
         class="flex-shrink-0 w-10 h-10 mb-0.5 flex items-center justify-center rounded-full bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] active:scale-95 transition shadow-md shadow-[rgba(var(--tg-blue-rgb),0.25)]"
@@ -152,6 +162,15 @@
         <SolarIcon name="sendBold" class="w-[18px] h-[18px] rtl:-scale-x-100" />
       </button>
     </div>
+    <MessengerEmojiPicker
+      v-if="captionEmojiOpen && isSheetType"
+      mobile
+      emoji-only
+      class="mt-2 rounded-2xl overflow-hidden"
+      :style="{ height: `${emojiPanelHeightPx}px` }"
+      @select="insertCaptionEmoji"
+      @backspace="backspaceCaption"
+    />
   </BottomSheetDrawer>
 
   <!-- Photo / video: fullscreen on mobile, Telegram-style rounded glass sheet on desktop -->
@@ -165,73 +184,61 @@
         @click.self="onClose"
       >
         <div
-          class="mc-fs flex flex-col w-full h-full md:max-w-[680px] md:rounded-3xl md:px-4 md:pt-2 md:pb-4 md:border md:border-black/10 dark:md:border-white/10 md:shadow-2xl md:backdrop-blur-2xl"
+          class="mc-fs relative flex flex-col w-full h-full md:max-w-[680px] md:rounded-3xl md:px-2 md:pt-1.5 md:pb-2 md:border md:border-black/10 dark:md:border-white/10 md:shadow-2xl md:backdrop-blur-2xl overflow-hidden"
           :class="{ 'is-kb': keyboardOpen }"
           :style="fsViewportStyle"
         >
-        <div class="hidden md:block w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto mb-2 flex-shrink-0" aria-hidden="true" />
-        <header class="mc-header relative z-20 flex items-center gap-1.5 px-3 pt-[max(0.65rem,env(safe-area-inset-top))] pb-1.5 md:px-1 md:pt-0 md:pb-2.5 flex-shrink-0">
+        <div class="hidden md:block w-9 h-[3px] rounded-full bg-black/15 dark:bg-white/20 mx-auto mb-1 flex-shrink-0" aria-hidden="true" />
+        <div class="relative flex-1 min-h-0 w-full md:rounded-2xl overflow-hidden bg-black flex flex-col">
+        <header
+          class="mc-header absolute top-0 inset-x-0 z-30 flex items-center gap-1.5 px-3 pt-[max(0.65rem,env(safe-area-inset-top))] pb-2 md:pt-3 md:px-3.5 flex-shrink-0 transition-opacity duration-200"
+          :class="{ 'opacity-0 pointer-events-none': !paintMode && !keyboardOpen && chromeHidden }"
+        >
           <button
             type="button"
             class="mc-icon-btn flex-shrink-0"
             :disabled="busy"
             :aria-label="$t('messenger.cancel')"
             :title="$t('messenger.cancel')"
-            @click="onClose"
+            @click="handleComposerBack"
           >
-            <SolarIcon name="close" class="w-[18px] h-[18px]" />
+            <SolarIcon name="back" class="w-[18px] h-[18px] rtl:rotate-180" />
           </button>
 
-          <div v-if="isMulti" class="mc-strip flex-1 min-w-0" dir="ltr">
-            <button
-              v-for="(it, idx) in draftItems"
-              :key="it.id"
-              type="button"
-              class="mc-thumb"
-              :class="{ active: idx === activeIndex, unchecked: !it.selected, dragging: dragIndex === idx }"
-              :aria-label="it.fileName"
-              draggable="true"
-              @click="onSelectItem(idx)"
-              @dragstart="onThumbDragStart(idx, $event)"
-              @dragover.prevent="onThumbDragOver(idx)"
-              @drop.prevent="onThumbDrop(idx)"
-              @dragend="onThumbDragEnd"
+          <!-- Unified header title & gallery count / checkmark controls -->
+          <div class="min-w-0 flex-1 px-1 text-start">
+            <div class="text-[15px] font-semibold text-white truncate drop-shadow-sm leading-tight">
+              {{ coverPickerOpen ? ($t('messenger.selectFrame') || 'انتخاب فریم') : (recipientName || title || '') }}
+            </div>
+            <div
+              v-if="activeType === 'video' && !inPhotoSubMode && !coverPickerOpen"
+              class="text-[11px] text-white/75 font-medium truncate leading-tight mt-0.5 drop-shadow-sm"
             >
-              <img v-if="it.type === 'photo'" :src="it.previewUrl" alt="" class="mc-thumb-img" />
-              <video v-else-if="it.type === 'video'" :src="it.previewUrl" muted playsinline preload="metadata" class="mc-thumb-img" />
-              <span v-else class="mc-thumb-file" :style="{ background: fileTileColor(it) }">{{ fileTileExt(it) }}</span>
-              <span
-                class="mc-check"
-                :class="{ on: it.selected }"
-                @click.stop="toggleSelected(idx)"
-              >
-                <svg v-if="it.selected" class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              </span>
-              <span v-if="it.type === 'video'" class="mc-thumb-dur" aria-hidden="true">
-                {{ formatDuration(it.duration || it.draft?.videoDuration || 0) }}
-              </span>
-              <span v-if="paintHasEdits(it.draft?.paint)" class="mc-thumb-edit" aria-hidden="true">✎</span>
-            </button>
+              <span class="mc-latin-num inline-block" dir="ltr">{{ mobileVideoMetaLine }}</span>
+            </div>
           </div>
+          <template v-if="isMulti && !inPhotoSubMode && !coverPickerOpen">
+            <button
+              type="button"
+              class="w-8 h-8 rounded-full border-2 border-white/85 bg-black/30 backdrop-blur-md flex items-center justify-center text-[13px] font-bold text-white tabular-nums transition active:scale-95 flex-shrink-0"
+              :aria-label="$t('messenger.selectedCount', { count: mobileSelectedCount })"
+              @click.stop="mobileStripOpen = !mobileStripOpen"
+            >
+              <SolarIcon v-if="mobileStripOpen" name="close" class="w-4 h-4" />
+              <span v-else>{{ mobileSelectedCount }}</span>
+            </button>
+            <button
+              type="button"
+              class="w-8 h-8 rounded-full flex items-center justify-center transition active:scale-95 flex-shrink-0"
+              :class="activeItem?.selected ? 'bg-[var(--tg-blue,#3390ec)] text-[var(--tg-on-accent,#fff)] shadow-md' : 'border-2 border-white/85 bg-black/30 backdrop-blur-md text-transparent'"
+              :aria-label="$t('messenger.select')"
+              @click.stop="toggleSelected(activeIndex)"
+            >
+              <SolarIcon v-if="activeItem?.selected" name="checkBold" class="w-4 h-4" />
+            </button>
+          </template>
 
-          <div v-else class="min-w-0 flex-1" />
-
-          <button
-            v-if="activeType === 'photo' || activeType === 'video'"
-            type="button"
-            class="mc-quality-chip flex-shrink-0"
-            :disabled="busy"
-            :title="$t('messenger.mediaQualityTitle')"
-            @click="qualityOpen = true"
-          >
-            <span class="mc-quality-chip-main">{{ qualityChipLabel }}</span>
-            <span class="mc-quality-chip-dot" aria-hidden="true" />
-            <span class="mc-quality-chip-size">{{ formatBytes(estimatedOutput.size) }}</span>
-          </button>
-
-          <div v-if="showComposeMenu" class="relative flex-shrink-0">
+          <div v-if="showComposeMenu && !inPhotoSubMode && !coverPickerOpen" class="relative flex-shrink-0">
             <button
               type="button"
               class="mc-icon-btn"
@@ -244,18 +251,31 @@
             </button>
             <transition name="mc-menu">
               <div v-if="menuOpen" class="mc-menu" role="menu">
-                <button v-if="canAlbum" type="button" class="mc-menu-item" role="menuitem" @click="setGroupMode('album')">
-                  <span class="mc-menu-check" :class="{ on: groupMode === 'album' }">
-                    <svg v-if="groupMode === 'album'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-                  </span>
-                  {{ $t('messenger.mediaSendAsAlbum') }}
+                <button
+                  v-if="canAlbum"
+                  type="button"
+                  class="mc-menu-item"
+                  :class="groupMode === 'album' ? 'is-selected' : ''"
+                  role="menuitem"
+                  @click="setGroupMode('album')"
+                >
+                  <SolarIcon name="photo" class="w-4 h-4 shrink-0" :class="groupMode === 'album' ? 'text-[var(--tg-blue-dark,#6ab2f2)]' : 'text-white/75'" />
+                  <span class="flex-1 text-start">{{ $t('messenger.mediaSendAsAlbum') }}</span>
+                  <SolarIcon v-if="groupMode === 'album'" name="checkBold" class="w-3.5 h-3.5 text-[var(--tg-blue-dark,#6ab2f2)] shrink-0" />
                 </button>
-                <button v-if="canAlbum" type="button" class="mc-menu-item" role="menuitem" @click="setGroupMode('separate')">
-                  <span class="mc-menu-check" :class="{ on: groupMode === 'separate' }">
-                    <svg v-if="groupMode === 'separate'" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-                  </span>
-                  {{ $t('messenger.mediaSendSeparately') }}
+                <button
+                  v-if="canAlbum"
+                  type="button"
+                  class="mc-menu-item"
+                  :class="groupMode === 'separate' ? 'is-selected' : ''"
+                  role="menuitem"
+                  @click="setGroupMode('separate')"
+                >
+                  <SolarIcon name="copy" class="w-4 h-4 shrink-0" :class="groupMode === 'separate' ? 'text-[var(--tg-blue-dark,#6ab2f2)]' : 'text-white/75'" />
+                  <span class="flex-1 text-start">{{ $t('messenger.mediaSendSeparately') }}</span>
+                  <SolarIcon v-if="groupMode === 'separate'" name="checkBold" class="w-3.5 h-3.5 text-[var(--tg-blue-dark,#6ab2f2)] shrink-0" />
                 </button>
+                <div v-if="canAlbum && (activeType === 'photo' || activeType === 'video')" class="my-1 h-px bg-white/10" />
                 <button
                   v-if="activeType === 'photo' || activeType === 'video'"
                   type="button"
@@ -263,34 +283,55 @@
                   role="menuitem"
                   @click="sendActiveAsFile"
                 >
-                  {{ $t('messenger.sendAsFile') }}
+                  <SolarIcon name="file" class="w-4 h-4 text-white/75 shrink-0" />
+                  <span class="flex-1 text-start">{{ $t('messenger.sendAsFile') }}</span>
                 </button>
               </div>
             </transition>
           </div>
 
-          <button
-            type="button"
-            class="mc-send-btn flex-shrink-0"
-            :disabled="busy || !canSend"
-            :aria-label="$t('messenger.send')"
-            :title="$t('messenger.send')"
-            @pointerdown="onSendBtnPointerDown"
-            @pointerup="onSendBtnPointerUp"
-            @pointercancel="onSendBtnPointerUp"
-            @pointerleave="onSendBtnPointerUp"
-            @contextmenu.prevent="menuOpen = true"
-            @click="onSendBtnClick"
-          >
-            <span v-if="busy" class="text-[10px] font-semibold tabular-nums tracking-tight">{{ exportPct > 0 ? `${exportPct}%` : '…' }}</span>
-            <SolarIcon v-else name="sendBold" class="w-[17px] h-[17px] rtl:-scale-x-100" />
-          </button>
         </header>
 
+        <!-- Floating gallery popover (Telegram-style, mobile & desktop) -->
+        <transition name="mc-menu">
+          <div
+            v-if="isMulti && mobileStripOpen && !inPhotoSubMode && !coverPickerOpen"
+            class="absolute top-[calc(max(0.65rem,env(safe-area-inset-top))+44px)] inset-x-3 z-30 flex justify-end pointer-events-auto"
+            @click.stop
+          >
+            <div class="flex items-center gap-1.5 max-w-full overflow-x-auto custom-scrollbar rounded-2xl bg-[rgba(22,26,34,0.68)] backdrop-blur-2xl p-1.5 shadow-2xl" dir="ltr">
+              <button
+                v-for="(it, idx) in draftItems"
+                :key="`pop-${it.id}`"
+                type="button"
+                class="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 transition border-2"
+                :class="idx === activeIndex ? 'border-[var(--tg-blue,#3390ec)]' : (it.selected ? 'border-transparent' : 'border-transparent opacity-50')"
+                @click="onSelectItem(idx); mobileStripOpen = false"
+              >
+                <img v-if="it.type === 'photo'" :src="it.croppedPreviewUrl || it.bakedPaintUrl || it.previewUrl" alt="" class="w-full h-full object-cover" />
+                <img v-else-if="it.type === 'video' && it.posterUrl" :src="it.posterUrl" alt="" class="w-full h-full object-cover" />
+                <video v-else-if="it.type === 'video'" :src="`${it.previewUrl}#t=0.1`" muted playsinline preload="metadata" class="w-full h-full object-cover" />
+                <span
+                  class="absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center border border-white/80 transition"
+                  :class="it.selected ? 'bg-[var(--tg-blue,#3390ec)] text-[var(--tg-on-accent,#fff)]' : 'bg-black/40 text-transparent'"
+                  @click.stop="toggleSelected(idx)"
+                >
+                  <SolarIcon v-if="it.selected" name="checkBold" class="w-3 h-3" />
+                </span>
+              </button>
+            </div>
+          </div>
+        </transition>
+
         <div
-          class="mc-stage-wrap relative flex-1 min-h-0 flex items-center justify-center bg-black md:rounded-2xl overflow-hidden"
+          class="mc-stage-wrap absolute inset-0 min-h-0 flex items-center justify-center bg-black overflow-hidden"
+          :class="{ 'mc-stage-wrap--mobile-crop': cropMode }"
           :style="stageKeyboardStyle"
-          @click="menuOpen = false; qualityOpen = false"
+          @pointerdown="onStageSwipeDown"
+          @pointermove="onStageSwipeMove"
+          @pointerup="onStageSwipeUp"
+          @pointercancel="onStageSwipeCancel"
+          @click="onStageClick"
         >
           <div v-if="activeType === 'file'" class="mc-file-stage flex flex-col items-center justify-center gap-3 px-6 text-center">
             <span class="w-20 h-20 rounded-2xl flex items-center justify-center text-white text-lg font-extrabold shadow-lg" :style="{ background: fileTileColor(activeItem || { fileName: activeFileName }) }">
@@ -303,7 +344,7 @@
           </div>
           <div v-else-if="activeType === 'photo' && activePreviewUrl" class="mc-stage w-full h-full relative overflow-hidden">
             <vue-cropper
-              v-if="!paintMode && !filterMode"
+              v-if="!paintMode && !filterMode && cropMode"
               ref="cropper"
               :key="`photo-${activeItemId}-${cropperKey}`"
               :src="activeCropperSrc"
@@ -326,13 +367,26 @@
               :container-style="{ width: '100%', height: '100%', touchAction: 'none' }"
               :img-style="{ display: 'block', maxWidth: '100%' }"
             />
+            <!-- Clean fullscreen photo preview (cropper only mounts when Crop is tapped) -->
+            <div
+              v-if="!cropMode && !paintMode && !filterMode"
+              class="absolute inset-0 flex items-center justify-center bg-black"
+            >
+              <img
+                :src="mobilePhotoDisplayUrl"
+                alt=""
+                class="w-full h-full object-contain select-none"
+                :style="{ filter: activeFilterCss }"
+                draggable="false"
+              />
+            </div>
             <!-- Filter preview (full image, no crop chrome) -->
             <div
               v-if="filterMode"
               class="mc-filter-stage absolute inset-0 flex items-center justify-center bg-black"
             >
               <img
-                :src="activePreviewUrl"
+                :src="mobilePhotoDisplayUrl"
                 alt=""
                 class="mc-filter-preview"
                 :style="{ filter: activeFilterCss }"
@@ -348,7 +402,7 @@
               <div class="mc-paint-fit" :style="paintFitStyle">
                 <img
                   ref="paintBase"
-                  :src="activePreviewUrl"
+                  :src="activeEditedBaseUrl"
                   alt=""
                   class="mc-paint-base"
                   :style="{ filter: activeFilterCss }"
@@ -370,7 +424,17 @@
           </div>
 
           <div v-else-if="activeType === 'video' && activePreviewUrl" class="mc-stage w-full h-full flex flex-col">
-            <div class="flex-1 min-h-0 flex items-center justify-center relative">
+            <!-- Telegram-style Select Frame full-screen cover preview -->
+            <div v-if="coverPickerOpen" class="flex-1 min-h-0 flex items-center justify-center relative bg-black p-2">
+              <img
+                v-if="coverDraftUrl || activeItem?.posterUrl"
+                :src="coverDraftUrl || activeItem?.posterUrl"
+                alt=""
+                class="w-full h-full object-contain select-none"
+                draggable="false"
+              />
+            </div>
+            <div v-else class="flex-1 min-h-0 flex items-center justify-center relative">
               <video
                 ref="videoEl"
                 :key="`video-${activeItemId}`"
@@ -404,7 +468,8 @@
         </div>
 
         <div
-          class="mc-dock flex-shrink-0 px-3.5 pt-3 md:px-1 md:pt-3 md:pb-0.5"
+          class="mc-dock mc-dock--mobile absolute inset-x-0 bottom-0 z-20 flex-shrink-0 px-3 pt-4 md:px-4 transition-opacity duration-200"
+          :class="{ 'opacity-0 pointer-events-none': !paintMode && !keyboardOpen && chromeHidden }"
           :style="dockPaddingStyle"
         >
           <template v-if="activeType === 'photo'">
@@ -472,11 +537,11 @@
             <!-- Filter tools (under its own button, like paint) -->
             <div v-else-if="filterMode" class="mb-3 space-y-2">
               <div class="flex items-center justify-center gap-1.5 mb-1">
-                <button type="button" class="mc-tool active" :title="$t('messenger.mediaFilters')" aria-hidden="true">
+                <button type="button" class="mc-tool" :title="$t('messenger.mediaFilters')" aria-hidden="true">
                   <SolarIcon name="tuning" class="w-[18px] h-[18px]" />
                 </button>
                 <span class="mc-tool-sep" aria-hidden="true" />
-                <button type="button" class="mc-tool" :title="$t('messenger.mediaPaintDone')" @click="exitFilterMode">
+                <button type="button" class="mc-tool active" :title="$t('messenger.mediaPaintDone')" @click="exitFilterMode">
                   <SolarIcon name="check" class="w-[18px] h-[18px]" />
                 </button>
               </div>
@@ -493,75 +558,177 @@
                 >
                   <span
                     class="mc-filter-thumb"
-                    :style="{ filter: f.css === 'none' ? 'none' : f.css, backgroundImage: activePreviewUrl ? `url(${activePreviewUrl})` : 'none' }"
+                    :style="{ filter: f.css === 'none' ? 'none' : f.css, backgroundImage: activeEditedBaseUrl ? `url(${activeEditedBaseUrl})` : 'none' }"
                   />
                   <span class="mc-filter-label">{{ $t(f.labelKey) }}</span>
                 </button>
               </div>
             </div>
 
-            <div v-else class="flex items-center justify-center gap-1 mb-3">
-              <button
-                v-for="a in aspectOptions"
-                :key="a.id"
-                type="button"
-                class="mc-tool"
-                :class="{ active: aspectMode === a.id }"
-                :title="a.label"
-                :aria-label="a.label"
-                @click="setAspect(a.id)"
+            <!-- Telegram-style Crop & Straighten bar (custom free crop + rotation wheel) -->
+            <div v-else-if="cropMode" class="mb-1 pt-1" dir="ltr">
+              <div
+                class="text-center text-[13px] font-semibold mc-latin-num leading-none mb-2 transition-colors"
+                :class="Math.abs(fineAngle) >= 0.05 ? 'text-[var(--tg-blue-dark,#6ab2f2)]' : 'text-white/95'"
               >
-                <SolarIcon :name="aspectIconName(a.id)" class="w-[18px] h-[18px]" />
-              </button>
-              <span class="mc-tool-sep" aria-hidden="true" />
-              <button
-                type="button"
-                class="mc-tool"
-                :title="$t('messenger.mediaRotate')"
-                :aria-label="$t('messenger.mediaRotate')"
-                @click="rotate90"
-              >
-                <SolarIcon name="retry" class="w-[18px] h-[18px]" />
-              </button>
-              <button
-                type="button"
-                class="mc-tool"
-                :class="{ active: filterId !== 'original' }"
-                :title="$t('messenger.mediaFilters')"
-                :aria-label="$t('messenger.mediaFilters')"
-                @click="enterFilterMode"
-              >
-                <SolarIcon name="tuning" class="w-[18px] h-[18px]" />
-              </button>
-              <button
-                type="button"
-                class="mc-tool"
-                :class="{ active: paintHasEdits(paintState) }"
-                :title="$t('messenger.mediaPaint')"
-                :aria-label="$t('messenger.mediaPaint')"
-                @click="enterPaintMode"
-              >
-                <SolarIcon name="pen" class="w-[18px] h-[18px]" />
-              </button>
+                {{ fineAngleDisplay }}
+              </div>
+              <div class="flex items-center gap-2.5 px-1">
+                <button
+                  type="button"
+                  class="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition active:scale-95"
+                  :class="flipX ? 'text-[var(--tg-blue-dark,#6ab2f2)] bg-[rgba(var(--tg-blue-rgb,51,144,236),0.18)]' : 'text-white/90 hover:bg-white/10'"
+                  :title="$t('messenger.flipHorizontal') || 'قرینه افقی'"
+                  :aria-label="$t('messenger.flipHorizontal') || 'قرینه افقی'"
+                  @click="toggleFlipX"
+                >
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v18" stroke-dasharray="2 2.5" />
+                    <path d="M8 6H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3V6z" />
+                    <path d="M16 6h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3V6z" fill="currentColor" fill-opacity="0.25" />
+                  </svg>
+                </button>
+
+                <div
+                  ref="rotateWheelEl"
+                  class="mc-rotate-wheel relative flex-1 h-9 overflow-hidden cursor-ew-resize select-none touch-none flex items-center justify-center"
+                  @pointerdown="onRotateWheelDown"
+                >
+                  <div
+                    class="flex items-center gap-[9px] pointer-events-none will-change-transform"
+                    :style="{ transform: `translateX(${-fineAngle * 4.4}px)` }"
+                  >
+                    <span
+                      v-for="tick in 37"
+                      :key="`tk-${tick}`"
+                      class="w-[1.5px] rounded-full flex-shrink-0 transition-colors"
+                      :class="(tick - 19) % 6 === 0 ? 'h-4 bg-white/80' : 'h-2.5 bg-white/40'"
+                    />
+                  </div>
+                  <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[2.5px] h-5 rounded-full bg-[var(--tg-blue,#3390ec)] shadow-[0_0_8px_rgba(var(--tg-blue-rgb,51,144,236),0.75)] pointer-events-none" />
+                </div>
+
+                <button
+                  type="button"
+                  class="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-white/90 hover:bg-white/10 transition active:scale-95"
+                  :title="$t('messenger.mediaRotate')"
+                  :aria-label="$t('messenger.mediaRotate')"
+                  @click="rotate90"
+                >
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10 8.5L15.5 14L10 19.5L4.5 14Z" />
+                    <path d="M13.5 5.2A6.8 6.8 0 0 1 19.8 11.5" />
+                    <path d="M17.3 9.7L19.8 12L21.8 9.2" />
+                  </svg>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between px-2 pt-3">
+                <button
+                  type="button"
+                  class="px-3 py-1.5 rounded-xl text-[13px] font-semibold text-white/90 hover:bg-white/10 active:scale-95 transition uppercase tracking-wide"
+                  @click="exitCropMode(false)"
+                >
+                  {{ $t('messenger.cancel') }}
+                </button>
+                <button
+                  type="button"
+                  class="px-3 py-1.5 rounded-xl text-[13px] font-semibold transition uppercase tracking-wide"
+                  :class="hasCropChanges ? 'text-white/90 hover:bg-white/10 active:scale-95' : 'text-white/35 cursor-default'"
+                  :disabled="!hasCropChanges"
+                  @click="resetCropMode"
+                >
+                  {{ $t('messenger.reset') || 'بازنشانی' }}
+                </button>
+                <button
+                  type="button"
+                  class="px-3 py-1.5 rounded-xl text-[13px] font-bold text-[var(--tg-blue-dark,#6ab2f2)] hover:bg-[rgba(var(--tg-blue-rgb,51,144,236),0.15)] active:scale-95 transition uppercase tracking-wide"
+                  @click="exitCropMode(true)"
+                >
+                  {{ $t('messenger.crop') || 'برش' }}
+                </button>
+              </div>
             </div>
           </template>
 
           <template v-else-if="activeType === 'video'">
-            <div class="mc-trim-wrap max-w-[360px] mx-auto w-full mb-2.5" dir="ltr">
+            <!-- Telegram-style Select Frame filmstrip + Save Cover bar -->
+            <div v-if="coverPickerOpen" class="max-w-[420px] mx-auto w-full space-y-3 pb-1" dir="ltr">
+              <div class="flex justify-center">
+                <button
+                  type="button"
+                  class="px-3.5 py-1.5 rounded-full bg-[rgba(28,32,38,0.68)] backdrop-blur-xl text-[12px] font-semibold text-white/95 hover:bg-black/75 transition flex items-center gap-1.5 shadow-lg"
+                  @click="$refs.coverGalleryInput?.click()"
+                >
+                  <span>{{ $t('messenger.chooseFromGallery') || 'انتخاب از گالری' }}</span>
+                  <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <input
+                  ref="coverGalleryInput"
+                  type="file"
+                  accept="image/*"
+                  class="hidden"
+                  @change="onCoverGalleryPicked"
+                />
+              </div>
+
+              <div
+                ref="coverFilmstrip"
+                class="mc-cover-strip relative h-12 rounded-xl overflow-hidden bg-black/50 touch-none select-none cursor-ew-resize"
+                @pointerdown="onCoverStripDown"
+              >
+                <div class="absolute inset-0 flex pointer-events-none">
+                  <template v-if="videoFrames.length">
+                    <img v-for="(fr, fi) in videoFrames" :key="`cov-${fi}`" :src="fr" alt="" class="flex-1 min-w-0 h-full object-cover" draggable="false" />
+                  </template>
+                  <div v-else class="mc-trim-frames-skel" />
+                </div>
+                <div
+                  class="mc-cover-selector"
+                  :style="{ left: `${coverThumbPct}%` }"
+                />
+              </div>
+
+              <button
+                type="button"
+                class="w-full h-12 rounded-full bg-[var(--tg-blue,#3390ec)] hover:bg-[var(--tg-blue-hover,#2a82da)] text-[var(--tg-on-accent,#fff)] text-[14px] font-bold shadow-lg active:scale-[0.99] transition"
+                @click="saveVideoCover"
+              >
+                {{ $t('messenger.saveCover') || 'ذخیره کاور' }}
+              </button>
+            </div>
+
+            <template v-else>
+            <div v-if="!keyboardOpen" class="mc-trim-wrap max-w-[400px] mx-auto w-full mb-2.5" dir="ltr">
+              <div v-if="videoDuration > 0" class="flex items-center justify-center mb-1.5">
+                <button
+                  type="button"
+                  class="px-3 py-1 rounded-full bg-black/45 backdrop-blur-md text-[11.5px] font-semibold text-white/90 hover:bg-black/60 transition flex items-center gap-1"
+                  @click="openCoverPicker"
+                >
+                  <SolarIcon name="photo" class="w-3.5 h-3.5 text-white/80" />
+                  <span>{{ $t('messenger.editCover') || 'تغییر کاور' }}</span>
+                </button>
+              </div>
               <div class="mc-trim-meta">
                 <span>{{ formatDuration(trimStart) }}</span>
                 <span class="mc-trim-len">{{ formatDuration(videoCurrent) }} / {{ formatDuration(Math.max(0, trimEnd - trimStart)) }}</span>
                 <span>{{ formatDuration(trimEnd) }}</span>
               </div>
-              <div class="mc-trim" @pointerdown="onTrimPointerDown">
-                <div class="mc-trim-track" />
+              <div class="mc-trim mc-trim--filmstrip" @pointerdown="onTrimPointerDown">
+                <div class="mc-trim-frames" aria-hidden="true">
+                  <template v-if="videoFrames.length">
+                    <img v-for="(fr, fi) in videoFrames" :key="fi" :src="fr" alt="" class="mc-trim-frame" draggable="false" />
+                  </template>
+                  <div v-else class="mc-trim-frames-skel" />
+                </div>
                 <div class="mc-trim-range" :style="trimRangeStyle" />
                 <div class="mc-trim-handle start" :style="{ left: `${trimStartPct}%` }" data-handle="start" />
                 <div class="mc-trim-handle end" :style="{ left: `${trimEndPct}%` }" data-handle="end" />
                 <div class="mc-trim-playhead" :style="{ left: `${playheadPct}%` }" />
               </div>
             </div>
-            <div v-if="speedMenuOpen" class="mc-speed-bar mb-2.5" dir="ltr">
+            <div v-if="speedMenuOpen && !keyboardOpen" class="mc-speed-bar mb-2.5" dir="ltr">
               <button
                 v-for="spd in speedOptions"
                 :key="spd"
@@ -573,114 +740,210 @@
                 {{ spd }}x
               </button>
             </div>
-            <div class="flex items-center justify-center gap-1.5 mb-2.5">
-              <button
-                type="button"
-                class="mc-tool"
-                :title="videoPlaying ? 'Pause' : 'Play'"
-                :aria-label="videoPlaying ? 'Pause' : 'Play'"
-                @click="toggleVideoPlay"
+            </template>
+          </template>
+
+          <template v-if="!inPhotoSubMode && !coverPickerOpen && qualityOpen">
+            <div class="mc-quality-bar px-1.5 pt-1.5 pb-1">
+              <div class="flex items-center justify-between text-[12px] font-medium text-white/85 mb-2" dir="ltr">
+                <span>{{ $t('messenger.smallerSize') || 'حجم کمتر' }}</span>
+                <span>{{ $t('messenger.higherQuality') || 'کیفیت بالاتر' }}</span>
+              </div>
+              <div
+                ref="qualityTrackEl"
+                class="relative h-8 flex items-center cursor-pointer select-none touch-none mx-2"
+                dir="ltr"
+                @pointerdown="onQualityTrackPointerDown"
               >
-                <SolarIcon :name="videoPlaying ? 'pause' : 'play'" class="w-[17px] h-[17px]" />
-              </button>
-              <button
-                type="button"
-                class="mc-tool mc-tool-pill"
-                :class="{ active: muteAudio }"
-                :title="muteAudio ? $t('messenger.mediaAsGif') : $t('messenger.mediaWithSound')"
-                :aria-label="muteAudio ? $t('messenger.mediaAsGif') : $t('messenger.mediaWithSound')"
-                @click="muteAudio = !muteAudio"
-              >
-                <SolarIcon :name="muteAudio ? 'gif' : 'volumeLoud'" class="w-[17px] h-[17px]" />
-                <span class="text-[11px] font-bold tracking-wide">GIF</span>
-              </button>
-              <button
-                type="button"
-                class="mc-tool mc-tool-pill"
-                :class="{ active: speedMenuOpen || playbackSpeed !== 1 }"
-                title="Playback speed"
-                aria-label="Playback speed"
-                @click="speedMenuOpen = !speedMenuOpen"
-              >
-                <SolarIcon name="speed" class="w-[17px] h-[17px]" />
-                <span class="text-[11px] font-bold tabular-nums">{{ playbackSpeed }}x</span>
-              </button>
-              <button
-                type="button"
-                class="mc-tool"
-                :title="$t('messenger.mediaSendFromHere')"
-                :aria-label="$t('messenger.mediaSendFromHere')"
-                @click="setSendFromHere"
-              >
-                <SolarIcon name="scissors" class="w-[17px] h-[17px]" />
-              </button>
+                <div class="relative w-full h-[3px] rounded-full bg-white/25">
+                  <div
+                    class="absolute left-0 top-0 bottom-0 rounded-full bg-[var(--tg-blue,#3390ec)] transition-[width] duration-100"
+                    :style="{ width: qualityTrackPct + '%' }"
+                  />
+                  <button
+                    v-for="(preset, idx) in activeQualityPresets"
+                    :key="preset.id"
+                    type="button"
+                    class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-150 focus:outline-none"
+                    :class="idx === activeQualityIndex
+                      ? 'w-4 h-4 bg-[var(--tg-blue,#3390ec)] shadow-[0_0_0_4px_rgba(var(--tg-blue-rgb,51,144,236),0.28)] z-10'
+                      : idx < activeQualityIndex
+                        ? 'w-2.5 h-2.5 bg-[var(--tg-blue,#3390ec)]'
+                        : 'w-2.5 h-2.5 bg-white/45'"
+                    :style="{ left: (activeQualityPresets.length > 1 ? (idx / (activeQualityPresets.length - 1)) * 100 : 0) + '%' }"
+                    :aria-label="preset.label"
+                    @click.stop="selectQualityPresetAt(idx)"
+                  />
+                </div>
+              </div>
+              <div class="relative h-4 mx-2 mt-0.5 select-none pointer-events-none" dir="ltr">
+                <span
+                  v-for="(preset, idx) in activeQualityPresets"
+                  :key="'lbl-' + preset.id"
+                  class="mc-latin-num absolute top-0 -translate-x-1/2 text-[10.5px] font-semibold leading-none transition-colors"
+                  :class="idx === activeQualityIndex ? 'text-[var(--tg-blue-dark,#6ab2f2)]' : 'text-white/55'"
+                  :style="{ left: (activeQualityPresets.length > 1 ? (idx / (activeQualityPresets.length - 1)) * 100 : 0) + '%' }"
+                >
+                  {{ preset.label }}
+                </span>
+              </div>
+              <div class="flex items-center justify-between mt-3 pt-0.5" dir="ltr">
+                <button
+                  type="button"
+                  class="mc-icon-btn"
+                  :title="$t('messenger.cancel')"
+                  :aria-label="$t('messenger.cancel')"
+                  @click="cancelQualityPicker"
+                >
+                  <SolarIcon name="close" class="w-4 h-4" />
+                </button>
+                <div class="px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-[12px] font-semibold text-white/90 mc-latin-num">
+                  {{ qualityChipLabel }}<span v-if="estimatedOutput?.size"> · ~{{ formatBytes(estimatedOutput.size) }}</span>
+                </div>
+                <button
+                  type="button"
+                  class="w-9 h-9 rounded-full bg-[var(--tg-blue,#3390ec)] hover:bg-[var(--tg-blue-hover,#2a82da)] text-[var(--tg-on-accent,#fff)] flex items-center justify-center shadow-[0_4px_14px_rgba(var(--tg-blue-rgb,51,144,236),0.35)] active:scale-95 transition flex-shrink-0"
+                  :title="$t('messenger.done') || 'تایید'"
+                  :aria-label="$t('messenger.done') || 'تایید'"
+                  @click="confirmQualityPicker"
+                >
+                  <SolarIcon name="checkBold" class="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </template>
 
-          <textarea
-            ref="captionInputFs"
-            v-model="caption"
-            v-no-autofill="'strong'"
-            name="messenger-caption"
-            rows="1"
-            :dir="captionDir"
-            :placeholder="$t('messenger.captionPlaceholder')"
-            class="mc-caption custom-scrollbar w-full min-w-0 resize-none border-0 focus:outline-none max-h-[88px]"
-            :class="{ 'is-focused-mobile': captionFocused }"
-            enterkeyhint="send"
-            @focus="onCaptionFocus"
-            @blur="onCaptionBlur"
-            @input="autoGrowCaption"
-          />
+          <template v-if="!inPhotoSubMode && !coverPickerOpen && !qualityOpen">
+            <div class="flex items-end gap-2">
+              <div
+                class="mc-caption mc-caption--mobile-glass flex-1 min-w-0 flex items-end gap-1.5 !py-1.5 !px-3"
+                :class="{ 'is-focused-mobile': captionFocused }"
+              >
+                <button
+                  type="button"
+                  class="flex-shrink-0 w-7 h-7 mb-0.5 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition"
+                  :class="{ 'text-[var(--tg-blue-dark,#6ab2f2)]': captionEmojiOpen }"
+                  :aria-label="$t('messenger.emoji') || 'ایموجی'"
+                  @pointerdown.prevent
+                  @click="toggleCaptionEmoji('fs')"
+                >
+                  <SolarIcon :name="captionEmojiOpen ? 'keyboard' : 'emoji'" class="w-5 h-5" />
+                </button>
+                <textarea
+                  ref="captionInputFs"
+                  v-model="caption"
+                  v-no-autofill="'strong'"
+                  name="messenger-caption"
+                  rows="1"
+                  :dir="captionDir"
+                  :placeholder="$t('messenger.captionPlaceholder')"
+                  class="custom-scrollbar flex-1 min-w-0 resize-none bg-transparent border-0 py-1 text-[14px] leading-[1.35] text-white placeholder:text-white/65 focus:outline-none max-h-[88px]"
+                  enterkeyhint="send"
+                  @keydown.enter.exact="!isMobileViewport && ($event.preventDefault(), onSendBtnClick())"
+                  @focus="onCaptionFocus"
+                  @blur="onCaptionBlur"
+                  @input="autoGrowCaption"
+                />
+              </div>
+              <button
+                v-if="(keyboardOpen || captionEmojiOpen) && isMobileViewport"
+                type="button"
+                class="w-10 h-10 rounded-full bg-[var(--tg-blue,#3390ec)] text-[var(--tg-on-accent,#fff)] flex items-center justify-center shadow-lg active:scale-95 transition flex-shrink-0"
+                :disabled="busy || !canSend"
+                :aria-label="$t('messenger.send')"
+                @pointerdown.prevent
+                @click="onSendBtnClick"
+              >
+                <SolarIcon name="checkBold" class="w-[18px] h-[18px]" />
+              </button>
+            </div>
+
+            <!-- Unified Telegram-style bottom action bar: dark glass edit pill + blue send button -->
+            <div v-if="(!keyboardOpen && !captionEmojiOpen) || !isMobileViewport" class="flex items-center justify-between gap-2.5 mt-2.5">
+              <div v-if="activeType === 'photo'" class="mc-mobile-pill flex items-center gap-1 flex-1 max-w-[270px] justify-around px-2 py-1">
+                <button
+                  type="button"
+                  class="mc-mobile-pill-btn"
+                  :class="{ 'text-[var(--tg-blue-dark,#6ab2f2)]': Boolean(activeItem?.draft?.cropData || rotation || Math.abs(fineAngle) >= 0.05 || flipX) }"
+                  :title="$t('messenger.crop') || 'برش'"
+                  @click="enterCropMode"
+                >
+                  <SolarIcon name="crop" class="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  class="mc-mobile-pill-btn"
+                  :class="{ 'text-[var(--tg-blue-dark,#6ab2f2)]': paintHasEdits(paintState) }"
+                  :title="$t('messenger.mediaPaint')"
+                  @click="enterPaintMode"
+                >
+                  <SolarIcon name="pen" class="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  class="mc-mobile-pill-btn"
+                  :title="$t('messenger.mediaQualityTitle')"
+                  @click="openQualitySlider"
+                >
+                  <span class="mc-latin-badge h-7 min-w-[36px] px-2 rounded-lg bg-white/12 text-[11.5px] font-bold text-white/95">{{ qualityChipLabel }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="mc-mobile-pill-btn"
+                  :class="{ 'text-[var(--tg-blue-dark,#6ab2f2)]': filterId !== 'original' }"
+                  :title="$t('messenger.mediaFilters')"
+                  @click="enterFilterMode"
+                >
+                  <SolarIcon name="tuning" class="w-5 h-5" />
+                </button>
+              </div>
+              <div v-else-if="activeType === 'video'" class="mc-mobile-pill flex items-center gap-1 flex-1 max-w-[290px] justify-around px-2 py-1">
+                <button type="button" class="mc-mobile-pill-btn" :title="videoPlaying ? 'Pause' : 'Play'" @click="toggleVideoPlay">
+                  <SolarIcon :name="videoPlaying ? 'pause' : 'play'" class="w-5 h-5" />
+                </button>
+                <button type="button" class="mc-mobile-pill-btn" :title="muteAudio ? $t('messenger.mediaAsGif') : $t('messenger.mediaWithSound')" @click="muteAudio = !muteAudio">
+                  <span v-if="muteAudio" class="mc-latin-badge h-7 min-w-[36px] px-2 rounded-lg bg-[rgba(var(--tg-blue-rgb,51,144,236),0.24)] text-[var(--tg-blue-dark,#6ab2f2)] text-[11.5px] font-bold tracking-wide">GIF</span>
+                  <SolarIcon v-else name="volumeLoud" class="w-5 h-5" />
+                </button>
+                <button type="button" class="mc-mobile-pill-btn" :title="$t('messenger.mediaQualityTitle')" @click="openQualitySlider">
+                  <span class="mc-latin-badge h-7 min-w-[36px] px-2 rounded-lg bg-white/12 text-[11.5px] font-bold text-white/95">{{ qualityChipLabel }}</span>
+                </button>
+                <button type="button" class="mc-mobile-pill-btn" :class="{ 'text-[var(--tg-blue-dark,#6ab2f2)]': speedMenuOpen || playbackSpeed !== 1 }" @click="speedMenuOpen = !speedMenuOpen">
+                  <span class="mc-latin-num h-7 min-w-[36px] px-2 rounded-lg inline-flex items-center justify-center text-[11.5px] font-bold tabular-nums leading-none" :class="speedMenuOpen || playbackSpeed !== 1 ? 'bg-[rgba(var(--tg-blue-rgb,51,144,236),0.24)] text-[var(--tg-blue-dark,#6ab2f2)]' : 'bg-white/12 text-white/95'">{{ playbackSpeed }}x</span>
+                </button>
+                <button type="button" class="mc-mobile-pill-btn" :title="$t('messenger.mediaSendFromHere')" @click="setSendFromHere">
+                  <SolarIcon name="scissors" class="w-5 h-5" />
+                </button>
+              </div>
+              <div v-else class="flex-1" />
+
+              <button
+                type="button"
+                class="w-11 h-11 rounded-full bg-[var(--tg-blue,#3390ec)] hover:bg-[var(--tg-blue-hover,#2a82da)] text-[var(--tg-on-accent,#fff)] flex items-center justify-center shadow-[0_6px_18px_rgba(var(--tg-blue-rgb,51,144,236),0.38)] active:scale-95 transition flex-shrink-0"
+                :disabled="busy || !canSend"
+                :aria-label="$t('messenger.send')"
+                @pointerdown="onSendBtnPointerDown"
+                @pointerup="onSendBtnPointerUp"
+                @pointercancel="onSendBtnPointerUp"
+                @pointerleave="onSendBtnPointerUp"
+                @click="onSendBtnClick"
+              >
+                <span v-if="busy" class="text-[10px] font-semibold tabular-nums tracking-tight">{{ exportPct > 0 ? `${exportPct}%` : '…' }}</span>
+                <SolarIcon v-else name="sendBold" class="w-[19px] h-[19px] rtl:-scale-x-100" />
+              </button>
+            </div>
+            <MessengerEmojiPicker
+              v-if="captionEmojiOpen && isFullscreenType"
+              mobile
+              emoji-only
+              class="mt-2.5 rounded-2xl overflow-hidden shadow-2xl"
+              :style="{ height: `${emojiPanelHeightPx}px` }"
+              @select="insertCaptionEmoji"
+              @backspace="backspaceCaption"
+            />
+          </template>
         </div>
         </div>
-      </div>
-    </transition>
-
-    <transition name="mc-fade">
-      <div
-        v-if="qualityOpen"
-        class="fixed inset-0 z-[2000000060] flex items-end sm:items-center justify-center bg-black/55 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))]"
-        @click.self="qualityOpen = false"
-      >
-        <div class="mc-quality-sheet w-full max-w-[22rem] text-white overflow-hidden">
-          <div class="mc-quality-grab" aria-hidden="true" />
-          <p class="mc-quality-title">{{ $t('messenger.mediaQualityTitle') }}</p>
-
-          <button
-            type="button"
-            class="mc-quality-row"
-            :class="{ on: compress }"
-            @click="pickQuality(true)"
-          >
-            <span class="mc-quality-radio" :class="{ on: compress }" />
-            <span class="min-w-0 flex-1 text-start">
-              <span class="mc-quality-name">{{ $t('messenger.mediaQualityCompress') }}</span>
-              <span class="mc-quality-meta">{{ qualityOptionLine(true) }}</span>
-            </span>
-            <span class="mc-quality-size">{{ formatBytes(estimateFor(true).size) }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="mc-quality-row"
-            :class="{ on: !compress }"
-            @click="pickQuality(false)"
-          >
-            <span class="mc-quality-radio" :class="{ on: !compress }" />
-            <span class="min-w-0 flex-1 text-start">
-              <span class="mc-quality-name">{{ $t('messenger.mediaQualityOriginal') }}</span>
-              <span class="mc-quality-meta">{{ qualityOptionLine(false) }}</span>
-            </span>
-            <span class="mc-quality-size">{{ formatBytes(estimateFor(false).size) }}</span>
-          </button>
-
-          <div v-if="activeSize && sizeDeltaLabel" class="mc-quality-delta" dir="ltr">
-            <span>{{ formatBytes(activeSize) }}</span>
-            <span class="mc-quality-delta-arrow" aria-hidden="true">→</span>
-            <span class="mc-quality-delta-after">{{ formatBytes(estimatedOutput.size) }}</span>
-            <span class="mc-quality-delta-pct">{{ sizeDeltaLabel }}</span>
-          </div>
         </div>
       </div>
     </transition>
@@ -744,6 +1007,7 @@ import {
   PHOTO_QUALITY_ORIGINAL,
   VIDEO_COMPRESS,
   VIDEO_ORIGINAL,
+  getVideoQualityPresets,
   exportFilteredImage,
   estimateMediaOutput,
   getPhotoFilter,
@@ -751,7 +1015,9 @@ import {
   videoNeedsProcessing,
 } from './mediaEdit';
 import MediaPaintOverlay from './MediaPaintOverlay.vue';
+import MessengerEmojiPicker from './MessengerEmojiPicker.vue';
 import SolarIcon from './SolarIcon.vue';
+import { registerOverlay, OVERLAY_PRIORITY } from './interactionManagers';
 import { emojiImgUrl, onEmojiImgError } from './emojiRender';
 import {
   PAINT_COLORS,
@@ -772,6 +1038,8 @@ function emptyDraft() {
     filterId: 'original',
     aspectMode: 'free',
     rotation: 0,
+    fineAngle: 0,
+    flipX: false,
     trimStart: 0,
     trimEnd: 0,
     muteAudio: false,
@@ -786,10 +1054,11 @@ function emptyDraft() {
 
 export default {
   name: 'MediaComposerSheet',
-  components: { BottomSheetDrawer, VueCropper, MediaPaintOverlay, SolarIcon },
+  components: { BottomSheetDrawer, VueCropper, MediaPaintOverlay, MessengerEmojiPicker, SolarIcon },
   props: {
     open: { type: Boolean, default: false },
     type: { type: String, default: 'photo' },
+    recipientName: { type: String, default: '' },
     file: { type: [File, Blob], default: null },
     fileName: { type: String, default: '' },
     previewUrl: { type: String, default: '' },
@@ -801,15 +1070,19 @@ export default {
     /** Multi gallery items: { id, type, file, fileName, previewUrl, size, duration, width, height } */
     items: { type: Array, default: () => [] },
     initialCaption: { type: String, default: '' },
+    preserveOriginal: { type: Boolean, default: false },
   },
   emits: ['close', 'send', 'send-batch'],
   data() {
     return {
       caption: '',
+      captionEmojiOpen: false,
       filterId: 'original',
       aspectMode: 'free',
-      cropperKey: 0,
       rotation: 0,
+      fineAngle: 0,
+      flipX: false,
+      cropperKey: 0,
       busy: false,
       exportPct: 0,
       busyLabel: '',
@@ -818,6 +1091,10 @@ export default {
       trimEnd: 0,
       videoCurrent: 0,
       videoPlaying: false,
+      videoFrames: [],
+      coverPickerOpen: false,
+      coverTimeSec: 0,
+      coverDraftUrl: '',
       muteAudio: false,
       sheetAudioPlaying: false,
       sheetAudioCurrent: 0,
@@ -829,13 +1106,20 @@ export default {
       trimming: null,
       draftItems: [],
       activeIndex: 0,
-      compress: true,
+      compress: false,
+      videoQualityId: 'original',
+      photoQualityId: 'compressed',
+      qualityBackup: null,
       groupMode: null, // null | 'album' | 'separate'
       menuOpen: false,
       qualityOpen: false,
       askGroupOpen: false,
       pendingSend: false,
       // Paint / draw (non-destructive until send)
+      cropMode: false,
+      mobileStripOpen: false,
+      chromeHidden: false,
+      winWidth: typeof window !== 'undefined' ? window.innerWidth : 1024,
       paintMode: false,
       filterMode: false,
       paintState: emptyPaintState(),
@@ -855,6 +1139,7 @@ export default {
       vvHeight: null,
       vvOffsetTop: 0,
       keyboardInset: 0,
+      lastKeyboardHeight: 260,
       captionFocused: false,
     };
   },
@@ -875,6 +1160,7 @@ export default {
       return this.keyboardInset > 80 || this.captionFocused;
     },
     fsViewportStyle() {
+      if (this.isMobileViewport) return {};
       if (typeof window !== 'undefined' && window.innerWidth >= 1024) return {};
       if (this.vvHeight == null) return {};
       return {
@@ -885,7 +1171,10 @@ export default {
       };
     },
     stageKeyboardStyle() {
-      const kb = this.keyboardInset;
+      if (this.isMobileViewport) {
+        return { transform: 'scale(1)' };
+      }
+      const kb = this.captionEmojiOpen && this.isMobileViewport ? this.emojiPanelHeightPx : this.keyboardInset;
       if (kb < 80) {
         return {
           transform: 'scale(1)',
@@ -900,9 +1189,45 @@ export default {
         transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
       };
     },
+    isMobileViewport() {
+      return this.winWidth < 768;
+    },
+    emojiPanelHeightPx() {
+      if (!this.isMobileViewport) return 240;
+      return Math.max(200, Math.min(360, Number(this.lastKeyboardHeight) || 260));
+    },
+    inPhotoSubMode() {
+      return this.cropMode || this.paintMode || this.filterMode;
+    },
+    mobileSelectedCount() {
+      return this.draftItems.filter((i) => i.selected).length;
+    },
+    mobilePhotoDisplayUrl() {
+      return this.activeItem?.bakedPaintUrl || this.activeItem?.croppedPreviewUrl || this.activePreviewUrl;
+    },
+    activeEditedBaseUrl() {
+      return this.activeItem?.croppedPreviewUrl || this.activePreviewUrl;
+    },
+    coverThumbPct() {
+      const dur = this.videoDuration || 1;
+      return Math.max(4, Math.min(96, (this.coverTimeSec / dur) * 100));
+    },
+    mobileVideoMetaLine() {
+      const w = this.activeWidth || 0;
+      const h = this.activeHeight || 0;
+      const dur = this.formatDuration(Math.max(0, (this.trimEnd || this.videoDuration || 0) - (this.trimStart || 0)));
+      const sizeStr = this.formatBytes(this.estimatedOutput?.size || this.activeSize || 0);
+      const dims = (w > 0 && h > 0) ? `${w}×${h}, ` : '';
+      return `${dims}${dur}, ~${sizeStr}`;
+    },
     dockPaddingStyle() {
       const base = 'max(0.85rem, env(safe-area-inset-bottom))';
-      // When VV pins the shell, safe-area alone is enough; keep send reachable.
+      if (this.isMobileViewport && this.keyboardInset > 0) {
+        return {
+          bottom: `${this.keyboardInset}px`,
+          paddingBottom: '0.65rem',
+        };
+      }
       return { paddingBottom: base };
     },
     canUndoPaint() { return canUndoPaint(this.paintState); },
@@ -975,7 +1300,7 @@ export default {
       return this.activeItem?.previewUrl || this.previewUrl;
     },
     activeCropperSrc() {
-      return this.activeItem?.bakedPaintUrl || this.activePreviewUrl;
+      return this.activeItem?.paintedUncroppedUrl || this.activePreviewUrl;
     },
     activeFile() {
       return this.activeItem?.file || this.file;
@@ -1015,13 +1340,41 @@ export default {
       if (ext && ext !== this.activeFileName) parts.push(String(ext).toUpperCase());
       return parts.join(' · ');
     },
+    activeQualityPresets() {
+      if (this.activeType === 'video') {
+        return getVideoQualityPresets(this.activeWidth, this.activeHeight);
+      }
+      return [
+        { id: 'low', label: '720', quality: 0.62, maxEdge: 960, compress: true },
+        { id: 'compressed', label: 'HD', quality: PHOTO_QUALITY_COMPRESSED.quality, maxEdge: PHOTO_QUALITY_COMPRESSED.maxEdge, compress: true },
+        { id: 'original', label: 'Original', quality: PHOTO_QUALITY_ORIGINAL.quality, maxEdge: PHOTO_QUALITY_ORIGINAL.maxEdge, compress: false },
+      ];
+    },
+    activeQualityIndex() {
+      const list = this.activeQualityPresets;
+      if (!list.length) return 0;
+      const targetId = this.activeType === 'video' ? this.videoQualityId : this.photoQualityId;
+      let idx = list.findIndex((p) => p.id === targetId);
+      if (idx === -1) {
+        idx = this.compress ? Math.max(0, list.length - 2) : list.length - 1;
+      }
+      return Math.max(0, Math.min(list.length - 1, idx));
+    },
+    activeQualityPreset() {
+      return this.activeQualityPresets[this.activeQualityIndex] || null;
+    },
+    qualityTrackPct() {
+      const len = this.activeQualityPresets.length;
+      if (len <= 1) return 100;
+      return Math.round((this.activeQualityIndex / (len - 1)) * 1000) / 10;
+    },
     estimatedOutput() {
       return this.estimateFor(this.compress);
     },
     qualityChipLabel() {
       const out = this.estimatedOutput;
       if (this.activeType === 'video') {
-        return out.label || (this.compress ? '720' : 'HD');
+        return this.activeQualityPreset?.label || out.label || (this.compress ? '720' : 'HD');
       }
       return this.compress ? (out.label || 'HD') : this.$t('messenger.mediaQualityOriginal');
     },
@@ -1048,10 +1401,19 @@ export default {
       ];
     },
     aspectRatioValue() {
-      if (this.aspectMode === '1:1') return 1;
-      if (this.aspectMode === '4:5') return 4 / 5;
-      if (this.aspectMode === '16:9') return 16 / 9;
       return NaN;
+    },
+    fineAngleDisplay() {
+      const a = Math.abs(this.fineAngle) < 0.05 ? 0 : this.fineAngle;
+      return `${a.toFixed(1)}°`;
+    },
+    hasCropChanges() {
+      return Boolean(
+        this.rotation ||
+        Math.abs(this.fineAngle) >= 0.05 ||
+        this.flipX ||
+        this.activeItem?.draft?.cropData
+      );
     },
     trimStartPct() {
       const d = this.videoDuration || 1;
@@ -1081,6 +1443,18 @@ export default {
         // the user explicitly taps the field (Telegram mobile behavior).
         this.bindVisualViewport();
         this.captionFocused = false;
+        this.cropMode = false;
+        this.mobileStripOpen = false;
+        this.chromeHidden = false;
+        if (this._unregisterOverlay) {
+          this._unregisterOverlay();
+          this._unregisterOverlay = null;
+        }
+        this._unregisterOverlay = registerOverlay({
+          kind: 'sheet',
+          priority: OVERLAY_PRIORITY.sheet + 10,
+          close: () => this.handleComposerBack(true),
+        });
       } else {
         this.pauseVideo();
         this.unlockBodyScroll();
@@ -1089,8 +1463,15 @@ export default {
         this.menuOpen = false;
         this.qualityOpen = false;
         this.askGroupOpen = false;
+        this.cropMode = false;
+        this.mobileStripOpen = false;
+        this.chromeHidden = false;
         this.paintMode = false;
         this.filterMode = false;
+        if (this._unregisterOverlay) {
+          this._unregisterOverlay();
+          this._unregisterOverlay = null;
+        }
       }
     },
     filterId() {
@@ -1126,7 +1507,24 @@ export default {
       if (this.activeItem?.type === 'video') this.syncVideoDraft();
     },
   },
+  mounted() {
+    if (this.open) {
+      if (this._unregisterOverlay) {
+        this._unregisterOverlay();
+        this._unregisterOverlay = null;
+      }
+      this._unregisterOverlay = registerOverlay({
+        kind: 'sheet',
+        priority: OVERLAY_PRIORITY.sheet + 10,
+        close: () => this.handleComposerBack(true),
+      });
+    }
+  },
   beforeUnmount() {
+    if (this._unregisterOverlay) {
+      this._unregisterOverlay();
+      this._unregisterOverlay = null;
+    }
     this.unbindTrim();
     this.pauseVideo();
     this.pauseSheetAudio();
@@ -1167,6 +1565,7 @@ export default {
     },
     syncVisualViewport() {
       if (typeof window === 'undefined') return;
+      this.winWidth = window.innerWidth;
       const vv = window.visualViewport;
       if (!vv) {
         this.vvHeight = Math.round(window.innerHeight);
@@ -1181,13 +1580,58 @@ export default {
         0,
         Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0)),
       );
+      if (this.keyboardInset > 100) {
+        this.lastKeyboardHeight = this.keyboardInset;
+      }
     },
     onCaptionFocus() {
       this.captionFocused = true;
+      this.captionEmojiOpen = false;
       this.$nextTick(() => {
         this.syncVisualViewport();
         this.syncCaptionHeight();
       });
+    },
+    toggleCaptionEmoji(kind = 'fs') {
+      const next = !this.captionEmojiOpen;
+      this.captionEmojiOpen = next;
+      const el = kind === 'sheet' ? this.$refs.captionInput : this.$refs.captionInputFs;
+      if (next) {
+        if (el && typeof el.blur === 'function') el.blur();
+      } else {
+        this.$nextTick(() => {
+          el?.focus?.({ preventScroll: true });
+        });
+      }
+    },
+    insertCaptionEmoji(emoji) {
+      if (!emoji) return;
+      const el = this.isSheetType ? this.$refs.captionInput : this.$refs.captionInputFs;
+      const text = String(this.caption || '');
+      const start = Number.isFinite(el?.selectionStart) ? el.selectionStart : text.length;
+      const end = Number.isFinite(el?.selectionEnd) ? el.selectionEnd : start;
+      this.caption = text.slice(0, start) + emoji + text.slice(end);
+      this.$nextTick(() => {
+        this.resizeCaptionEl(el);
+        const pos = start + emoji.length;
+        try { el?.setSelectionRange?.(pos, pos); } catch (e) { /* noop */ }
+      });
+    },
+    backspaceCaption() {
+      const el = this.isSheetType ? this.$refs.captionInput : this.$refs.captionInputFs;
+      const text = String(this.caption || '');
+      if (!text) return;
+      const start = Number.isFinite(el?.selectionStart) ? el.selectionStart : text.length;
+      const end = Number.isFinite(el?.selectionEnd) ? el.selectionEnd : start;
+      if (end > start) {
+        this.caption = text.slice(0, start) + text.slice(end);
+      } else if (start > 0) {
+        const arr = Array.from(text.slice(0, start));
+        arr.pop();
+        const prefix = arr.join('');
+        this.caption = prefix + text.slice(end);
+      }
+      this.$nextTick(() => this.resizeCaptionEl(el));
     },
     onCaptionBlur() {
       this.captionFocused = false;
@@ -1228,6 +1672,7 @@ export default {
       const dur = this.activeType === 'video'
         ? (this.videoDuration || this.activeDuration || 0)
         : null;
+      const preset = this.activeType === 'video' ? this.activeQualityPreset : null;
       return estimateMediaOutput({
         type: this.activeType || this.type,
         originalSize: this.activeSize || 0,
@@ -1237,6 +1682,7 @@ export default {
         trimStart: this.activeType === 'video' ? this.trimStart : 0,
         trimEnd: this.activeType === 'video' ? this.trimEnd : null,
         compress: !!compress,
+        qualityPreset: preset,
       });
     },
     qualityOptionLine(compress) {
@@ -1253,8 +1699,66 @@ export default {
       this.compress = !!compress;
       this.qualityOpen = false;
     },
+    openQualitySlider() {
+      this.qualityBackup = {
+        compress: this.compress,
+        videoQualityId: this.videoQualityId,
+        photoQualityId: this.photoQualityId,
+      };
+      this.speedMenuOpen = false;
+      this.qualityOpen = true;
+    },
+    cancelQualityPicker() {
+      if (this.qualityBackup) {
+        this.compress = this.qualityBackup.compress;
+        this.videoQualityId = this.qualityBackup.videoQualityId;
+        this.photoQualityId = this.qualityBackup.photoQualityId;
+      }
+      this.qualityBackup = null;
+      this.qualityOpen = false;
+    },
+    confirmQualityPicker() {
+      this.qualityBackup = null;
+      this.qualityOpen = false;
+    },
+    selectQualityPresetAt(idx) {
+      const list = this.activeQualityPresets;
+      const clamped = Math.max(0, Math.min(list.length - 1, idx));
+      const preset = list[clamped];
+      if (!preset) return;
+      if (this.activeType === 'video') {
+        this.videoQualityId = preset.id;
+      } else {
+        this.photoQualityId = preset.id;
+      }
+      this.compress = preset.compress !== false;
+    },
+    onQualityTrackPointerDown(e) {
+      const el = this.$refs.qualityTrackEl;
+      if (!el) return;
+      const updateFromEvent = (ev) => {
+        const rect = el.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        const len = this.activeQualityPresets.length;
+        if (len <= 1) return;
+        const idx = Math.round(ratio * (len - 1));
+        this.selectQualityPresetAt(idx);
+      };
+      updateFromEvent(e);
+      const onMove = (ev) => updateFromEvent(ev);
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
     resetEditor() {
       this.caption = this.initialCaption || '';
+      this.captionEmojiOpen = false;
       this.busy = false;
       this.exportPct = 0;
       this.busyLabel = '';
@@ -1262,7 +1766,10 @@ export default {
       this.qualityOpen = false;
       this.askGroupOpen = false;
       this.pendingSend = false;
-      this.compress = true;
+      this.compress = this.preserveOriginal ? false : (this.type === 'photo');
+      this.videoQualityId = 'original';
+      this.photoQualityId = this.preserveOriginal ? 'original' : 'compressed';
+      this.qualityBackup = null;
       this.groupMode = null;
       this.paintMode = false;
       this.filterMode = false;
@@ -1324,8 +1831,10 @@ export default {
       const draft = {
         ...prev,
         filterId: this.filterId,
-        aspectMode: this.aspectMode,
+        aspectMode: 'free',
         rotation: this.rotation,
+        fineAngle: this.fineAngle,
+        flipX: this.flipX,
         muteAudio: this.muteAudio,
         playbackSpeed: this.playbackSpeed,
         paint: clonePaintState(this.paintState),
@@ -1349,7 +1858,18 @@ export default {
               imageSmoothingEnabled: true,
               imageSmoothingQuality: 'high',
             });
-            if (snap) item.croppedCanvas = snap;
+            if (snap) {
+              item.croppedCanvas = snap;
+              try { item.croppedPreviewUrl = snap.toDataURL('image/jpeg', 0.92); } catch (e) { /* noop */ }
+              if (paintHasEdits(this.paintState)) {
+                if (item.bakedPaintUrl) {
+                  try { if (item.bakedPaintUrl.startsWith('blob:')) URL.revokeObjectURL(item.bakedPaintUrl); } catch (e) { /* noop */ }
+                  item.bakedPaintUrl = '';
+                }
+                this.paintState = emptyPaintState();
+                draft.paint = emptyPaintState();
+              }
+            }
           } catch (e) { /* noop */ }
         }
         // Photo drafts shouldn't clobber video trim fields with zeros.
@@ -1373,8 +1893,10 @@ export default {
       const item = this.draftItems[this.activeIndex];
       const d = { ...emptyDraft(), ...(item?.draft || {}) };
       this.filterId = d.filterId || 'original';
-      this.aspectMode = d.aspectMode || 'free';
+      this.aspectMode = 'free';
       this.rotation = Number(d.rotation) || 0;
+      this.fineAngle = Number(d.fineAngle) || 0;
+      this.flipX = !!d.flipX;
       this.muteAudio = !!d.muteAudio;
       this.playbackSpeed = Number(d.playbackSpeed) || 1;
       this.speedMenuOpen = false;
@@ -1383,6 +1905,10 @@ export default {
       this.filterMode = false;
       this.videoPlaying = false;
       this.videoCurrent = 0;
+      this.videoFrames = [];
+      this.coverPickerOpen = false;
+      this.coverTimeSec = 0;
+      this.coverDraftUrl = '';
 
       if (item?.type === 'video') {
         const dur = Number(d.videoDuration) || Number(item.duration) || 0;
@@ -1458,6 +1984,7 @@ export default {
     enterPaintMode() {
       if (this.activeType !== 'photo') return;
       this.saveActiveDraft();
+      this.chromeHidden = false;
       this.filterMode = false;
       this.paintMode = true;
       this.paintTool = 'pen';
@@ -1511,17 +2038,22 @@ export default {
     async rebuildBakedPaintPreview() {
       const item = this.activeItem;
       if (!item || item.type !== 'photo') return;
-      if (item.bakedPaintUrl) {
-        try { URL.revokeObjectURL(item.bakedPaintUrl); } catch (e) { /* noop */ }
+      const prevBaked = item.bakedPaintUrl || '';
+      const prevUncropped = item.paintedUncroppedUrl || '';
+      const paintSourceUrl = item.croppedPreviewUrl || item.previewUrl;
+      if (!paintHasEdits(this.paintState) || !paintSourceUrl) {
+        if (prevBaked) {
+          try { if (prevBaked.startsWith('blob:')) URL.revokeObjectURL(prevBaked); } catch (e) { /* noop */ }
+        }
         item.bakedPaintUrl = '';
+        return;
       }
-      if (!paintHasEdits(this.paintState) || !item.previewUrl) return;
-      try {
+      const bakeOnto = async (src) => {
         const img = await new Promise((resolve, reject) => {
           const el = new Image();
           el.onload = () => resolve(el);
           el.onerror = reject;
-          el.src = item.previewUrl;
+          el.src = src;
         });
         const c = document.createElement('canvas');
         c.width = img.naturalWidth || img.width || 1;
@@ -1529,8 +2061,27 @@ export default {
         c.getContext('2d').drawImage(img, 0, 0);
         const out = applyPaintToCanvas(c, this.paintState) || c;
         const blob = await new Promise((resolve) => out.toBlob((b) => resolve(b), 'image/png'));
-        if (blob) {
-          item.bakedPaintUrl = URL.createObjectURL(blob);
+        return blob ? URL.createObjectURL(blob) : '';
+      };
+      try {
+        const baked = await bakeOnto(paintSourceUrl);
+        if (baked) {
+          item.bakedPaintUrl = baked;
+          if (prevBaked && prevBaked !== prevUncropped && prevBaked.startsWith('blob:')) {
+            try { URL.revokeObjectURL(prevBaked); } catch (e) { /* noop */ }
+          }
+        }
+        const uncroppedBase = prevUncropped || item.previewUrl;
+        if (uncroppedBase && uncroppedBase !== paintSourceUrl) {
+          const uncropped = await bakeOnto(uncroppedBase);
+          if (uncropped) {
+            item.paintedUncroppedUrl = uncropped;
+            if (prevUncropped && prevUncropped.startsWith('blob:')) {
+              try { URL.revokeObjectURL(prevUncropped); } catch (e) { /* noop */ }
+            }
+          }
+        } else if (baked) {
+          item.paintedUncroppedUrl = baked;
         }
       } catch (e) { /* keep unbaked fallback */ }
     },
@@ -1597,6 +2148,117 @@ export default {
       this.groupMode = mode;
       this.menuOpen = false;
     },
+    blurCaptionInputs() {
+      for (const key of ['captionInputFs', 'captionInput']) {
+        const el = this.$refs?.[key];
+        if (el && typeof el.blur === 'function') {
+          try { el.blur(); } catch (e) { /* noop */ }
+        }
+      }
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      if (active && typeof active.blur === 'function' && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT')) {
+        try { active.blur(); } catch (e) { /* noop */ }
+      }
+    },
+    handleComposerBack(fromOverlay = false) {
+      const subResult = fromOverlay === true ? 'keep' : true;
+      if (this.captionEmojiOpen) { this.captionEmojiOpen = false; return subResult; }
+      if (this.askGroupOpen) { this.onAskGroupClose(); return subResult; }
+      if (this.qualityOpen) { this.cancelQualityPicker(); return subResult; }
+      if (this.menuOpen) { this.menuOpen = false; return subResult; }
+      if (this.speedMenuOpen) { this.speedMenuOpen = false; return subResult; }
+      if (this.mobileStripOpen) { this.mobileStripOpen = false; return subResult; }
+      if (this.coverPickerOpen) { this.coverPickerOpen = false; this.coverDraftUrl = ''; return subResult; }
+      if (this.cropMode) { this.exitCropMode(false); return subResult; }
+      if (this.paintMode) { this.exitPaintMode(); return subResult; }
+      if (this.filterMode) { this.exitFilterMode(); return subResult; }
+      if (this.captionFocused || this.keyboardOpen) {
+        this.blurCaptionInputs();
+        this.captionFocused = false;
+        return subResult;
+      }
+      this.onClose();
+      return true;
+    },
+    enterCropMode() {
+      if (this.activeType !== 'photo') return;
+      this.mobileStripOpen = false;
+      this.chromeHidden = false;
+      this.paintMode = false;
+      this.filterMode = false;
+      this.cropMode = true;
+      this.cropperKey += 1;
+    },
+    async exitCropMode(apply = true) {
+      if (apply) {
+        this.saveActiveDraft();
+        const item = this.activeItem;
+        const vue = this.$refs.cropper;
+        const inst = this.getCropper();
+        const getCanvas = vue?.getCroppedCanvas?.bind(vue) || inst?.getCroppedCanvas?.bind(inst);
+        if (item && getCanvas) {
+          try {
+            const snap = getCanvas({
+              maxWidth: 1600,
+              maxHeight: 1600,
+              imageSmoothingEnabled: true,
+              imageSmoothingQuality: 'high',
+            });
+            if (snap) {
+              item.croppedCanvas = snap;
+              try { item.croppedPreviewUrl = snap.toDataURL('image/jpeg', 0.92); } catch (e) { /* noop */ }
+              if (paintHasEdits(this.paintState)) {
+                if (item.bakedPaintUrl) {
+                  try { if (item.bakedPaintUrl.startsWith('blob:')) URL.revokeObjectURL(item.bakedPaintUrl); } catch (e) { /* noop */ }
+                  item.bakedPaintUrl = '';
+                }
+                this.paintState = emptyPaintState();
+                if (item.draft) item.draft.paint = emptyPaintState();
+              }
+            }
+          } catch (e) { /* noop */ }
+        }
+      }
+      this.chromeHidden = false;
+      this.cropMode = false;
+    },
+    onStageSwipeDown(e) {
+      if (!this.isMulti || this.inPhotoSubMode || this.coverPickerOpen) return;
+      if (e.button != null && e.button !== 0) return;
+      this._stageSwipe = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    },
+    onStageSwipeMove(e) {
+      if (!this._stageSwipe || e.pointerId !== this._stageSwipe.pointerId) return;
+      if (Math.abs(e.clientY - this._stageSwipe.y) > 44) {
+        this._stageSwipe = null;
+      }
+    },
+    onStageSwipeUp(e) {
+      const sw = this._stageSwipe;
+      this._stageSwipe = null;
+      if (!sw || (e.pointerId != null && e.pointerId !== sw.pointerId)) return;
+      const dx = (e.clientX || 0) - sw.x;
+      if (Math.abs(dx) < 48) return;
+      const delta = dx < 0 ? 1 : -1;
+      const next = Math.max(0, Math.min(this.draftItems.length - 1, this.activeIndex + delta));
+      if (next !== this.activeIndex) {
+        this.onSelectItem(next);
+      }
+    },
+    onStageClick() {
+      if (this.menuOpen || this.qualityOpen || this.mobileStripOpen) {
+        this.menuOpen = false;
+        this.qualityOpen = false;
+        this.mobileStripOpen = false;
+        return;
+      }
+      if (!this.paintMode && !this.keyboardOpen) {
+        this.chromeHidden = !this.chromeHidden;
+      }
+    },
+    onStageSwipeCancel() {
+      this._stageSwipe = null;
+    },
     onClose() {
       if (this.busy) return;
       this.pauseVideo();
@@ -1644,7 +2306,9 @@ export default {
       if (!cropper || !d) return;
       const apply = () => {
         try {
-          if (d.rotation) cropper.rotateTo(d.rotation);
+          const totalRot = (Number(d.rotation) || 0) + (Number(d.fineAngle) || 0);
+          if (totalRot) cropper.rotateTo(totalRot);
+          if (d.flipX) cropper.scaleX(-1);
           if (d.canvasData) cropper.setCanvasData(d.canvasData);
           if (d.cropBoxData) cropper.setCropBoxData(d.cropBoxData);
           else if (d.cropData) cropper.setData(d.cropData);
@@ -1669,8 +2333,12 @@ export default {
         this.$nextTick(() => this.applyCropperFilter());
         return;
       }
-      if (this.rotation) {
-        try { c.rotateTo(this.rotation); } catch (e) { /* noop */ }
+      const totalRot = (Number(this.rotation) || 0) + (Number(this.fineAngle) || 0);
+      if (totalRot) {
+        try { c.rotateTo(totalRot); } catch (e) { /* noop */ }
+      }
+      if (this.flipX) {
+        try { c.scaleX(-1); } catch (e) { /* noop */ }
       }
       // Initial crop must cover the full image (not the default inset box).
       const applyFull = () => {
@@ -1713,6 +2381,7 @@ export default {
     enterFilterMode() {
       if (this.activeType !== 'photo') return;
       this.saveActiveDraft();
+      this.chromeHidden = false;
       this.paintMode = false;
       this.filterMode = true;
       this.menuOpen = false;
@@ -1745,10 +2414,236 @@ export default {
       this.rotation = (this.rotation + 90) % 360;
       const c = this.getCropper();
       if (c) {
-        try { c.rotate(90); } catch (e) { /* noop */ }
+        try {
+          c.clear();
+          c.rotateTo(this.rotation + this.fineAngle);
+        } catch (e) { /* noop */ }
+        this.$nextTick(() => {
+          requestAnimationFrame(() => {
+            try {
+              const cont = c.getContainerData();
+              const img = c.getImageData();
+              if (!cont?.width || !cont?.height || !img?.naturalWidth || !img?.naturalHeight) return;
+              const swapped = Math.abs(this.rotation) % 180 === 90;
+              const rw = swapped ? img.naturalHeight : img.naturalWidth;
+              const rh = swapped ? img.naturalWidth : img.naturalHeight;
+              const pad = 24;
+              const maxW = Math.max(40, cont.width - pad);
+              const maxH = Math.max(40, cont.height - pad);
+              const scale = Math.min(maxW / rw, maxH / rh);
+              const cw = rw * scale;
+              const ch = rh * scale;
+              c.setCanvasData({
+                left: (cont.width - cw) / 2,
+                top: (cont.height - ch) / 2,
+                width: cw,
+                height: ch,
+              });
+              c.crop();
+              const cv = c.getCanvasData();
+              c.setCropBoxData({
+                left: cv.left,
+                top: cv.top,
+                width: cv.width,
+                height: cv.height,
+              });
+            } catch (err) { /* noop */ }
+          });
+        });
       }
-      // Keep draft rotation in sync immediately so a quick switch doesn't lose it.
       if (this.activeItem?.draft) this.activeItem.draft.rotation = this.rotation;
+    },
+    toggleFlipX() {
+      this.flipX = !this.flipX;
+      const c = this.getCropper();
+      if (c) {
+        try { c.scaleX(this.flipX ? -1 : 1); } catch (e) { /* noop */ }
+      }
+      if (this.activeItem?.draft) this.activeItem.draft.flipX = this.flipX;
+    },
+    onRotateWheelDown(e) {
+      const startX = e.clientX || 0;
+      const startAngle = Number(this.fineAngle) || 0;
+      const applyAngle = (ang) => {
+        const clamped = Math.max(-45, Math.min(45, Math.round(ang * 10) / 10));
+        this.fineAngle = Math.abs(clamped) < 0.35 ? 0 : clamped;
+        const c = this.getCropper();
+        if (c) {
+          try { c.rotateTo(this.rotation + this.fineAngle); } catch (err) { /* noop */ }
+        }
+        if (this.activeItem?.draft) this.activeItem.draft.fineAngle = this.fineAngle;
+      };
+      const onMove = (ev) => {
+        const dx = (ev.clientX || 0) - startX;
+        applyAngle(startAngle - dx / 4.4);
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    resetCropMode() {
+      this.rotation = 0;
+      this.fineAngle = 0;
+      this.flipX = false;
+      const item = this.activeItem;
+      if (item?.draft) {
+        item.draft.rotation = 0;
+        item.draft.fineAngle = 0;
+        item.draft.flipX = false;
+        item.draft.cropData = null;
+        item.draft.canvasData = null;
+        item.draft.cropBoxData = null;
+      }
+      this.cropperKey += 1;
+    },
+    openCoverPicker() {
+      this.pauseVideo();
+      this.chromeHidden = false;
+      this.coverDraftUrl = this.activeItem?.posterUrl || this.videoFrames?.[0] || '';
+      this.coverPickerOpen = true;
+      this.captureCoverAtTime(this.coverTimeSec || 0.1);
+    },
+    saveVideoCover() {
+      if (this.activeItem && this.coverDraftUrl) {
+        this.activeItem.posterUrl = this.coverDraftUrl;
+      }
+      this.coverPickerOpen = false;
+    },
+    onCoverGalleryPicked(e) {
+      const file = e?.target?.files?.[0];
+      if (e?.target) e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          this.coverDraftUrl = reader.result;
+        }
+      };
+      reader.readAsDataURL(file);
+    },
+    onCoverStripDown(e) {
+      const strip = this.$refs.coverFilmstrip;
+      if (!strip || !this.videoDuration) return;
+      const scrubAt = (clientX) => {
+        const rect = strip.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+        const t = ratio * this.videoDuration;
+        this.coverTimeSec = t;
+        if (this.videoFrames.length) {
+          const idx = Math.min(this.videoFrames.length - 1, Math.max(0, Math.floor(ratio * this.videoFrames.length)));
+          this.coverDraftUrl = this.videoFrames[idx];
+        }
+        this.captureCoverAtTime(t);
+      };
+      scrubAt(e.clientX);
+      const move = (ev) => scrubAt(ev.clientX);
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    },
+    async captureCoverAtTime(t) {
+      const item = this.activeItem;
+      if (!item?.previewUrl || typeof document === 'undefined') return;
+      if (this._coverProbeBusy) return;
+      this._coverProbeBusy = true;
+      try {
+        if (!this._coverProbeEl) {
+          const p = document.createElement('video');
+          p.muted = true;
+          p.playsInline = true;
+          p.src = item.previewUrl;
+          await new Promise((resolve) => {
+            p.onloadeddata = resolve;
+            p.onerror = resolve;
+            setTimeout(resolve, 1000);
+          });
+          this._coverProbeEl = p;
+        }
+        const probe = this._coverProbeEl;
+        if (probe.src !== item.previewUrl) {
+          probe.src = item.previewUrl;
+          await new Promise((resolve) => {
+            probe.onloadeddata = resolve;
+            probe.onerror = resolve;
+            setTimeout(resolve, 1000);
+          });
+        }
+        await new Promise((resolve) => {
+          probe.onseeked = resolve;
+          try { probe.currentTime = t; } catch { resolve(); }
+          setTimeout(resolve, 300);
+        });
+        const vw = probe.videoWidth || 320;
+        const vh = probe.videoHeight || 240;
+        const scale = Math.min(1, 640 / Math.max(vw, vh));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(vw * scale));
+        canvas.height = Math.max(1, Math.round(vh * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(probe, 0, 0, canvas.width, canvas.height);
+          this.coverDraftUrl = canvas.toDataURL('image/jpeg', 0.84);
+        }
+      } catch { /* noop */ }
+      this._coverProbeBusy = false;
+    },
+    async captureVideoFilmstrip(item, duration) {
+      if (!item?.previewUrl || !duration || typeof document === 'undefined') return;
+      const targetId = item.id;
+      const count = 8;
+      const frames = [];
+      try {
+        const probe = document.createElement('video');
+        probe.muted = true;
+        probe.playsInline = true;
+        probe.preload = 'auto';
+        probe.src = item.previewUrl;
+        await new Promise((resolve) => {
+          probe.onloadeddata = resolve;
+          probe.onerror = resolve;
+          setTimeout(resolve, 1500);
+        });
+        const vw = probe.videoWidth || 160;
+        const vh = probe.videoHeight || 90;
+        const th = 56;
+        const tw = Math.max(32, Math.round((vw / vh) * th));
+        const canvas = document.createElement('canvas');
+        canvas.width = tw;
+        canvas.height = th;
+        const ctx = canvas.getContext('2d');
+        for (let i = 0; i < count; i += 1) {
+          if (this.activeItemId !== targetId) break;
+          const t = Math.min(Math.max(0.05, (duration * (i + 0.5)) / count), Math.max(0.05, duration - 0.05));
+          await new Promise((resolve) => {
+            const done = () => {
+              probe.onseeked = null;
+              resolve();
+            };
+            probe.onseeked = done;
+            try { probe.currentTime = t; } catch { done(); }
+            setTimeout(done, 350);
+          });
+          if (ctx) {
+            ctx.drawImage(probe, 0, 0, tw, th);
+            try {
+              const url = canvas.toDataURL('image/jpeg', 0.65);
+              frames.push(url);
+              if (i === 0 && !item.posterUrl) item.posterUrl = url;
+            } catch { /* taint */ }
+          }
+        }
+        if (this.activeItemId === targetId && frames.length) {
+          this.videoFrames = frames;
+        }
+      } catch { /* fallback to plain trim track */ }
     },
     onVideoMeta() {
       const el = this.$refs.videoEl;
@@ -1756,6 +2651,12 @@ export default {
       const d = Number(el.duration) || Number(this.activeDuration) || 0;
       if (!Number.isFinite(d) || d <= 0) return;
       this.videoDuration = d;
+      const item = this.activeItem;
+      if (item && el.videoWidth && !item.width) {
+        item.width = el.videoWidth;
+        item.height = el.videoHeight;
+      }
+      this.captureVideoFilmstrip(item, d);
 
       const draft = this.activeItem?.draft;
       if (draft?.trimSet) {
@@ -1961,9 +2862,13 @@ export default {
       this.resizeCaptionEl(e?.target);
     },
     photoOpts() {
+      const preset = this.activeType === 'photo' ? this.activeQualityPreset : null;
+      if (preset) return { quality: preset.quality, maxEdge: preset.maxEdge };
       return this.compress ? PHOTO_QUALITY_COMPRESSED : PHOTO_QUALITY_ORIGINAL;
     },
     videoOpts() {
+      const preset = this.activeType === 'video' ? this.activeQualityPreset : null;
+      if (preset) return { videoBitsPerSecond: preset.videoBitsPerSecond, maxEdge: preset.maxEdge };
       return this.compress ? VIDEO_COMPRESS : VIDEO_ORIGINAL;
     },
     onSendBtnPointerDown() {
@@ -2126,6 +3031,8 @@ export default {
         (draft.filterId && draft.filterId !== 'original') ||
         paintHasEdits(draft.paint) ||
         Boolean(draft.rotation) ||
+        Boolean(draft.fineAngle) ||
+        Boolean(draft.flipX) ||
         (draft.aspectMode && draft.aspectMode !== 'free') ||
         Boolean(draft.cropData);
       if (!this.compress && !hasPhotoEdits && item.file) {
@@ -2138,11 +3045,13 @@ export default {
           width: item.width,
           height: item.height,
           previewUrl: item.previewUrl,
+          mediaChanged: false,
         };
       }
       const opts = this.photoOpts();
+      const cropperLive = isActive && !this.paintMode && this.cropMode;
       let canvas = null;
-      if (isActive && !this.paintMode) {
+      if (cropperLive) {
         const vue = this.$refs.cropper;
         const inst = this.getCropper();
         const getCanvas = vue?.getCroppedCanvas?.bind(vue) || inst?.getCroppedCanvas?.bind(inst);
@@ -2158,7 +3067,7 @@ export default {
         canvas = item.croppedCanvas;
       }
       let baseSource = canvas || item.previewUrl;
-      const alreadyBaked = !!(item.bakedPaintUrl && (isActive && !this.paintMode));
+      const alreadyBaked = !!(canvas && cropperLive && item.paintedUncroppedUrl);
       if (paintHasEdits(draft.paint) && !alreadyBaked) {
         try {
           let paintBase = canvas;
@@ -2194,13 +3103,16 @@ export default {
         width: exported.width,
         height: exported.height,
         previewUrl: exported.previewUrl,
+        mediaChanged: true,
       };
     },
     async exportVideoItem(item, draft) {
       const silent = !!draft.muteAudio;
       const speed = Number(draft.playbackSpeed) || 1;
       const vOpts = this.videoOpts();
-      const needs = videoNeedsProcessing({
+      const srcEdge = Math.max(Number(item.width) || 0, Number(item.height) || 0);
+      const downscaleRequested = Boolean(vOpts.maxEdge && srcEdge > vOpts.maxEdge + 16);
+      const needs = downscaleRequested || videoNeedsProcessing({
         start: draft.trimStart,
         end: draft.trimEnd,
         duration: item.duration || this.videoDuration,
@@ -2234,6 +3146,45 @@ export default {
         }
       }
 
+      let coverBlob = null;
+      let posterDataUrl = item.posterUrl || null;
+      if (!posterDataUrl && item.previewUrl && typeof document !== 'undefined') {
+        try {
+          const probe = document.createElement('video');
+          probe.muted = true;
+          probe.playsInline = true;
+          probe.src = item.previewUrl;
+          await new Promise((resolve) => {
+            probe.onloadeddata = resolve;
+            probe.onerror = resolve;
+            setTimeout(resolve, 1000);
+          });
+          await new Promise((resolve) => {
+            probe.onseeked = resolve;
+            try { probe.currentTime = 0.1; } catch { resolve(); }
+            setTimeout(resolve, 350);
+          });
+          const vw = probe.videoWidth || 320;
+          const vh = probe.videoHeight || 240;
+          const scale = Math.min(1, 640 / Math.max(vw, vh));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(vw * scale));
+          canvas.height = Math.max(1, Math.round(vh * scale));
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(probe, 0, 0, canvas.width, canvas.height);
+            posterDataUrl = canvas.toDataURL('image/jpeg', 0.84);
+            item.posterUrl = posterDataUrl;
+          }
+        } catch { /* noop */ }
+      }
+      if (posterDataUrl && String(posterDataUrl).startsWith('data:')) {
+        try {
+          const resp = await fetch(posterDataUrl);
+          coverBlob = await resp.blob();
+        } catch { /* noop */ }
+      }
+
       return {
         type: 'video',
         file: outFile,
@@ -2243,8 +3194,11 @@ export default {
         width: outW,
         height: outH,
         previewUrl: outPreview,
+        coverBlob,
+        coverUrl: posterDataUrl,
         silent,
         animation: silent,
+        mediaChanged: needs,
       };
     },
   },
@@ -2301,6 +3255,11 @@ export default {
 }
 .mc-stage-wrap {
   will-change: transform;
+}
+.mc-stage-wrap--mobile-crop {
+  padding-top: calc(64px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+  padding-inline: 10px;
 }
 .mc-fs > .mc-stage-wrap,
 .mc-fs .mc-stage {
@@ -2455,11 +3414,16 @@ export default {
   flex-shrink: 0;
   overflow: hidden;
 }
+.mc-dock--mobile {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.56) 55%, rgba(0, 0, 0, 0.72) 100%);
+  padding-top: 22px;
+}
 .mc-caption {
   border-radius: 18px;
   padding: 10px 14px;
   font-size: 14px;
   line-height: 1.35;
+  font-variant-emoji: normal;
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
   caret-color: var(--tg-blue-dark, #6ab2f2);
@@ -2468,12 +3432,48 @@ export default {
 .mc-caption::placeholder {
   color: rgba(255, 255, 255, 0.32);
 }
+.mc-caption.mc-caption--mobile-glass {
+  border-radius: 22px;
+  border: none;
+  padding: 10px 16px;
+  background: rgba(24, 28, 36, 0.56);
+  color: #fff;
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+}
+.mc-caption.mc-caption--mobile-glass::placeholder {
+  color: rgba(255, 255, 255, 0.65);
+}
+.mc-mobile-pill {
+  height: 44px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(24, 28, 36, 0.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+}
+.mc-mobile-pill-btn {
+  width: 38px;
+  height: 36px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.92);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+.mc-mobile-pill-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.12);
+}
 @media (max-width: 767px) {
   .mc-caption.is-focused-mobile {
     position: relative;
     z-index: 30;
-    background: rgba(20, 26, 36, 0.52);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(20, 26, 36, 0.62);
+    border: none;
     -webkit-backdrop-filter: blur(22px) saturate(1.6);
     backdrop-filter: blur(22px) saturate(1.6);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
@@ -2482,28 +3482,15 @@ export default {
     position: sticky;
     bottom: 0;
     z-index: 30;
-    padding: 6px;
-    margin: -6px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.58);
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    -webkit-backdrop-filter: blur(20px) saturate(1.6);
-    backdrop-filter: blur(20px) saturate(1.6);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
-  }
-  :global(.dark) .mc-sheet-caption-bar.is-caption-focused,
-  :global(html.dark) .mc-sheet-caption-bar.is-caption-focused {
-    background: rgba(23, 33, 43, 0.58);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
   }
 }
 .mc-quality-sheet {
-  border-radius: 18px;
-  background: rgba(28, 28, 30, 0.94);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  border: none;
+  background: rgba(24, 28, 36, 0.66);
+  backdrop-filter: blur(28px) saturate(1.6);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
   animation: mc-sheet-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   padding-bottom: 8px;
 }
@@ -2808,11 +3795,12 @@ export default {
   inset-inline-end: 0;
   min-width: 13rem;
   padding: 5px;
-  border-radius: 14px;
-  background: rgba(28, 28, 30, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  border: none;
+  background: rgba(24, 28, 36, 0.68);
+  backdrop-filter: blur(26px) saturate(1.6);
+  -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
   z-index: 30;
 }
 .mc-menu-enter-active,
@@ -2829,13 +3817,18 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 10px;
+  padding: 9px 11px;
   border-radius: 10px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: rgba(255, 255, 255, 0.92);
   text-align: start;
-  transition: background 0.12s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.mc-menu-item.is-selected {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
+  color: var(--tg-blue-dark, #6ab2f2);
+  font-weight: 600;
 }
 .mc-menu-item:hover,
 .mc-menu-item:active {
@@ -2865,6 +3858,34 @@ export default {
 .mc-stage :deep(.cropper-view-box),
 .mc-stage :deep(.cropper-face) {
   border-radius: 2px;
+}
+.mc-stage :deep(.cropper-view-box) {
+  outline: 1.5px solid rgba(255, 255, 255, 0.92);
+  outline-color: rgba(255, 255, 255, 0.92);
+}
+.mc-stage :deep(.cropper-line) {
+  background-color: rgba(255, 255, 255, 0.55);
+}
+.mc-stage :deep(.cropper-point) {
+  background-color: #ffffff;
+  opacity: 0.95;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+}
+.mc-stage :deep(.cropper-point.point-nw),
+.mc-stage :deep(.cropper-point.point-ne),
+.mc-stage :deep(.cropper-point.point-sw),
+.mc-stage :deep(.cropper-point.point-se) {
+  width: 11px;
+  height: 11px;
+  background-color: #ffffff;
+  border-radius: 2px;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+}
+.mc-rotate-wheel {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
 }
 .mc-tool {
   width: 38px;
@@ -2897,6 +3918,19 @@ export default {
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+.mc-latin-num,
+.mc-latin-badge,
+.mc-quality-chip-main,
+.mc-speed-chip {
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif !important;
+  direction: ltr;
+}
+.mc-latin-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 .mc-speed-chip {
   height: 28px;
@@ -3018,6 +4052,48 @@ export default {
   user-select: none;
   padding-inline: 6px;
 }
+.mc-trim--filmstrip {
+  height: 38px;
+  border-radius: 10px;
+  overflow: visible;
+  background: rgba(0, 0, 0, 0.45);
+}
+.mc-trim-frames {
+  position: absolute;
+  inset: 2px 6px;
+  display: flex;
+  border-radius: 8px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mc-trim-frame {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
+}
+.mc-trim-frames-skel {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0.08) 100%);
+  background-size: 200% 100%;
+  animation: mc-skel 1.2s ease-in-out infinite;
+}
+@keyframes mc-skel {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.mc-trim--filmstrip .mc-trim-range {
+  top: 0;
+  height: 100%;
+  margin-top: 0;
+  margin-inline-start: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
 .mc-trim-track {
   position: absolute;
   inset-inline: 6px;
@@ -3065,6 +4141,44 @@ export default {
   pointer-events: none;
   z-index: 2;
 }
+.mc-cover-selector {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  border: 3px solid #ffffff;
+  background: transparent;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.mc-trim--filmstrip .mc-trim-handle {
+  top: 50%;
+  height: 38px;
+  width: 11px;
+  border: none;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.mc-trim--filmstrip .mc-trim-handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.42);
+}
+.mc-trim--filmstrip .mc-trim-playhead {
+  height: 42px;
+  width: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.65);
+}
 @media (min-width: 768px) {
   .mc-fade-enter-from .mc-fs,
   .mc-fade-leave-to .mc-fs {
@@ -3081,129 +4195,30 @@ export default {
     color: #ffffff;
   }
   .mc-header {
-    background: transparent;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 100%);
   }
   .mc-dock {
-    background: transparent;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.56) 55%, rgba(0, 0, 0, 0.72) 100%);
   }
   .mc-icon-btn {
-    background: rgba(0, 0, 0, 0.06);
-    color: #1f2937;
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
   }
   .mc-icon-btn:active {
-    background: rgba(0, 0, 0, 0.12);
+    background: rgba(255, 255, 255, 0.16);
   }
-  .mc-quality-chip {
-    background: rgba(0, 0, 0, 0.06);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-    color: #1f2937;
-  }
-  .mc-quality-chip-dot {
-    background: rgba(31, 41, 55, 0.35);
-  }
-  .mc-quality-chip-size {
-    color: rgba(31, 41, 55, 0.6);
-  }
-  .mc-tool {
-    background: rgba(0, 0, 0, 0.06);
-    border-color: rgba(0, 0, 0, 0.08);
-    color: #1f2937;
-  }
-  .mc-tool.active {
-    background: var(--tg-blue, #3390ec);
-    border-color: var(--tg-blue, #3390ec);
-    color: #fff;
-  }
+  .mc-latin-num,
+  .mc-latin-badge,
+  .mc-quality-chip-main,
   .mc-speed-chip {
-    background: rgba(0, 0, 0, 0.06);
-    border-color: rgba(0, 0, 0, 0.08);
-    color: #374151;
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif !important;
+    direction: ltr;
   }
-  .mc-speed-chip.active {
-    background: var(--tg-blue, #3390ec);
-    border-color: var(--tg-blue, #3390ec);
-    color: #fff;
-  }
-  .mc-trim-meta {
-    color: rgba(31, 41, 55, 0.58);
-  }
-  .mc-trim-len {
-    color: rgba(31, 41, 55, 0.85);
-  }
-  .mc-trim-track {
-    background: rgba(0, 0, 0, 0.15);
-  }
-  .mc-caption {
-    background: rgba(0, 0, 0, 0.055);
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    color: #111827;
-  }
-  .mc-caption::placeholder {
-    color: rgba(17, 24, 39, 0.42);
-  }
-  .mc-filter-label {
-    color: rgba(31, 41, 55, 0.65);
-  }
-  .mc-filter.active .mc-filter-label {
-    color: #111827;
-  }
-  :global(.dark) .mc-icon-btn {
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-  }
-  :global(.dark) .mc-quality-chip {
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-    color: #fff;
-  }
-  :global(.dark) .mc-quality-chip-dot {
-    background: rgba(255, 255, 255, 0.35);
-  }
-  :global(.dark) .mc-quality-chip-size {
-    color: rgba(255, 255, 255, 0.55);
-  }
-  :global(.dark) .mc-tool {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.88);
-  }
-  :global(.dark) .mc-tool.active {
-    background: var(--tg-blue, #3390ec);
-    border-color: var(--tg-blue, #3390ec);
-    color: #fff;
-  }
-  :global(.dark) .mc-speed-chip {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.78);
-  }
-  :global(.dark) .mc-speed-chip.active {
-    background: var(--tg-blue, #3390ec);
-    border-color: var(--tg-blue, #3390ec);
-    color: #fff;
-  }
-  :global(.dark) .mc-trim-meta {
-    color: rgba(255, 255, 255, 0.45);
-  }
-  :global(.dark) .mc-trim-len {
-    color: rgba(255, 255, 255, 0.72);
-  }
-  :global(.dark) .mc-trim-track {
-    background: rgba(255, 255, 255, 0.18);
-  }
-  :global(.dark) .mc-caption {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #fff;
-  }
-  :global(.dark) .mc-caption::placeholder {
-    color: rgba(255, 255, 255, 0.38);
-  }
-  :global(.dark) .mc-filter-label {
-    color: rgba(255, 255, 255, 0.55);
-  }
-  :global(.dark) .mc-filter.active .mc-filter-label {
-    color: #fff;
+  .mc-latin-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
   }
 }
 </style>

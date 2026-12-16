@@ -76,8 +76,10 @@
               type="button"
               class="messenger-emoji-picker__cell"
               :aria-label="emoji"
-              @pointerdown.prevent
-              @click.stop.prevent="pick(emoji)"
+              @pointerdown.prevent="onEmojiCellPointerDown($event)"
+              @pointerup.stop.prevent="onEmojiCellPointerUp($event, emoji)"
+              @pointercancel="onEmojiCellPointerCancel"
+              @click.stop.prevent="onEmojiCellClick(emoji)"
             >
               <img
                 :src="emojiImgUrl(emoji)"
@@ -529,7 +531,7 @@
         </svg>
       </button>
       <span v-else class="messenger-emoji-picker__bottom-spacer" aria-hidden="true" />
-      <div class="messenger-emoji-picker__bottom-tabs" role="tablist">
+      <div v-if="!emojiOnly" class="messenger-emoji-picker__bottom-tabs" role="tablist">
         <button
           v-for="m in modes"
           :key="m.id"
@@ -578,7 +580,7 @@
             <circle cx="12" cy="12" r="3" />
           </svg>
         </button>
-        <div class="messenger-emoji-picker__mode-pill" role="tablist">
+        <div v-if="!emojiOnly" class="messenger-emoji-picker__mode-pill" role="tablist">
           <button
             v-for="m in modes"
             :key="m.id"
@@ -737,6 +739,7 @@ export default {
     /** When true, settings open is delegated to parent (hover popover must not unmount sheet). */
     externalSettings: { type: Boolean, default: false },
     initialMode: { type: String, default: 'emoji' },
+    emojiOnly: { type: Boolean, default: false },
   },
   emits: ['select', 'backspace', 'send-gif', 'send-sticker', 'compose-stickers', 'edit-sticker', 'mode-change', 'open-sticker-settings', 'sticker-packs-changed'],
   data() {
@@ -1173,6 +1176,7 @@ export default {
       el.scrollTop = top;
     },
     setMode(id) {
+      if (this.emojiOnly && id !== 'emoji') return;
       if (!['emoji', 'gif', 'stickers'].includes(id)) return;
       if (this.mode === id) {
         this.$emit('mode-change', id);
@@ -1312,6 +1316,31 @@ export default {
       } catch {
         /* noop */
       }
+    },
+    onEmojiCellPointerDown(event) {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      this._emojiCellTap = {
+        x: event.clientX,
+        y: event.clientY,
+        pointerId: event.pointerId,
+      };
+    },
+    onEmojiCellPointerUp(event, emoji) {
+      const tap = this._emojiCellTap;
+      this._emojiCellTap = null;
+      if (!tap) return;
+      if (tap.pointerId != null && event.pointerId != null && tap.pointerId !== event.pointerId) return;
+      const dist = Math.hypot((event.clientX || 0) - tap.x, (event.clientY || 0) - tap.y);
+      if (dist > 14) return;
+      this._emojiCellPickedUntil = Date.now() + 450;
+      this.pick(emoji);
+    },
+    onEmojiCellPointerCancel() {
+      this._emojiCellTap = null;
+    },
+    onEmojiCellClick(emoji) {
+      if (this._emojiCellPickedUntil && Date.now() < this._emojiCellPickedUntil) return;
+      this.pick(emoji);
     },
     pick(emoji) {
       if (this.tabDrag?.moved || this.suppressTabClick) return;
@@ -2205,13 +2234,14 @@ export default {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 0;
-  padding: 2px 0 2px;
+  padding: 0;
 }
 
 .messenger-emoji-picker--mobile .messenger-emoji-picker__cell {
-  height: 40px;
-  min-height: 40px;
-  max-height: 40px;
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  max-height: 46px;
   font-size: 22px;
   border-radius: 8px;
   overflow: hidden;

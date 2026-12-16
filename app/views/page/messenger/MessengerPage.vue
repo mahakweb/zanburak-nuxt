@@ -1477,8 +1477,8 @@ export default {
 
       const closeActiveConfirmOrSheet = () => {
         const top = getTopOverlay();
-        if (top?.kind === 'confirm' || top?.kind === 'sheet' || this.anySheetOpen) {
-          if (top && typeof top.close === 'function' && (top.kind === 'confirm' || top.kind === 'sheet')) {
+        if (top || this.anySheetOpen) {
+          if (top && typeof top.close === 'function') {
             return closeTopOverlay();
           }
           this.confirm.open = false;

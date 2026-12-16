@@ -1,4 +1,4 @@
-import { defineStore, getActivePinia } from "pinia";import { useAuthStore } from "@/stores/auth";import {
+import { defineStore, getActivePinia } from "pinia";import { useAuthStore } from "@/stores/auth";import { findFirstUnreadMessageId, isCountableUnreadMessage } from "@/utils/messengerUnread";import {
   getConversations,
   getConversation,
   createConversation,
@@ -1831,6 +1831,7 @@ const state = {
     prompt: null
   },
   inAppNotifications: [],
+  unreadOpenAnchor: null,
   /** Local composer drafts keyed by conversation id (not synced). */
   drafts: loadAllDrafts(),
   /** Active 1-to-1 WebRTC call state */
@@ -3422,14 +3423,15 @@ const actions = {
     await piniaStore.fetchConversations({ page: state.conversationsPage + 1, append: true });
   },
 
-  async fetchMessages({ conversationId, beforeId = null }) {const piniaStore = this,state = piniaStore.$state;
-    const flightKey = `${conversationId}:${beforeId || 'latest'}`;
+  async fetchMessages({ conversationId, beforeId = null, perPage = 50 }) {const piniaStore = this,state = piniaStore.$state;
+    const pageLimit = Math.max(1, Math.min(100, Number(perPage) || 50));
+    const flightKey = `${conversationId}:${beforeId || 'latest'}:${pageLimit}`;
     if (messagesFetchInflight.has(flightKey)) return messagesFetchInflight.get(flightKey);
     const flight = (async () => {
     const bootP = e2eEnabledFromState(state)
       ? ensureE2eBootstrapped(state).catch(() => false)
       : Promise.resolve(false);
-    const res = await getMessages(conversationId, beforeId);
+    const res = await getMessages(conversationId, beforeId, pageLimit);
     await bootP.catch(() => false);
     const pageRows = messagesFromResponse(res);
     const hasLegacyEncrypted = listHasLegacyEncrypted(pageRows);
@@ -3553,7 +3555,56 @@ const actions = {
     }
   },
 
-  async selectConversation(payload) {const piniaStore = this,state = piniaStore.$state;
+    consumeUnreadOpenAnchor(conversationId) {
+      const anchor = this.$state.unreadOpenAnchor;
+      if (!anchor) return;
+      if (conversationId == null || String(anchor.conversationId) === String(conversationId)) {
+        this.$state.unreadOpenAnchor = null;
+      }
+    },
+
+    async ensureUnreadAnchorLoaded(conversationId, anchor) {
+      const piniaStore = this;
+      const state = piniaStore.$state;
+      if (!anchor || anchor.unreadCount <= 0) return;
+      const meId = authUserId(getRootState());
+      const stillTarget = () => (
+        (Number(state.activeConversationId) === Number(conversationId) || String(state.activeConversationId) === String(conversationId))
+        && state.unreadOpenAnchor
+        && String(state.unreadOpenAnchor.conversationId) === String(conversationId)
+      );
+
+      for (let page = 0; page < 3; page++) {
+        if (!stillTarget()) return;
+        const bucket = readMessagesBucket(state, conversationId);
+        const serverMsgs = bucket.filter((m) => isServerId(m?.id));
+        const oldestId = serverMsgs.length ? serverMsgs[0].id : null;
+        const hasMoreNow = !!readMessagesMeta(state, conversationId)?.hasMore;
+
+        let covered = !hasMoreNow || !oldestId;
+        if (!covered) {
+          if (anchor.lastReadMessageId > 0) {
+            covered = Number(oldestId) <= Number(anchor.lastReadMessageId);
+          } else {
+            const incomingCount = bucket.filter((m) => isCountableUnreadMessage(m, meId)).length;
+            covered = incomingCount >= anchor.unreadCount;
+          }
+        }
+        if (covered) break;
+        const meta = await piniaStore.fetchMessages({
+          conversationId,
+          beforeId: oldestId,
+          perPage: 100,
+        }).catch(() => null);
+        if (!meta || !meta.has_more) break;
+      }
+
+      if (stillTarget()) {
+        state.unreadOpenAnchor = { ...state.unreadOpenAnchor, ready: true };
+      }
+    },
+
+    async selectConversation(payload) {const piniaStore = this,state = piniaStore.$state;
     const rawId = typeof payload === 'object' && payload != null ?
     payload.conversationId ?? payload.id :
     payload;
@@ -3582,14 +3633,43 @@ const actions = {
     }
     // Clear badge immediately — before async getConversation can resurrect a
     // stale unread_count from DB while markRead write-behind is in flight.
+    let openingUnreadCount = 0;
+    let openingAnchor = null;
     if (!asPreview && !isDraftConversationId(conversationId)) {
       const conv = findConversation(state, conversationId);
       const unread = Number(conv?.unread_count) || 0;
+      openingUnreadCount = unread;
+      if (unread > 0) {
+        const preCached = readMessagesBucket(state, conversationId);
+        const meId = authUserId(getRootState());
+        const lastReadMessageId = conv?.pivot?.last_read_message_id ? Number(conv.pivot.last_read_message_id) : null;
+        const lastReadAtMs = conv?.pivot?.last_read_at ? (Date.parse(conv.pivot.last_read_at) || null) : null;
+        const hintFirstUnreadId = findFirstUnreadMessageId(preCached, {
+          unreadCount: unread,
+          lastReadMessageId,
+          lastReadAtMs,
+          meId,
+        });
+        openingAnchor = {
+          conversationId,
+          unreadCount: unread,
+          lastReadMessageId,
+          lastReadAtMs,
+          hintFirstUnreadId,
+          ready: false,
+          ts: Date.now(),
+        };
+        state.unreadOpenAnchor = openingAnchor;
+      } else {
+        state.unreadOpenAnchor = null;
+      }
       piniaStore._apply_RESET_CONVERSATION_UNREAD(conversationId);
       // A known chat with no badge does not need another read write.
       // Unknown chats (deep link, not in the loaded page) still mark read.
       if (!conv || unread > 0) scheduleMarkRead(conversationId);
       else markUnreadCleared(conversationId);
+    } else {
+      state.unreadOpenAnchor = null;
     }
     // Subscribe for WS peer relay (whisper) as soon as the chat is opened.
     if (!asPreview && !isDraftConversationId(conversationId)) {
@@ -3686,8 +3766,17 @@ const actions = {
       if (cachedLocked) {
         piniaStore.refreshE2eMessages(conversationId).catch(() => {});
       }
+      if (openingAnchor) {
+        piniaStore.ensureUnreadAnchorLoaded(conversationId, openingAnchor).catch(() => {
+          if (state.unreadOpenAnchor && String(state.unreadOpenAnchor.conversationId) === String(conversationId)) {
+            state.unreadOpenAnchor = { ...state.unreadOpenAnchor, ready: true };
+          }
+        });
+      }
       return { has_more: hasMore };
     }
+
+    const unreadPerPage = openingUnreadCount > 35 ? Math.min(100, openingUnreadCount + 15) : 50;
 
     if (hasDisplayableCache && !historyAlreadyLoaded) {
       // Target chat had only an optimistic/forwarded preview in memory before being opened:
@@ -3698,14 +3787,21 @@ const actions = {
         prewarmConversationCrypto(conversationId).catch(() => {});
       }
       const fetchId = conversationId;
-      piniaStore.fetchMessages({ conversationId: fetchId }).
-      then((meta) => {
+      piniaStore.fetchMessages({ conversationId: fetchId, perPage: unreadPerPage }).
+      then(async (meta) => {
         if (!stillActive()) return;
         hasMore = !!meta?.has_more;
         piniaStore._apply_MARK_CONVERSATION_LOADED(fetchId);
         piniaStore.refreshE2eMessages(fetchId).catch(() => {});
+        if (openingAnchor) {
+          await piniaStore.ensureUnreadAnchorLoaded(fetchId, openingAnchor);
+        }
       }).
-      catch(() => {});
+      catch(() => {
+        if (stillActive() && state.unreadOpenAnchor && String(state.unreadOpenAnchor.conversationId) === String(fetchId)) {
+          state.unreadOpenAnchor = { ...state.unreadOpenAnchor, ready: true };
+        }
+      });
       return { has_more: hasMore };
     }
 
@@ -3718,14 +3814,21 @@ const actions = {
       piniaStore.refreshE2eMessages(conversationId).catch(() => {});
     }
     const fetchId = conversationId;
-    piniaStore.fetchMessages({ conversationId: fetchId }).
-    then((meta) => {
+    piniaStore.fetchMessages({ conversationId: fetchId, perPage: unreadPerPage }).
+    then(async (meta) => {
       if (!stillActive()) return;
       hasMore = !!meta?.has_more;
       piniaStore._apply_MARK_CONVERSATION_LOADED(fetchId);
       piniaStore.refreshE2eMessages(fetchId).catch(() => {});
+      if (openingAnchor) {
+        await piniaStore.ensureUnreadAnchorLoaded(fetchId, openingAnchor);
+      }
     }).
-    catch(() => {}).
+    catch(() => {
+      if (stillActive() && state.unreadOpenAnchor && String(state.unreadOpenAnchor.conversationId) === String(fetchId)) {
+        state.unreadOpenAnchor = { ...state.unreadOpenAnchor, ready: true };
+      }
+    }).
     finally(() => {
       if (stillActive()) piniaStore._apply_SET_MESSAGES_LOADING(false);
     });
@@ -6551,7 +6654,6 @@ const actions = {
         body,
         meta: Object.keys(nextMeta).length ? nextMeta : null,
         edited_at: new Date().toISOString(),
-        pending_edit: true,
         is_encrypted: !!conversationRequiresE2e(st, conversationId),
         _e2e_decrypted: true,
         _e2e_locked: false,
@@ -6589,7 +6691,7 @@ const actions = {
       }
       piniaStore._apply_UPDATE_MESSAGE({
         conversationId,
-        message: { ...message, pending_edit: false }
+        message: { ...message }
       });
       piniaStore._apply_SYNC_CONVERSATION_PREVIEW(conversationId);
       return message;
@@ -7254,7 +7356,7 @@ const actions = {
     try {
       const res = await getCallDetails(callUuid);
       const call = res?.call;
-      if (!call || !['ringing', 'active'].includes(call.status)) {
+      if (!call || call.status !== 'ringing') {
         return { ok: false, ended: true };
       }
       this.handleRealtimeEvent({
@@ -7981,9 +8083,14 @@ const actions = {
             const tabHidden = typeof document !== 'undefined' && document.hidden;
             const activeCid = st.activeConversationId;
             const sameChat = activeCid != null && Number(cid) === Number(activeCid);
+            const clearedTs = unreadClearedAt.get(String(cid)) || 0;
+            const msgTs = Date.parse(finalMsg.created_at || '') || 0;
+            const alreadyRead = !!finalMsg.read_at ||
+              hasReadMessageLocally(cid, finalMsg) ||
+              (clearedTs > 0 && msgTs > 0 && msgTs <= clearedTs);
             const convObj = st.conversations.find((c) => Number(c.id) === Number(cid));
             const muted = isConversationMuted(convObj) || !!finalMsg?.meta?.silent;
-            if (!isMine && !muted && (!sameChat || tabHidden)) {
+            if (!isMine && !muted && !alreadyRead && (!sameChat || tabHidden)) {
               piniaStore.pushMessageNotification({ msg: finalMsg, cid });
             }
 
@@ -8847,13 +8954,25 @@ const actions = {
   pushMessageNotification({ msg, cid } = {}) {
     if (typeof window === 'undefined' || !msg) return;
     const state = this.$state;
+    const myId = authUserId(getRootState());
+    if (myId != null && msg.user_id != null && Number(msg.user_id) === Number(myId)) {
+      return;
+    }
+    const clearedTs = unreadClearedAt.get(String(cid)) || 0;
+    const msgTs = Date.parse(msg.created_at || '') || 0;
+    if (msg.read_at || hasReadMessageLocally(cid, msg) || (clearedTs > 0 && msgTs > 0 && msgTs <= clearedTs)) {
+      return;
+    }
     const conv = (state.conversations || []).find((c) => String(c.id) === String(cid)) || null;
     const prefs = readNotificationPrefs();
     const policy = resolveNotificationPolicy(conv, msg, prefs);
     if (!policy.show) return;
     if (notificationDeduplicator.checkAndMark(msg, cid)) return;
 
-    const sender = msg.sender || msg.user || conv?.other_user || null;
+    const rawSender = msg.sender || msg.user;
+    const sender = (rawSender && (myId == null || rawSender.id == null || Number(rawSender.id) !== Number(myId)))
+      ? rawSender
+      : (conv?.other_user || null);
     const resolveSenderDisplayName = (u) => {
       if (!u) return '';
       const uid = u.id != null ? Number(u.id) : null;
@@ -8915,20 +9034,108 @@ const actions = {
     }
 
     if (tabHidden || !onMessenger) {
-      const icon = (policy.preview && sender?.profile_pic && !String(sender.profile_pic).includes('avatar/default'))
-        ? sender.profile_pic
-        : '/icons/messenger-192.png';
-      showBrowserNotification({
-        title: senderName,
-        body: previewBody,
-        icon,
-        conversationId: cid,
-        silent: !policy.sound || soundPlayed,
-        onClick: ({ conversationId }) => {
-          if (conversationId != null && typeof this.selectConversation === 'function') {
-            this.selectConversation(conversationId);
+      const hasCustomPic = sender?.profile_pic && !String(sender.profile_pic).includes('avatar/default');
+      const renderCompactCircularInitials = () => {
+        const label = (resolvedSenderName || senderName || '?').replace(/^@/, '').trim();
+        try {
+          if (typeof document === 'undefined') return '/icons/messenger-192.png';
+          const parts = label.split(/\s+/).filter(Boolean);
+          const firstChar = (s) => {
+            const m = String(s || '').match(/[\p{L}\p{N}]/u);
+            return (m ? m[0] : String(s || '').charAt(0)).toUpperCase();
+          };
+          const a = firstChar(parts[0] || '');
+          const b = parts.length >= 2 ? firstChar(parts[parts.length - 1]) : firstChar((parts[0] || '').slice(1));
+          const initials = a && b ? `${a} ${b}` : (a || '?');
+          const palette = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444'];
+          let h = 0;
+          for (let i = 0; i < label.length; i++) h = ((h << 5) - h + label.charCodeAt(i)) | 0;
+          const bg = palette[Math.abs(h) % palette.length];
+          const canvas = document.createElement('canvas');
+          canvas.width = 192;
+          canvas.height = 192;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return '/icons/messenger-192.png';
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(96, 96, 64, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 46px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(initials, 96, 100);
+          return canvas.toDataURL('image/png');
+        } catch {
+          return '/icons/messenger-192.png';
+        }
+      };
+
+      const renderCompactCircularPhoto = (url) => new Promise((resolve) => {
+        if (typeof Image === 'undefined' || typeof document === 'undefined') {
+          resolve(url);
+          return;
+        }
+        let settled = false;
+        const done = (out) => {
+          if (settled) return;
+          settled = true;
+          resolve(out);
+        };
+        const timer = setTimeout(() => done(url), 350);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = 192;
+            canvas.height = 192;
+            const ctx = canvas.getContext('2d');
+            if (!ctx || !img.naturalWidth || !img.naturalHeight) {
+              done(url);
+              return;
+            }
+            const side = Math.min(img.naturalWidth, img.naturalHeight);
+            const sx = (img.naturalWidth - side) / 2;
+            const sy = (img.naturalHeight - side) / 2;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(96, 96, 64, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.drawImage(img, sx, sy, side, side, 32, 32, 128, 128);
+            ctx.restore();
+            done(canvas.toDataURL('image/png'));
+          } catch {
+            done(url);
           }
-        },
+        };
+        img.onerror = () => {
+          clearTimeout(timer);
+          done(renderCompactCircularInitials());
+        };
+        img.src = url;
+      });
+
+      Promise.resolve().then(async () => {
+        let icon = '/icons/messenger-192.png';
+        if (policy.preview) {
+          icon = hasCustomPic
+            ? await renderCompactCircularPhoto(sender.profile_pic)
+            : renderCompactCircularInitials();
+        }
+        showBrowserNotification({
+          title: senderName,
+          body: previewBody,
+          icon,
+          conversationId: cid,
+          silent: !policy.sound || soundPlayed,
+          onClick: ({ conversationId }) => {
+            if (conversationId != null && typeof this.selectConversation === 'function') {
+              this.selectConversation(conversationId);
+            }
+          },
+        });
       });
     }
 

@@ -100,6 +100,7 @@ import {
 } from './stickerPacks';
 import { installStickerPackApi, uninstallStickerPackApi, getStickerPack } from '@/services/messenger';
 import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
+import { registerOverlay, OVERLAY_PRIORITY } from './interactionManagers';
 
 const HOLD_MS = 420;
 
@@ -258,8 +259,28 @@ export default {
           this.closeHold();
           this.onStickerPointerUp();
           this.loading = false;
+          if (this._unregisterOverlay) {
+            this._unregisterOverlay();
+            this._unregisterOverlay = null;
+          }
           return;
         }
+        if (this._unregisterOverlay) {
+          this._unregisterOverlay();
+          this._unregisterOverlay = null;
+        }
+        this._unregisterOverlay = registerOverlay({
+          kind: 'sheet',
+          priority: OVERLAY_PRIORITY.sheet + 5,
+          close: () => {
+            if (this.holdOverlay) {
+              this.closeHold();
+              return 'keep';
+            }
+            this.close();
+            return true;
+          },
+        });
         this.hydratePack();
       },
     },
@@ -267,7 +288,27 @@ export default {
       if (this.open) this.hydratePack();
     },
   },
+  mounted() {
+    if (this.open && !this._unregisterOverlay) {
+      this._unregisterOverlay = registerOverlay({
+        kind: 'sheet',
+        priority: OVERLAY_PRIORITY.sheet + 5,
+        close: () => {
+          if (this.holdOverlay) {
+            this.closeHold();
+            return 'keep';
+          }
+          this.close();
+          return true;
+        },
+      });
+    }
+  },
   beforeUnmount() {
+    if (this._unregisterOverlay) {
+      this._unregisterOverlay();
+      this._unregisterOverlay = null;
+    }
     this.onStickerPointerUp();
   },
   methods: {

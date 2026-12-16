@@ -130,6 +130,7 @@ import SolarIcon from './SolarIcon.vue';
 import { useAuthStore } from '@/stores/auth';
 import { deleteStickerPackApi, uninstallStickerPackApi } from '@/services/messenger';
 import { resolveRenderableAssetUrl } from '@/crypto/messenger/mediaAuth';
+import { registerOverlay, OVERLAY_PRIORITY } from './interactionManagers';
 
 export default {
   name: 'StickerSettingsSheet',
@@ -183,8 +184,51 @@ export default {
   },
   watch: {
     open(v) {
-      if (v) this.reload();
+      if (v) {
+        this.reload();
+        if (this._unregisterOverlay) {
+          this._unregisterOverlay();
+          this._unregisterOverlay = null;
+        }
+        this._unregisterOverlay = registerOverlay({
+          kind: 'sheet',
+          priority: OVERLAY_PRIORITY.sheet + 5,
+          close: () => {
+            if (this.pendingDelete) {
+              this.pendingDelete = null;
+              return 'keep';
+            }
+            this.$emit('close');
+            return true;
+          },
+        });
+      } else if (this._unregisterOverlay) {
+        this._unregisterOverlay();
+        this._unregisterOverlay = null;
+      }
     },
+  },
+  mounted() {
+    if (this.open && !this._unregisterOverlay) {
+      this._unregisterOverlay = registerOverlay({
+        kind: 'sheet',
+        priority: OVERLAY_PRIORITY.sheet + 5,
+        close: () => {
+          if (this.pendingDelete) {
+            this.pendingDelete = null;
+            return 'keep';
+          }
+          this.$emit('close');
+          return true;
+        },
+      });
+    }
+  },
+  beforeUnmount() {
+    if (this._unregisterOverlay) {
+      this._unregisterOverlay();
+      this._unregisterOverlay = null;
+    }
   },
   methods: {
     tOr(key, fallback) {

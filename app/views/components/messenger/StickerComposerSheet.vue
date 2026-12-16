@@ -172,6 +172,7 @@
 <script>
 import { createCustomPack, addCustomSticker, addStickerToPack, updateCustomSticker, replaceLocalPackWithServer, ensurePackStickerPreview, isServerPackId } from './stickerPacks';
 import { createStickerPackApi, addStickersToPackApi, updateStickerApi } from '@/services/messenger';
+import { registerOverlay, OVERLAY_PRIORITY } from './interactionManagers';
 
 const SIZE = 512;
 
@@ -271,7 +272,46 @@ export default {
     },
   },
   watch: {
-    open(value) { if (value) this.bootstrap(); },
+    open(value) {
+      if (value) {
+        this.bootstrap();
+        if (this._unregisterOverlay) {
+          this._unregisterOverlay();
+          this._unregisterOverlay = null;
+        }
+        this._unregisterOverlay = registerOverlay({
+          kind: 'sheet',
+          priority: OVERLAY_PRIORITY.sheet + 5,
+          close: () => {
+            if (this.saving) return 'keep';
+            this.$emit('close');
+            return true;
+          },
+        });
+      } else if (this._unregisterOverlay) {
+        this._unregisterOverlay();
+        this._unregisterOverlay = null;
+      }
+    },
+  },
+  mounted() {
+    if (this.open && !this._unregisterOverlay) {
+      this._unregisterOverlay = registerOverlay({
+        kind: 'sheet',
+        priority: OVERLAY_PRIORITY.sheet + 5,
+        close: () => {
+          if (this.saving) return 'keep';
+          this.$emit('close');
+          return true;
+        },
+      });
+    }
+  },
+  beforeUnmount() {
+    if (this._unregisterOverlay) {
+      this._unregisterOverlay();
+      this._unregisterOverlay = null;
+    }
   },
   methods: {
     async bootstrap() {

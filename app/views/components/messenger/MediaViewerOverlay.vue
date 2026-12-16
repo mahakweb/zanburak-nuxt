@@ -19,6 +19,193 @@
         @mousemove="onMouseActivity"
         @keydown.esc.prevent="close"
       >
+        <!-- Gallery floating gradient header (Telegram-style, non-profileMode) -->
+        <header
+          v-if="!profileMode"
+          class="mv-header mv-header--gallery mv-chrome absolute top-0 inset-x-0 z-30 flex items-center gap-2 px-2.5 pt-[max(0.55rem,env(safe-area-inset-top))] pb-3 flex-shrink-0"
+          @pointerdown.stop
+        >
+          <button type="button" class="mv-btn mv-btn--bare" :aria-label="$t('messenger.back')" @click.stop="close">
+            <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
+          </button>
+          <div class="min-w-0 text-start flex-1 px-1">
+            <div class="text-[15px] font-semibold text-white truncate leading-tight drop-shadow-sm">
+              {{ galleryHeaderTitle }}
+            </div>
+            <div v-if="dateTimeLabel" class="text-[11.5px] text-white/75 truncate leading-tight mt-0.5 drop-shadow-sm">
+              {{ dateTimeLabel }}
+            </div>
+          </div>
+          <div class="flex items-center gap-0.5 flex-shrink-0">
+            <button
+              v-if="canForward && currentMessage"
+              type="button"
+              class="mv-btn mv-btn--bare"
+              :aria-label="$t('messenger.share') || $t('messenger.forward')"
+              :title="$t('messenger.share') || $t('messenger.forward')"
+              @click.stop="onShareAction"
+            >
+              <SolarIcon name="forward" class="w-5 h-5" />
+            </button>
+
+            <!-- Video settings gear (Speed + Loop) -->
+            <div v-if="currentType === 'video' && !isAnimation" ref="videoSettingsWrap" class="relative">
+              <button
+                type="button"
+                class="mv-btn mv-btn--bare"
+                :class="{ 'text-[var(--tg-blue-dark,#6ab2f2)]': videoSettingsOpen || videoSpeed !== 1 || videoLoop }"
+                :aria-label="$t('messenger.settings') || 'تنظیمات'"
+                @click.stop="toggleVideoSettings"
+              >
+                <SolarIcon name="settings" class="w-5 h-5" />
+              </button>
+              <transition name="mv-pop">
+                <div
+                  v-if="videoSettingsOpen"
+                  class="mv-glass-menu absolute top-full mt-1.5 end-0 z-40 w-[200px]"
+                  @click.stop
+                >
+                  <!-- Segmented draggable Telegram Speed bar (min 0.5x, 1px gap) -->
+                  <div
+                    ref="speedSliderEl"
+                    class="relative h-10 bg-black/30 select-none touch-none cursor-ew-resize overflow-hidden border-b border-white/10"
+                    dir="ltr"
+                    @pointerdown="onSpeedSliderDown"
+                  >
+                    <div class="absolute inset-0 flex gap-[1px]">
+                      <div
+                        v-for="sp in videoSpeedOptions"
+                        :key="'seg-' + sp.value"
+                        class="flex-1 h-full transition-colors duration-100"
+                        :class="videoSpeed >= sp.value ? 'bg-[var(--tg-blue,#3390ec)]' : 'bg-white/10'"
+                      />
+                    </div>
+                    <div class="relative z-10 h-full flex items-center justify-between px-3 text-[12.5px] font-semibold pointer-events-none">
+                      <span class="text-white drop-shadow-sm">{{ $t('messenger.speed') || 'سرعت' }}</span>
+                      <span class="mc-latin-num text-white font-bold drop-shadow-sm">{{ videoSpeed }}x</span>
+                    </div>
+                  </div>
+
+                  <div class="py-0.5">
+                    <button
+                      v-for="sp in videoSpeedOptions"
+                      :key="sp.value"
+                      type="button"
+                      class="mv-glass-menu-item mv-glass-menu-item--compact"
+                      :class="{ 'is-active': videoSpeed === sp.value }"
+                      @click="setVideoSpeed(sp.value)"
+                    >
+                      <span
+                        class="mc-latin-num w-7 h-5 rounded-md text-[11px] font-bold inline-flex items-center justify-center flex-shrink-0 transition-colors"
+                        :class="videoSpeed === sp.value ? 'bg-[rgba(var(--tg-blue-rgb,51,144,236),0.22)] text-[var(--tg-blue-dark,#6ab2f2)]' : 'bg-white/10 text-white/90'"
+                      >{{ sp.value }}x</span>
+                      <span class="flex-1 text-start">{{ $t(sp.labelKey) || sp.fallback }}</span>
+                    </button>
+                  </div>
+
+                  <div class="border-t border-white/10 py-0.5">
+                    <button
+                      type="button"
+                      class="mv-glass-menu-item mv-glass-menu-item--compact"
+                      :class="{ 'is-active': videoLoop }"
+                      @click="videoLoop = !videoLoop"
+                    >
+                      <span class="w-7 h-5 inline-flex items-center justify-center flex-shrink-0">
+                        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M17 2l4 4-4 4" />
+                          <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                          <path d="M7 22l-4-4 4-4" />
+                          <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                        </svg>
+                      </span>
+                      <span class="flex-1 text-start">{{ $t('messenger.loop') || 'تکرار' }}</span>
+                      <span
+                        class="w-7 h-4 rounded-full p-0.5 transition-colors flex items-center flex-shrink-0"
+                        :class="videoLoop ? 'bg-[var(--tg-blue,#3390ec)] justify-end' : 'bg-white/20 justify-start'"
+                      >
+                        <span class="w-3 h-3 rounded-full bg-white shadow-sm" />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </transition>
+            </div>
+
+            <!-- 3-dot vertical menu -->
+            <div ref="moreMenuWrap" class="relative">
+              <button
+                type="button"
+                class="mv-btn mv-btn--bare"
+                :aria-label="$t('messenger.more')"
+                @click.stop="toggleMoreMenu"
+              >
+                <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
+              </button>
+              <transition name="mv-pop">
+                <div
+                  v-if="moreMenuOpen"
+                  class="mv-glass-menu absolute top-full mt-1.5 end-0 z-40 min-w-[204px] py-1.5"
+                  @click.stop
+                >
+                  <button
+                    v-if="currentSrc || remoteMediaUrl"
+                    type="button"
+                    class="mv-glass-menu-item"
+                    @click="onSaveToGalleryAction"
+                  >
+                    <SolarIcon name="download" class="w-[18px] h-[18px] shrink-0" />
+                    <span class="flex-1 text-start">{{ $t('messenger.saveToGallery') }}</span>
+                  </button>
+                  <button
+                    v-if="canGoToMessage"
+                    type="button"
+                    class="mv-glass-menu-item"
+                    @click="onShowInChatAction"
+                  >
+                    <SolarIcon name="eye" class="w-[18px] h-[18px] shrink-0" />
+                    <span class="flex-1 text-start">{{ $t('messenger.showInChat') || $t('messenger.goToMessage') }}</span>
+                  </button>
+                  <button
+                    v-if="currentMessage"
+                    type="button"
+                    class="mv-glass-menu-item"
+                    @click="onReplyAction"
+                  >
+                    <SolarIcon name="reply" class="w-[18px] h-[18px] shrink-0" />
+                    <span class="flex-1 text-start">{{ $t('messenger.reply') }}</span>
+                  </button>
+                  <button
+                    v-if="canForward && currentMessage"
+                    type="button"
+                    class="mv-glass-menu-item"
+                    @click="onShareAction"
+                  >
+                    <SolarIcon name="forward" class="w-[18px] h-[18px] shrink-0" />
+                    <span class="flex-1 text-start">{{ $t('messenger.share') || $t('messenger.forward') }}</span>
+                  </button>
+                  <button
+                    v-if="currentMessage"
+                    type="button"
+                    class="mv-glass-menu-item text-red-400"
+                    @click="onDeleteAction"
+                  >
+                    <SolarIcon name="trash" class="w-[18px] h-[18px] shrink-0" />
+                    <span class="flex-1 text-start">{{ $t('messenger.delete') }}</span>
+                  </button>
+                </div>
+              </transition>
+            </div>
+          </div>
+        </header>
+
+        <!-- Floating counter pill (e.g. 426 از 431) -->
+        <div
+          v-if="!profileMode && items && items.length > 1"
+          class="mv-counter-pill mv-chrome pointer-events-none"
+        >
+          {{ simpleCounterLabel }}
+        </div>
+
         <!-- Profile / avatar header (Telegram-like) -->
         <header
           v-if="profileMode"
@@ -100,7 +287,6 @@
           @pointerup="onPointerUp"
           @pointercancel="onPointerUp"
           @wheel.prevent="onWheel"
-          @dblclick.prevent="onDblClick"
         >
           <button
             v-if="hasPrevious"
@@ -141,10 +327,24 @@
             />
             <div
               v-else-if="currentType === 'photo' && !displayPhotoSrc"
-              class="mv-locked"
+              class="mv-locked relative w-full h-full flex items-center justify-center"
             >
-              <button type="button" class="mv-download mv-glass pointer-events-auto" @pointerdown.stop @click.stop="requestDownload">
-                {{ $t('messenger.download') }}
+              <img
+                v-if="posterSrc"
+                :src="posterSrc"
+                alt=""
+                class="absolute inset-0 w-full h-full object-contain blur-md opacity-45 scale-105 pointer-events-none select-none"
+                draggable="false"
+              />
+              <button
+                type="button"
+                class="relative z-10 w-16 h-16 rounded-full bg-[rgba(20,24,30,0.62)] backdrop-blur-xl text-white flex items-center justify-center shadow-[0_8px_28px_rgba(0,0,0,0.42)] hover:bg-[rgba(20,24,30,0.78)] active:scale-95 transition pointer-events-auto"
+                :aria-label="$t('messenger.download')"
+                :title="$t('messenger.download')"
+                @pointerdown.stop
+                @click.stop="requestDownload"
+              >
+                <SolarIcon name="download" class="w-7 h-7" />
               </button>
             </div>
 
@@ -178,6 +378,10 @@
                 :message="currentMessage"
                 :autoplay="true"
                 :download-request="downloadTick"
+                :playback-speed="videoSpeed"
+                :loop="videoLoop"
+                :chrome-hidden="!chromeVisible"
+                :bottom-inset="0"
                 @download-state="onPlayerDownloadState"
                 @ready="onPlayerReady"
                 @ended="onPlayerEnded"
@@ -188,38 +392,49 @@
               v-if="currentSrc && isAnimation"
               class="absolute top-3 inset-inline-end-3 text-[11px] font-black tracking-wide px-2 py-0.5 rounded-md bg-black/55 z-10"
             >GIF</span>
-
-            <!-- Glass caption overlay on media -->
-            <div
-              v-if="caption"
-              class="mv-caption-wrap mv-chrome"
-              :class="{ 'is-expanded': captionExpanded, 'is-clamped': captionClamped && !captionExpanded }"
-              @pointerdown.stop
-              @click.stop="onCaptionClick"
-            >
-              <div
-                ref="captionBody"
-                class="mv-caption chat-messages-scroll"
-                dir="auto"
-              >{{ caption }}</div>
-            </div>
           </div>
         </div>
 
-        <div v-if="!profileMode" class="mv-bottom-bars relative z-30 mt-auto flex flex-col flex-shrink-0 pointer-events-none">
-        <!-- Nearby media filmstrip -->
         <div
-          v-if="filmstripItems.length > 1"
-          class="mv-filmstrip mv-chrome pointer-events-auto"
-          dir="ltr"
+          v-if="!profileMode && (caption || filmstripItems.length > 1)"
+          class="mv-bottom-bars mv-chrome relative z-30 mt-auto flex flex-col flex-shrink-0 pointer-events-none"
+          :class="{
+            'is-video-pad': currentType === 'video' && !isAnimation,
+            'is-caption-expanded': captionExpanded,
+          }"
         >
+          <!-- Shadow-integrated caption (part of bottom panel, no separate box) -->
+          <div
+            v-if="caption"
+            class="mv-caption-wrap pointer-events-auto"
+            :class="{ 'is-expanded': captionExpanded, 'is-clamped': captionClamped && !captionExpanded }"
+            @pointerdown.stop
+            @click.stop="onCaptionClick"
+          >
+            <div
+              ref="captionBody"
+              class="mv-caption chat-messages-scroll"
+              dir="auto"
+            >{{ caption }}</div>
+          </div>
+
+          <!-- Nearby media filmstrip (desktop only, >=10 before & after) -->
+          <div
+            v-if="filmstripItems.length > 1"
+            ref="filmstripEl"
+            class="mv-filmstrip pointer-events-auto"
+            dir="ltr"
+            @pointerdown.stop="onFilmstripPointerDown"
+            @wheel.stop.prevent="onFilmstripWheel"
+          >
           <button
             v-for="entry in filmstripItems"
             :key="entry.key"
+            :ref="entry.index === activeIndex ? 'activeThumbEl' : undefined"
             type="button"
             class="mv-thumb"
             :class="{ 'is-active': entry.index === activeIndex }"
-            @click.stop="goTo(entry.index)"
+            @click.stop="onFilmstripThumbClick(entry.index)"
           >
             <img v-if="entry.thumb" :src="entry.thumb" alt="" draggable="false" @error="onFilmstripThumbError(entry)" />
             <span v-else class="mv-thumb-fallback" />
@@ -227,64 +442,7 @@
               <SolarIcon name="play" class="w-3 h-3" />
             </span>
           </button>
-        </div>
-
-        <!-- Telegram-style footer -->
-        <footer
-          class="mv-footer mv-chrome pointer-events-auto flex items-end justify-between gap-3 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex-shrink-0"
-        >
-          <div class="min-w-0 text-start">
-            <div v-if="counterLabel" class="text-[13px] font-semibold text-white/95 truncate">{{ counterLabel }}</div>
-            <div v-if="metaLine" class="text-[12px] text-white/55 truncate mt-0.5">{{ metaLine }}</div>
           </div>
-          <div class="flex items-center gap-0.5 flex-shrink-0">
-            <button
-              v-if="canGoToMessage"
-              type="button"
-              class="mv-btn mv-glass mv-eye"
-              :aria-label="$t('messenger.goToMessage')"
-              :title="$t('messenger.goToMessage')"
-              @click.stop="onGoToMessage"
-            >
-              <SolarIcon name="eye" class="w-5 h-5" />
-            </button>
-            <button
-              v-if="canForward"
-              type="button"
-              class="mv-btn mv-glass"
-              :aria-label="$t('messenger.forward')"
-              @click.stop="$emit('forward', currentMessage)"
-            >
-              <SolarIcon name="forward" class="w-5 h-5" />
-            </button>
-            <button
-              v-if="showHeaderDownload"
-              type="button"
-              class="mv-btn mv-glass"
-              :aria-label="$t('messenger.download')"
-              @click.stop="onHeaderDownload"
-            >
-              <SolarIcon name="download" class="w-5 h-5" />
-            </button>
-            <button
-              v-if="currentType === 'photo' && displayPhotoSrc"
-              type="button"
-              class="mv-btn mv-glass"
-              :aria-label="$t('messenger.zoom')"
-              @click.stop="toggleZoom"
-            >
-              <SolarIcon name="zoomIn" class="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              class="mv-btn mv-glass"
-              :aria-label="$t('messenger.close')"
-              @click.stop="close"
-            >
-              <SolarIcon name="close" class="w-5 h-5" />
-            </button>
-          </div>
-        </footer>
         </div>
       </div>
     </transition>
@@ -297,11 +455,12 @@ import { formatDuration, mediaTypeLabelKey } from './mediaHelpers';
 import MessengerMediaPlayer from './MessengerMediaPlayer.vue';
 import SolarIcon from './SolarIcon.vue';
 import { peerDisplayName, contactNameMap } from '@/utils/messengerPeerName';
+import { registerOverlay, OVERLAY_PRIORITY } from './interactionManagers';
 
 const CHROME_HIDE_MS = 2400;
 const SWIPE_THRESHOLD = 56;
-const DISMISS_THRESHOLD = 120;
-const FILMSTRIP_RADIUS = 6;
+const DISMISS_THRESHOLD = 88;
+const FILMSTRIP_RADIUS = 12;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 12;
 const DOUBLE_TAP_ZOOM = 3.2;
@@ -333,13 +492,23 @@ export default {
     canForward: { type: Boolean, default: true },
     senderName: { type: String, default: '' },
   },
-  emits: ['close', 'delete', 'change-photo', 'menu-action', 'navigate', 'need-download', 'forward', 'need-more', 'go-to-message'],
+  emits: ['close', 'delete', 'delete-message', 'reply', 'change-photo', 'menu-action', 'navigate', 'need-download', 'forward', 'need-more', 'go-to-message'],
   data() {
     return {
       scale: 1,
       tx: 0,
       ty: 0,
       profileMenuOpen: false,
+      moreMenuOpen: false,
+      videoSettingsOpen: false,
+      videoSpeed: 1,
+      videoLoop: false,
+      videoSpeedOptions: [
+        { value: 0.5, labelKey: 'messenger.speedSlow', fallback: 'آهسته' },
+        { value: 1, labelKey: 'messenger.speedNormal', fallback: 'عادی' },
+        { value: 1.5, labelKey: 'messenger.speedFast', fallback: 'سریع' },
+        { value: 2, labelKey: 'messenger.speedVeryFast', fallback: 'خیلی سریع' },
+      ],
       activeIndex: 0,
       pointers: new Map(),
       pinch: null,
@@ -450,6 +619,23 @@ export default {
       if (this.isAnimation) return this.$t('messenger.mediaGif');
       return this.$t(mediaTypeLabelKey(this.currentType));
     },
+    galleryHeaderTitle() {
+      return this.senderLabel || this.headerTitleOverride || this.headerTitle;
+    },
+    videoSpeedPct() {
+      const min = 0.2;
+      const max = 2.0;
+      return Math.max(0, Math.min(100, ((this.videoSpeed - min) / (max - min)) * 100));
+    },
+    simpleCounterLabel() {
+      if (!this.items?.length) return '';
+      const tpl = this.$t('messenger.mediaCounterSimple', {
+        current: this.activeIndex + 1,
+        total: this.items.length,
+      });
+      if (tpl && tpl !== 'messenger.mediaCounterSimple') return tpl;
+      return `${this.activeIndex + 1} از ${this.items.length}`;
+    },
     counterLabel() {
       if (!this.items?.length) return '';
       const label = this.isAnimation
@@ -503,9 +689,10 @@ export default {
       return this.meta.name || (this.currentType === 'video' ? 'video' : 'photo');
     },
     mediaTransform() {
+      const animating = !this.pinch && !this.pointers.size && !this.inertiaRaf;
       return {
         transform: `translate3d(${this.tx}px, ${this.ty}px, 0) scale(${this.scale})`,
-        transition: this.pinch || this.pointers.size ? 'none' : undefined,
+        transition: animating ? 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
       };
     },
     canGoToMessage() {
@@ -529,14 +716,23 @@ export default {
         const m = item?.message;
         const meta = m?.meta || {};
         const isVideo = (item?.type || m?.type) === 'video';
-        const candidates = [
-          item?.thumb,
-          item?.poster,
-          meta.thumb_url,
-          meta.cover_url,
-          (!isVideo ? item?.src : ''),
-          meta.local_url,
-        ].filter(Boolean);
+        const candidates = (!isVideo && (item?.src || meta.local_url))
+          ? [
+            item?.src,
+            meta.local_url,
+            item?.thumb,
+            item?.poster,
+            meta.thumb_url,
+            meta.cover_url,
+          ].filter(Boolean)
+          : [
+            item?.thumb,
+            item?.poster,
+            meta.thumb_url,
+            meta.cover_url,
+            (!isVideo ? item?.src : ''),
+            meta.local_url,
+          ].filter(Boolean);
         let thumb = '';
         for (const c of candidates) {
           const s = String(c);
@@ -554,32 +750,25 @@ export default {
       }
       return out;
     },
-    /** Telegram-like: size media box to intrinsic aspect, not full stage. */
+    /** Fullscreen on mobile & photos; compact aspect-fitted frame for video on desktop. */
     frameBoxStyle() {
       const stageW = this.stageSize.w || (typeof window !== 'undefined' ? window.innerWidth : 800);
-      const stageH = this.stageSize.h || (typeof window !== 'undefined' ? Math.round(window.innerHeight * 0.7) : 600);
-      const isMobile = stageW < 1024;
-      const maxW = Math.max(160, Math.floor(stageW * (isMobile ? 0.96 : 0.72)));
-      const maxH = Math.max(160, Math.floor(stageH * (isMobile ? 0.92 : 0.86)));
-      const w = Number(this.meta.width) || 0;
-      const h = Number(this.meta.height) || 0;
-      if (w > 0 && h > 0) {
-        const scale = Math.min(maxW / w, maxH / h, 2.2);
+      const stageH = this.stageSize.h || (typeof window !== 'undefined' ? window.innerHeight : 600);
+      if (this.currentType === 'video' && !this.isAnimation && stageW >= 768) {
+        const maxW = Math.min(Math.round(stageW * 0.8), 960);
+        const maxH = Math.min(Math.round(stageH * 0.72), 680);
+        const w = Number(this.meta.width) || 16;
+        const h = Number(this.meta.height) || 9;
+        const scale = Math.min(maxW / w, maxH / h);
         return {
-          width: `${Math.max(1, Math.round(w * scale))}px`,
-          height: `${Math.max(1, Math.round(h * scale))}px`,
+          width: `${Math.max(240, Math.round(w * scale))}px`,
+          height: `${Math.max(180, Math.round(h * scale))}px`,
+          borderRadius: '12px',
         };
       }
-      if (this.currentType === 'video' && !this.isAnimation) {
-        const boxW = Math.min(maxW, isMobile ? maxW : 1120);
-        const boxH = Math.min(maxH, Math.round(boxW * 9 / 16));
-        return { width: `${boxW}px`, height: `${boxH}px` };
-      }
       return {
-        maxWidth: `${maxW}px`,
-        maxHeight: `${maxH}px`,
-        width: 'auto',
-        height: 'auto',
+        width: '100%',
+        height: '100%',
       };
     },
   },
@@ -592,6 +781,8 @@ export default {
         this.pinch = null;
         this.lastTap = null;
         this.profileMenuOpen = false;
+        this.moreMenuOpen = false;
+        this.videoSettingsOpen = false;
         this.captionExpanded = false;
         this.chromeVisible = true;
         this.isCoarse = this.detectCoarse();
@@ -604,6 +795,7 @@ export default {
           this.measureStage();
           this.measureCaption();
           this.ensureCurrentMedia();
+          this.scrollFilmstripToActive(false);
           const vEl = this.$refs.video;
           if (!vEl || !this.isAnimation || !this.currentSrc) return;
           vEl.muted = true;
@@ -611,10 +803,12 @@ export default {
           vEl.play().catch(() => {});
         });
         this.armChromeTimer();
+        this.registerViewerOverlay();
         window.addEventListener('keydown', this.onKey);
         window.addEventListener('resize', this.measureStage);
         document.addEventListener('click', this.onDocClick, true);
       } else {
+        this.unregisterViewerOverlay();
         this.pauseVideo();
         this.clearChromeTimer();
         window.removeEventListener('keydown', this.onKey);
@@ -636,6 +830,7 @@ export default {
       this.$nextTick(() => {
         this.measureCaption();
         this.ensureCurrentMedia();
+        this.scrollFilmstripToActive(true);
       });
       this.emitNeedMoreIfNearEdge();
     },
@@ -644,7 +839,11 @@ export default {
       this.$nextTick(() => this.measureCaption());
     },
   },
+  mounted() {
+    if (this.open) this.registerViewerOverlay();
+  },
   beforeUnmount() {
+    this.unregisterViewerOverlay();
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('resize', this.measureStage);
     document.removeEventListener('click', this.onDocClick, true);
@@ -668,6 +867,51 @@ export default {
       const src = entry?.thumb;
       if (!src) return;
       this.brokenThumbs = { ...this.brokenThumbs, [String(src)]: true };
+    },
+    onFilmstripWheel(e) {
+      const el = this.$refs.filmstripEl;
+      if (!el) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      el.scrollLeft += delta;
+    },
+    onFilmstripPointerDown(e) {
+      if (e.button != null && e.button !== 0) return;
+      const el = this.$refs.filmstripEl;
+      if (!el) return;
+      const startX = e.clientX || 0;
+      const startLeft = el.scrollLeft;
+      this._filmstripDragged = false;
+      const onMove = (ev) => {
+        const dx = (ev.clientX || 0) - startX;
+        if (Math.abs(dx) > 5) this._filmstripDragged = true;
+        if (this._filmstripDragged) el.scrollLeft = startLeft - dx;
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        setTimeout(() => { this._filmstripDragged = false; }, 50);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    onFilmstripThumbClick(index) {
+      if (this._filmstripDragged) return;
+      this.goTo(index);
+    },
+    scrollFilmstripToActive(smooth = true) {
+      const el = this.$refs.filmstripEl;
+      const activeRaw = this.$refs.activeThumbEl;
+      const active = Array.isArray(activeRaw) ? activeRaw[0] : activeRaw;
+      if (!el || !active) return;
+      try {
+        active.scrollIntoView({
+          behavior: smooth ? 'smooth' : 'auto',
+          inline: 'center',
+          block: 'nearest',
+        });
+      } catch (e) { /* noop */ }
     },
     detectCoarse() {
       try {
@@ -703,7 +947,7 @@ export default {
       this.chromeVisible = true;
     },
     hideChrome() {
-      if (this.captionExpanded || this.profileMenuOpen) return;
+      if (this.captionExpanded || this.profileMenuOpen || this.moreMenuOpen || this.videoSettingsOpen) return;
       this.chromeVisible = false;
     },
     armChromeTimer() {
@@ -774,10 +1018,98 @@ export default {
     },
     onPlayerEnded() {},
     onDocClick(e) {
-      if (!this.profileMenuOpen) return;
-      const wrap = this.$refs.profileMenuWrap;
-      if (wrap && wrap.contains(e.target)) return;
-      this.profileMenuOpen = false;
+      if (this.profileMenuOpen) {
+        const wrap = this.$refs.profileMenuWrap;
+        if (!wrap || !wrap.contains(e.target)) this.profileMenuOpen = false;
+      }
+      if (this.moreMenuOpen) {
+        const wrap = this.$refs.moreMenuWrap;
+        if (!wrap || !wrap.contains(e.target)) this.moreMenuOpen = false;
+      }
+      if (this.videoSettingsOpen) {
+        const wrap = this.$refs.videoSettingsWrap;
+        if (!wrap || !wrap.contains(e.target)) this.videoSettingsOpen = false;
+      }
+    },
+    registerViewerOverlay() {
+      this.unregisterViewerOverlay();
+      this._unregisterOverlay = registerOverlay({
+        kind: 'sheet',
+        priority: OVERLAY_PRIORITY.mediaViewer,
+        close: () => {
+          if (this.handleBack()) return 'keep';
+          this.close();
+          return true;
+        },
+      });
+    },
+    unregisterViewerOverlay() {
+      if (this._unregisterOverlay) {
+        this._unregisterOverlay();
+        this._unregisterOverlay = null;
+      }
+    },
+    toggleMoreMenu() {
+      this.videoSettingsOpen = false;
+      this.moreMenuOpen = !this.moreMenuOpen;
+      if (this.moreMenuOpen) {
+        this.chromeVisible = true;
+        this.clearChromeTimer();
+      }
+    },
+    toggleVideoSettings() {
+      this.moreMenuOpen = false;
+      this.videoSettingsOpen = !this.videoSettingsOpen;
+      if (this.videoSettingsOpen) {
+        this.chromeVisible = true;
+        this.clearChromeTimer();
+      }
+    },
+    setVideoSpeed(val) {
+      this.videoSpeed = Number(val) || 1;
+      this.videoSettingsOpen = false;
+    },
+    onSpeedSliderDown(e) {
+      const el = this.$refs.speedSliderEl;
+      if (!el) return;
+      const update = (ev) => {
+        const rect = el.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.max(0, Math.min(0.9999, (ev.clientX - rect.left) / rect.width));
+        const idx = Math.floor(ratio * this.videoSpeedOptions.length);
+        const picked = this.videoSpeedOptions[idx];
+        if (picked) this.videoSpeed = picked.value;
+      };
+      update(e);
+      const onMove = (ev) => update(ev);
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    onSaveToGalleryAction() {
+      this.moreMenuOpen = false;
+      this.onHeaderDownload();
+    },
+    onShowInChatAction() {
+      this.moreMenuOpen = false;
+      this.onGoToMessage();
+    },
+    onReplyAction() {
+      this.moreMenuOpen = false;
+      if (this.currentMessage) this.$emit('reply', this.currentMessage);
+    },
+    onShareAction() {
+      this.moreMenuOpen = false;
+      if (this.currentMessage) this.$emit('forward', this.currentMessage);
+    },
+    onDeleteAction() {
+      this.moreMenuOpen = false;
+      if (this.currentMessage) this.$emit('delete-message', this.currentMessage);
     },
     onProfileMenuAction(id) {
       this.profileMenuOpen = false;
@@ -813,6 +1145,14 @@ export default {
       else if (e.key === 'ArrowRight') this.next();
     },
     handleBack() {
+      if (this.videoSettingsOpen) {
+        this.videoSettingsOpen = false;
+        return true;
+      }
+      if (this.moreMenuOpen) {
+        this.moreMenuOpen = false;
+        return true;
+      }
       if (this.profileMenuOpen) {
         this.profileMenuOpen = false;
         return true;
@@ -942,7 +1282,7 @@ export default {
     },
     onPointerDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target?.closest?.('button, a, .mv-nav, .mv-download, .mv-caption-wrap, video, .tg-player, .mv-player-wrap, .mv-filmstrip')) return;
+      if (e.target?.closest?.('button, a, .mv-nav, .mv-download, .mv-caption-wrap, .tg-chrome, .tg-center-btn, .tg-corner-dl, .mv-filmstrip, .mv-glass-menu, .mv-header')) return;
       this.stopInertia();
       this.pointers.set(e.pointerId, {
         id: e.pointerId,
@@ -952,10 +1292,10 @@ export default {
         startY: e.clientY,
         type: e.pointerType || 'mouse',
         moved: false,
+        captured: false,
         downTarget: e.target,
         t: performance.now?.() || Date.now(),
       });
-      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
 
       const pts = this.pointerList();
       if (pts.length === 2 && this.canZoomMedia) {
@@ -976,7 +1316,13 @@ export default {
       const prevY = p.y;
       p.x = e.clientX;
       p.y = e.clientY;
-      if (Math.abs(e.clientX - p.startX) > 6 || Math.abs(e.clientY - p.startY) > 6) p.moved = true;
+      if (Math.abs(e.clientX - p.startX) > 6 || Math.abs(e.clientY - p.startY) > 6) {
+        p.moved = true;
+        if (!p.captured) {
+          p.captured = true;
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+        }
+      }
 
       const pts = this.pointerList();
       if (pts.length >= 2 && this.pinch && this.canZoomMedia) {
@@ -1033,7 +1379,7 @@ export default {
       if (this.pointers.size === 0) {
         this.dismissAxis = null;
 
-        // Vertical swipe-down closes the viewer (Telegram mobile).
+        // Vertical swipe-down closes the viewer (Telegram mobile & desktop).
         if (this.scale <= 1.01 && (axis === 'y' || (absY > SWIPE_THRESHOLD && absY > absX * 1.2 && dy > 0))) {
           if (dismissY >= DISMISS_THRESHOLD || (dy > DISMISS_THRESHOLD && absY > absX * 1.2)) {
             this.dismissDragY = 0;
@@ -1045,7 +1391,7 @@ export default {
           this.dismissDragY = 0;
         }
 
-        // Double-tap zoom toward tap point (Telegram).
+        // Double-tap / double-click zoom toward tap point (Telegram).
         if (!p.moved && this.canZoomMedia) {
           const tap = this.lastTap;
           if (tap && (now - tap.t) < DOUBLE_TAP_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 36) {
@@ -1068,35 +1414,30 @@ export default {
           return;
         }
 
-        // Click/tap anywhere outside media or controls closes the gallery (Telegram-like).
-        if (
-          !p.moved &&
-          this.scale <= 1.01 &&
-          p.downTarget &&
-          !p.downTarget.closest('.mv-media, .mv-player-wrap, .tg-player, .mv-caption-wrap, .mv-nav, .mv-filmstrip, .mv-download, .mv-header, .mv-bottom-bars, button, a')
-        ) {
-          this.lastTap = null;
-          this.close();
-          return;
-        }
-
-        // Tap toggles chrome on touch / coarse pointers.
-        if (!p.moved && (p.type === 'touch' || this.isCoarse)) {
-          // Delay slightly so double-tap can win.
-          const scheduled = this.lastTap;
-          setTimeout(() => {
-            if (this.lastTap !== scheduled) return;
+        // Single tap / click on stage collapses expanded caption or toggles chrome.
+        if (!p.moved && !e.target?.closest?.('.mv-header, .mv-bottom-bars, .mv-glass-menu, .mv-caption-wrap, button, a')) {
+          if (this.captionExpanded) {
+            this.captionExpanded = false;
+            return;
+          }
+          if (this.canZoomMedia) {
+            const scheduled = this.lastTap;
+            setTimeout(() => {
+              if (this.lastTap !== scheduled) return;
+              this.toggleChrome();
+            }, DOUBLE_TAP_MS + 20);
+          } else {
             this.toggleChrome();
-          }, DOUBLE_TAP_MS + 20);
+          }
         }
       }
     },
     emitNeedMoreIfNearEdge() {
       if (!this.items?.length) return;
-      if (this.activeIndex <= 2) {
+      if (this.activeIndex <= 10) {
         this.$emit('need-more', { direction: 'older', index: this.activeIndex });
       }
-      if (this.activeIndex >= this.items.length - 3) {
+      if (this.activeIndex >= this.items.length - 11) {
         this.$emit('need-more', { direction: 'newer', index: this.activeIndex });
       }
     },
@@ -1191,6 +1532,75 @@ export default {
   color: #fff;
   flex-shrink: 0;
 }
+.mv-btn--bare {
+  background: transparent;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.mv-btn--bare:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.mv-btn--bare:active {
+  transform: scale(0.92);
+}
+.mv-header--gallery {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.52) 60%, rgba(0, 0, 0, 0) 100%);
+}
+.mv-counter-pill {
+  position: absolute;
+  top: calc(max(0.55rem, env(safe-area-inset-top)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(20, 24, 30, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mv-glass-menu {
+  border-radius: 16px;
+  background: rgba(24, 28, 36, 0.84);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
+  color: #fff;
+  overflow: hidden;
+}
+.mv-glass-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.94);
+  transition: background-color 0.14s ease;
+}
+.mv-glass-menu-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.mv-glass-menu-item.is-active {
+  color: var(--tg-blue-dark, #6ab2f2);
+}
+.mv-glass-menu-item--compact {
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+.mv-pop-enter-active,
+.mv-pop-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.mv-pop-enter-from,
+.mv-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+}
 .mv-frame {
   position: relative;
   display: flex;
@@ -1212,6 +1622,8 @@ export default {
   overflow: visible;
 }
 .mv-media {
+  width: 100%;
+  height: 100%;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -1251,16 +1663,13 @@ export default {
   -webkit-backdrop-filter: blur(8px);
 }
 .mv-stage {
-  padding-top: 52px;
-  padding-bottom: 64px;
-  transition: padding 0.18s ease;
+  padding: 0;
 }
 .mv-stage.has-filmstrip {
-  padding-bottom: 122px;
+  padding: 0;
 }
 .mv-stage.is-zoomed {
-  padding-top: 0;
-  padding-bottom: 0;
+  padding: 0;
 }
 .mv-nav {
   position: absolute;
@@ -1286,42 +1695,39 @@ export default {
   font-weight: 700;
 }
 
-/* Glass caption on media (Telegram Web) */
+/* Caption integrated into bottom shadow panel (Telegram-style, no box) */
 .mv-caption-wrap {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  z-index: 15;
-  max-width: min(560px, calc(100% - 24px));
-  width: max-content;
-  min-width: 120px;
-  border-radius: 12px;
-  background: rgba(20, 22, 26, 0.55);
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  background: transparent;
   border: none;
-  backdrop-filter: blur(16px) saturate(1.15);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
   cursor: pointer;
   pointer-events: auto;
 }
-.mv-frame.is-video .mv-caption-wrap {
-  bottom: 64px;
-}
-.mv-frame.has-caption .mv-player-wrap {
-  /* Keep player chrome clear of caption when collapsed */
-  padding-bottom: 0;
+@media (min-width: 768px) {
+  .mv-caption-wrap {
+    max-width: min(620px, calc(100% - 48px));
+  }
+  .mv-caption,
+  .mv-caption-wrap.is-expanded .mv-caption {
+    text-align: center;
+  }
 }
 .mv-caption {
   margin: 0;
-  padding: 8px 14px;
+  padding: 6px 16px 12px;
   font-size: 14px;
-  line-height: 1.45;
-  color: rgba(255, 255, 255, 0.94);
+  line-height: 1.52;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   white-space: pre-wrap;
   word-break: break-word;
-  text-align: center;
-  max-height: calc(1.45em * 3);
+  text-align: start;
+  max-height: calc(1.52em * 3 + 18px);
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1329,17 +1735,16 @@ export default {
   line-clamp: 3;
 }
 .mv-caption-wrap.is-expanded {
-  width: min(560px, calc(100% - 24px));
   cursor: default;
 }
 .mv-caption-wrap.is-expanded .mv-caption {
   display: block;
   -webkit-line-clamp: unset;
   line-clamp: unset;
-  max-height: min(42vh, 320px);
-  overflow: auto;
+  max-height: calc(100dvh - 190px);
+  overflow-y: auto;
   text-align: start;
-  padding-inline-end: 10px;
+  padding-inline-end: 14px;
 }
 
 /* Custom scrollbar (same language as chat-messages-scroll) */
@@ -1377,15 +1782,26 @@ export default {
 }
 
 .mv-filmstrip {
-  display: flex;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 12px 10px;
+  display: none;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 2px 16px 10px;
   flex-shrink: 0;
   overflow-x: auto;
   max-width: 100%;
+  margin: 0 auto;
+  cursor: grab;
+  user-select: none;
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+.mv-filmstrip:active {
+  cursor: grabbing;
+}
+@media (min-width: 768px) {
+  .mv-filmstrip {
+    display: flex;
+  }
 }
 .mv-filmstrip::-webkit-scrollbar {
   display: none;
@@ -1402,9 +1818,25 @@ export default {
   padding: 0;
   transition: border-color 140ms ease, transform 140ms ease;
 }
+.mv-bottom-bars {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.68) 32%, rgba(0, 0, 0, 0.92) 100%);
+  padding-top: 28px;
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+.mv-bottom-bars.is-video-pad {
+  margin-bottom: calc(50px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 4px;
+}
+.mv-bottom-bars.is-video-pad .mv-caption-wrap {
+  margin-bottom: 0;
+}
+.mv-bottom-bars.is-caption-expanded {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.78) 16%, rgba(0, 0, 0, 0.94) 100%);
+  padding-top: 40px;
+}
 .mv-thumb.is-active {
-  border-color: #fff;
-  transform: scale(1.04);
+  border-color: var(--tg-blue, #3390ec);
+  transform: scale(1.06);
 }
 .mv-thumb img {
   width: 100%;

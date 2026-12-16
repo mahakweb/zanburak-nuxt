@@ -64,11 +64,11 @@ export function isMediaTypeAllowed(type) {
   return runtimeLimits.allowByType[type] !== false;
 }
 
-export const PHOTO_ACCEPT = 'image/jpeg,image/png,image/gif,image/webp,image/bmp,.jpg,.jpeg,.png,.gif,.webp,.bmp';
-export const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v,.3gp';
+export const PHOTO_ACCEPT = 'image/*';
+export const VIDEO_ACCEPT = 'video/*';
 export const AUDIO_ACCEPT = 'audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/flac,audio/x-m4a,.mp3,.m4a,.aac,.ogg,.wav,.flac,.opus';
 /** Telegram-style gallery: photos + videos in one picker. */
-export const GALLERY_ACCEPT = `${PHOTO_ACCEPT},${VIDEO_ACCEPT}`;
+export const GALLERY_ACCEPT = 'image/*,video/*';
 /** Document / generic file picker (filter blocked types client-side). */
 export const FILE_ACCEPT = '*/*';
 /** Max items selectable in one gallery / multi-send batch. */

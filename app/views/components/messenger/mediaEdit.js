@@ -9,6 +9,38 @@ export const PHOTO_QUALITY_ORIGINAL = { quality: 0.92, maxEdge: 2560 };
 export const VIDEO_COMPRESS = { videoBitsPerSecond: 1_200_000, maxEdge: 720 };
 export const VIDEO_ORIGINAL = { videoBitsPerSecond: 2_500_000, maxEdge: null };
 
+const VIDEO_QUALITY_STEPS = [
+  { id: '240', label: '240', maxEdge: 426, videoBitsPerSecond: 350_000, compress: true },
+  { id: '360', label: '360', maxEdge: 640, videoBitsPerSecond: 600_000, compress: true },
+  { id: '480', label: '480', maxEdge: 854, videoBitsPerSecond: 950_000, compress: true },
+  { id: '720', label: '720', maxEdge: 1280, videoBitsPerSecond: 1_500_000, compress: true },
+  { id: '1080', label: '1080', maxEdge: 1920, videoBitsPerSecond: 2_500_000, compress: true },
+];
+
+export function getVideoQualityPresets(width = null, height = null) {
+  const edge = Math.max(Number(width) || 0, Number(height) || 0);
+  const srcLabel = resolutionLabel(width, height);
+  let steps;
+  if (edge > 0) {
+    steps = VIDEO_QUALITY_STEPS.filter((s) => s.maxEdge < edge * 0.92);
+    if (steps.length > 3) {
+      steps = steps.slice(-3);
+    }
+  } else {
+    steps = VIDEO_QUALITY_STEPS.slice(1, 3); // 360, 480
+  }
+  return [
+    ...steps,
+    {
+      id: 'original',
+      label: srcLabel || 'Original',
+      maxEdge: null,
+      videoBitsPerSecond: null,
+      compress: false,
+    },
+  ];
+}
+
 export const PHOTO_FILTERS = [
   { id: 'original', css: 'none', labelKey: 'messenger.filterOriginal' },
   { id: 'warm', css: 'sepia(0.28) saturate(1.25) brightness(1.05)', labelKey: 'messenger.filterWarm' },
@@ -383,6 +415,7 @@ export function estimateMediaOutput({
   trimStart = 0,
   trimEnd = null,
   compress = true,
+  qualityPreset = null,
 } = {}) {
   const srcSize = Math.max(0, Number(originalSize) || 0);
   const fullDur = Math.max(0, Number(duration) || 0);
@@ -415,22 +448,40 @@ export function estimateMediaOutput({
   }
 
   // video
-  const opts = compress ? VIDEO_COMPRESS : VIDEO_ORIGINAL;
+  const isCompressed = qualityPreset ? qualityPreset.compress !== false : !!compress;
+  const opts = qualityPreset || (isCompressed ? VIDEO_COMPRESS : VIDEO_ORIGINAL);
   const dims = clampEdge(width, height, opts.maxEdge);
+  const rawTrimSize = srcSize > 0 ? Math.max(48_000, Math.round(srcSize * trimRatio)) : 0;
   let size;
-  if (compress || videoNeedsRemux({ start: t0, end: t1, duration: fullDur })) {
-    const bps = (opts.videoBitsPerSecond || 2_500_000) + (compress ? 96_000 : 128_000);
-    const dur = clipDur || fullDur || 1;
-    size = Math.max(48_000, Math.round((bps / 8) * dur));
+  if (!isCompressed) {
+    if (rawTrimSize > 0) {
+      size = rawTrimSize;
+    } else {
+      const bps = (opts.videoBitsPerSecond || 2_500_000) + 128_000;
+      const dur = clipDur || fullDur || 1;
+      size = Math.max(48_000, Math.round((bps / 8) * dur));
+    }
   } else {
-    size = Math.max(48_000, Math.round(srcSize * trimRatio));
+    const bps = (opts.videoBitsPerSecond || 1_200_000) + 96_000;
+    const dur = clipDur || fullDur || 1;
+    const estByBps = Math.max(48_000, Math.round((bps / 8) * dur));
+    if (rawTrimSize > 0) {
+      const ratioScale = opts.maxEdge && Math.max(width || 0, height || 0) > opts.maxEdge
+        ? Math.min(0.85, Math.pow(opts.maxEdge / Math.max(width, height), 1.4))
+        : 0.72;
+      const capped = Math.max(48_000, Math.round(rawTrimSize * ratioScale));
+      size = Math.min(estByBps, capped);
+    } else {
+      size = estByBps;
+    }
   }
   return {
     size,
     width: dims.width,
     height: dims.height,
-    label: resolutionLabel(dims.width, dims.height)
-      || (compress ? String(opts.maxEdge || 720) : 'Original'),
+    label: (qualityPreset?.label)
+      || resolutionLabel(dims.width, dims.height)
+      || (isCompressed ? String(opts.maxEdge || 720) : 'Original'),
     bitsPerSecond: opts.videoBitsPerSecond || null,
     duration: clipDur || fullDur || null,
   };

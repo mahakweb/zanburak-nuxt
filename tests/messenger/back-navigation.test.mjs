@@ -568,6 +568,52 @@ test('Overlay stack honors priority + LIFO for sheets and confirms', () => {
   u2();
 });
 
+test('Multi-step overlays returning "keep" stay on stack until closed, one OS Back per sub-mode', () => {
+  clearOverlayStack();
+  const steps = ['filter', 'paint', 'crop'];
+  let sheetOpen = true;
+  let unreg = null;
+  unreg = registerOverlay({
+    kind: 'sheet',
+    priority: OVERLAY_PRIORITY.sheet + 10,
+    close: () => {
+      if (steps.length > 0) {
+        steps.pop();
+        return 'keep';
+      }
+      sheetOpen = false;
+      return true;
+    },
+  });
+
+  // Back #1: exits crop, keeps composer open & registered
+  assert.equal(closeTopOverlay(), true);
+  assert.deepEqual(steps, ['filter', 'paint']);
+  assert.equal(sheetOpen, true);
+  assert.ok(getTopOverlay() !== null);
+
+  // Back #2: exits paint, keeps composer open & registered
+  assert.equal(closeTopOverlay(), true);
+  assert.deepEqual(steps, ['filter']);
+  assert.equal(sheetOpen, true);
+  assert.ok(getTopOverlay() !== null);
+
+  // Back #3: exits filter, keeps composer open & registered
+  assert.equal(closeTopOverlay(), true);
+  assert.deepEqual(steps, []);
+  assert.equal(sheetOpen, true);
+  assert.ok(getTopOverlay() !== null);
+
+  // Back #4: at composer root -> closes composer & removes it from stack
+  assert.equal(closeTopOverlay(), true);
+  assert.equal(sheetOpen, false);
+  assert.equal(getTopOverlay(), null);
+
+  // Back #5: nothing left on overlay stack
+  assert.equal(closeTopOverlay(), false);
+  unreg?.();
+});
+
 test('isNonMessengerInternalPath rejects /messenger* and external URLs', () => {
   assert.equal(isNonMessengerInternalPath('/'), true);
   assert.equal(isNonMessengerInternalPath('/courses/123'), true);
@@ -604,10 +650,18 @@ test('All modified Messenger Vue SFCs parse cleanly with zero syntax errors', ()
   const { parse } = require('@vue/compiler-sfc');
   const files = [
     'app/views/page/messenger/MessengerPage.vue',
+    'app/views/components/common/BottomSheetDrawer.vue',
     'app/views/components/messenger/ExitMessengerSheet.vue',
     'app/views/components/messenger/MessengerSidebar.vue',
     'app/views/components/messenger/ChatArea.vue',
     'app/views/components/messenger/MenuPanel.vue',
+    'app/views/components/messenger/MediaComposerSheet.vue',
+    'app/views/components/messenger/MediaViewerOverlay.vue',
+    'app/views/components/messenger/SharedMediaSection.vue',
+    'app/views/components/messenger/CameraCaptureSheet.vue',
+    'app/views/components/messenger/StickerComposerSheet.vue',
+    'app/views/components/messenger/StickerPackSheet.vue',
+    'app/views/components/messenger/StickerSettingsSheet.vue',
     'app/views/components/messenger/ContactSyncPanel.vue',
     'app/views/components/messenger/GroupInfoPanel.vue',
     'app/views/components/messenger/ProfilePanel.vue',

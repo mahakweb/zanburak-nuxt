@@ -14,7 +14,7 @@
     <div
       v-if="call && minimized && !osPipActive && !isEnded && call.type === 'video'"
       ref="minimizedPill"
-      class="call-glass-pip fixed z-[2147483500] w-[156px] h-[218px] sm:w-[184px] sm:h-[252px] rounded-[22px] overflow-hidden text-white cursor-grab active:cursor-grabbing select-none touch-none flex flex-col justify-between"
+      class="call-glass-pip fixed z-[2147483500] w-[176px] h-[228px] sm:w-[198px] sm:h-[258px] rounded-2xl overflow-hidden text-white cursor-grab active:cursor-grabbing select-none touch-none flex flex-col justify-between"
       :class="minimizedPos.x === null ? 'top-16 ltr:right-4 rtl:left-4' : ''"
       :style="minimizedPillStyle"
       @pointerdown="onPillPointerDown"
@@ -78,13 +78,13 @@
 
       <!-- Bottom gradient scrim with compact glass controls -->
       <div
-        class="relative z-[3] flex items-center justify-center gap-2 px-2 pb-2.5 pt-5 bg-gradient-to-t from-black/75 via-black/35 to-transparent"
+        class="relative z-[3] flex items-center justify-center gap-1.5 px-2 pb-2.5 pt-5 bg-gradient-to-t from-black/75 via-black/35 to-transparent"
         @pointerdown.stop
         @click.stop
       >
         <button
           type="button"
-          class="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
           :class="muted ? 'bg-white text-slate-900 shadow-md' : 'call-glass-btn text-white'"
           :title="muted ? $t('messenger.callUnmute') : $t('messenger.callMute')"
           @click="toggleMute"
@@ -93,7 +93,7 @@
         </button>
         <button
           type="button"
-          class="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
           :class="!videoEnabled ? 'bg-white text-slate-900 shadow-md' : 'call-glass-btn text-white'"
           :title="videoEnabled ? $t('messenger.callCameraOff') : $t('messenger.callCameraOn')"
           @click="toggleVideo"
@@ -103,7 +103,7 @@
         <button
           v-if="supportsOsPip"
           type="button"
-          class="w-8 h-8 rounded-full call-glass-btn flex items-center justify-center text-white transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full call-glass-btn flex items-center justify-center text-white transition-all duration-150 cursor-pointer"
           :title="$t('messenger.callFloatingWindow')"
           @click="openOsFloatingCallWindow"
         >
@@ -111,7 +111,7 @@
         </button>
         <button
           type="button"
-          class="w-8 h-8 rounded-full call-btn-danger text-white flex items-center justify-center transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full call-btn-danger text-white flex items-center justify-center transition-all duration-150 cursor-pointer"
           :title="$t('messenger.callEnd')"
           @click="handleEnd"
         >
@@ -139,11 +139,11 @@
         <div class="text-[13px] font-semibold truncate max-w-[130px]">{{ peerName }}</div>
         <div class="text-[11px] text-emerald-300 tabular-nums">{{ statusText }}</div>
       </div>
-      <div class="flex items-center gap-1.5 ms-1" @pointerdown.stop @click.stop>
+      <div class="flex items-center gap-1.5 ms-1 shrink-0" @pointerdown.stop @click.stop>
         <button
           v-if="showSpeakerControl"
           type="button"
-          class="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
           :class="speakerEnabled ? 'bg-white text-slate-900 shadow-md' : 'call-glass-btn text-white'"
           :title="speakerEnabled ? $t('messenger.callSpeakerOff') : $t('messenger.callSpeaker')"
           :aria-pressed="speakerEnabled"
@@ -153,7 +153,7 @@
         </button>
         <button
           type="button"
-          class="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer"
           :class="muted ? 'bg-white text-slate-900 shadow-md' : 'call-glass-btn text-white'"
           :title="muted ? $t('messenger.callUnmute') : $t('messenger.callMute')"
           @click="toggleMute"
@@ -163,7 +163,7 @@
         <button
           v-if="supportsOsPip"
           type="button"
-          class="w-8 h-8 rounded-full call-glass-btn flex items-center justify-center text-white transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full call-glass-btn flex items-center justify-center text-white transition-all duration-150 cursor-pointer"
           :title="$t('messenger.callFloatingWindow')"
           @click="openOsFloatingCallWindow"
         >
@@ -171,7 +171,7 @@
         </button>
         <button
           type="button"
-          class="w-8 h-8 rounded-full call-btn-danger text-white flex items-center justify-center transition-all duration-150 cursor-pointer"
+          class="w-8 h-8 shrink-0 rounded-full call-btn-danger text-white flex items-center justify-center transition-all duration-150 cursor-pointer"
           :title="$t('messenger.callEnd')"
           @click="handleEnd"
         >
@@ -188,7 +188,7 @@
       class="fixed z-[2147483500] flex flex-col justify-between bg-[#090f18] text-white select-none overflow-hidden"
       :class="[
         isWindowedDesktop
-          ? 'call-desktop-window w-[390px] lg:w-[420px] max-w-[94vw] h-[min(82vh,640px)] rounded-[28px] cursor-grab active:cursor-grabbing'
+          ? 'call-desktop-window w-[390px] lg:w-[420px] max-w-[94vw] h-[min(82vh,640px)] rounded-2xl cursor-grab active:cursor-grabbing'
           : 'inset-0',
         isWindowedDesktop && windowPos.x === null ? 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2' : '',
       ]"
@@ -312,17 +312,17 @@
 
         <h2 class="text-2xl sm:text-[26px] font-bold tracking-tight text-white max-w-xs truncate drop-shadow-sm">{{ peerName }}</h2>
         <div class="mt-2 flex flex-wrap items-center justify-center gap-2 text-[14px] text-white/80 tabular-nums">
-          <span class="px-3 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.1] backdrop-blur-md">
+          <span class="px-3 py-0.5 rounded-full bg-white/[0.08] backdrop-blur-md">
             {{ statusText }}
           </span>
           <span
             v-if="showSpeakerControl && isActive"
-            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.1] backdrop-blur-md text-[12px] text-white/85"
+            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.08] backdrop-blur-md text-[12px] text-white/85"
           >
             <SolarIcon :name="speakerEnabled ? 'volumeLoudBold' : 'volumeBold'" class="w-3.5 h-3.5" />
             <span>{{ speakerEnabled ? $t('messenger.callSpeaker') : $t('messenger.callEarpiece') }}</span>
           </span>
-          <span v-if="call.peer_muted && isActive" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/25 text-[11px] text-amber-300">
+          <span v-if="call.peer_muted && isActive" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 text-[11px] text-amber-300">
             <SolarIcon name="micOffBold" class="w-3.5 h-3.5" />
             <span>{{ $t('messenger.callPeerMuted') }}</span>
           </span>
@@ -397,7 +397,7 @@
               <button
                 v-if="mediaPermissionError"
                 type="button"
-                class="flex-1 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-[12px] font-semibold border border-white/18 backdrop-blur-md transition active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                class="flex-1 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-[12px] font-semibold backdrop-blur-md transition active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
                 @click.stop="retryMediaPermission"
               >
                 <SolarIcon :name="call.type === 'video' ? 'videoBold' : 'micBold'" class="w-4 h-4" />
@@ -406,7 +406,7 @@
               <button
                 v-else
                 type="button"
-                class="flex-1 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-[12px] font-semibold border border-white/18 backdrop-blur-md transition active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                class="flex-1 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-[12px] font-semibold backdrop-blur-md transition active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
                 @click.stop="retryConnection"
               >
                 <SolarIcon name="refresh" class="w-4 h-4" />
@@ -422,7 +422,7 @@
         v-show="showPipVideo"
         role="button"
         tabindex="0"
-        class="absolute z-[15] rtl:left-4 ltr:right-4 rounded-xl overflow-hidden shadow-2xl border-2 border-white/25 bg-black cursor-pointer transition-all duration-200 active:scale-95"
+        class="absolute z-[15] rtl:left-4 ltr:right-4 rounded-xl overflow-hidden shadow-2xl bg-black cursor-pointer transition-all duration-200 active:scale-95"
         :class="[
           isWindowedDesktop ? 'w-24 h-32' : 'w-20 h-28 sm:w-32 sm:h-44',
           uiHidden ? 'bottom-6' : (isWindowedDesktop ? 'bottom-28' : 'bottom-40 sm:bottom-40'),
@@ -450,9 +450,9 @@
         <!-- Incoming ringing controls -->
         <div
           v-if="isIncomingRinging"
-          class="call-glass-dock flex items-center justify-center gap-5 sm:gap-7 px-6 sm:px-8 py-3.5 rounded-[34px]"
+          class="call-glass-dock flex items-center justify-center gap-4 sm:gap-6 px-3 py-2 sm:px-5 sm:py-2.5 rounded-full"
         >
-          <div class="flex flex-col items-center gap-1.5">
+          <div class="flex flex-col items-center gap-1">
             <button
               type="button"
               class="call-btn-danger w-14 h-14 rounded-full text-white flex items-center justify-center transition-all duration-150 active:scale-95 cursor-pointer"
@@ -461,10 +461,10 @@
             >
               <SolarIcon name="endCallBold" class="w-6 h-6" />
             </button>
-            <span class="text-[11px] font-medium text-white/85">{{ $t('messenger.callDecline') }}</span>
+            <span class="hidden md:inline text-[11px] font-medium text-white/85">{{ $t('messenger.callDecline') }}</span>
           </div>
 
-          <div class="flex flex-col items-center gap-1.5">
+          <div class="flex flex-col items-center gap-1">
             <div class="relative flex items-center justify-center">
               <span class="call-accept-halo pointer-events-none" aria-hidden="true" />
               <button
@@ -484,14 +484,14 @@
                 />
               </button>
             </div>
-            <span class="text-[11px] font-medium text-white/85">{{ $t('messenger.callAccept') }}</span>
+            <span class="hidden md:inline text-[11px] font-medium text-white/85">{{ $t('messenger.callAccept') }}</span>
           </div>
         </div>
 
         <!-- Active / Outgoing controls -->
         <div
           v-else-if="!isEnded"
-          class="call-glass-dock flex items-center justify-center gap-3.5 sm:gap-5 px-4 sm:px-6 py-3 sm:py-3.5 rounded-[34px]"
+          class="call-glass-dock flex items-center justify-center gap-2.5 sm:gap-3.5 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-full"
         >
           <!-- Mute -->
           <button
@@ -540,7 +540,7 @@
             type="button"
             :disabled="!videoEnabled"
             class="w-[52px] h-[52px] sm:w-[56px] sm:h-[56px] rounded-full flex items-center justify-center transition-all duration-150"
-            :class="videoEnabled ? 'call-glass-btn text-white cursor-pointer active:scale-95' : 'bg-white/[0.06] border border-white/[0.06] text-white/30 cursor-not-allowed'"
+            :class="videoEnabled ? 'call-glass-btn text-white cursor-pointer active:scale-95' : 'bg-white/[0.06] text-white/30 cursor-not-allowed'"
             :title="$t('messenger.callSwitchCamera')"
             :aria-label="$t('messenger.callSwitchCamera')"
             @click="switchCamera"
@@ -2559,67 +2559,63 @@ export default {
 
 /* Telegram-style frosted glass UI surfaces */
 .call-glass-pill {
-  background: rgba(14, 22, 34, 0.72);
+  background: rgba(18, 26, 38, 0.55);
   backdrop-filter: blur(24px) saturate(170%);
   -webkit-backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  border: none;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
 }
 
 .call-glass-pip {
-  background: rgba(11, 19, 32, 0.85);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: rgba(11, 19, 32, 0.72);
+  border: none;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.56);
 }
 
 .call-desktop-window {
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 28px 80px rgba(0, 0, 0, 0.58),
-    0 0 0 1px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border: none;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.58);
 }
 
 .call-glass-dock {
-  background: rgba(15, 24, 38, 0.54);
-  backdrop-filter: blur(28px) saturate(175%);
-  -webkit-backdrop-filter: blur(28px) saturate(175%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: none;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.36);
 }
 
 .call-glass-chip {
-  background: rgba(255, 255, 255, 0.09);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  border: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 
 .call-glass-btn {
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
 }
 
 .call-glass-btn:hover {
-  background: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .call-btn-active {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.94);
   color: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 10px 26px rgba(255, 255, 255, 0.28), inset 0 1px 0 rgba(255, 255, 255, 1);
+  border: none;
+  box-shadow: 0 10px 26px rgba(255, 255, 255, 0.24);
 }
 
 .call-btn-danger {
   background: linear-gradient(180deg, #ff5b69 0%, #e11d48 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 10px 26px rgba(225, 29, 72, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  border: none;
+  box-shadow: 0 10px 26px rgba(225, 29, 72, 0.42);
 }
 
 .call-btn-danger:hover {
@@ -2628,8 +2624,8 @@ export default {
 
 .call-btn-accept {
   background: linear-gradient(180deg, #34d399 0%, #059669 100%);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  border: none;
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.45);
 }
 
 /* Organic theme-accent avatar pulse (mirrors hold-to-record voice blobs) */
@@ -2812,11 +2808,11 @@ export default {
 }
 
 .call-glass-notice {
-  background: rgba(15, 23, 36, 0.78);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: rgba(18, 26, 38, 0.62);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border: none;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
 }
 
 .call-notice-enter-active,

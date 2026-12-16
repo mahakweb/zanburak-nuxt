@@ -934,8 +934,14 @@ html[dir="rtl"] .msg-fwd-icon,
 .messenger-shell .msg-body-text:not(.msg-body-text--big-emoji),
 .messenger-shell .msg-media-caption,
 .messenger-shell .reply-quote,
+.messenger-shell .reply-quote-body,
+.messenger-shell .edit-bar-preview,
+.messenger-shell .pin-bar-preview,
 .messenger-shell .msg-fwd,
 .messenger-shell .conv-preview-text,
+.messenger-shell .mc-caption,
+.messenger-shell .mc-caption input,
+.messenger-shell .mc-caption textarea,
 .messenger-shell [data-msg-font="message"] {
   font-family: var(--msg-font-message);
   /* normal: real emoji still fall back to the OS emoji face; digits stay in the

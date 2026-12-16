@@ -84,16 +84,19 @@ export function overlayCount() {
   return overlays.size;
 }
 
-/** Close the highest-priority overlay. Returns true if one was closed. */
+/** Close the highest-priority overlay. Returns true if one was closed (or stepped back). */
 export function closeTopOverlay() {
   const top = getTopOverlay();
   if (!top?.close) return false;
+  let res;
   try {
-    top.close();
+    res = top.close();
   } catch {
     /* noop */
   }
-  overlays.delete(top.id);
+  if (res !== 'keep') {
+    overlays.delete(top.id);
+  }
   return true;
 }
 

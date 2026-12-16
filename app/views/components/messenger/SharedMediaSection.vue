@@ -321,6 +321,7 @@
     </div>
 
     <MediaViewerOverlay
+      ref="mediaViewerOverlay"
       :open="viewer.open"
       :src="viewer.src"
       :media-type="viewer.type"
@@ -1393,6 +1394,7 @@ export default {
     },
     handleBack() {
       if (this.viewer.open) {
+        if (this.$refs.mediaViewerOverlay?.handleBack?.()) return true;
         this.closeViewer();
         return true;
       }

@@ -13,6 +13,11 @@ export function toChatSendMediaPayload(item, {
   albumIndex = null,
   albumCount = null,
 } = {}) {
+  let coverFile = item.coverFile || null;
+  if (!coverFile && item.coverBlob instanceof Blob) {
+    const ext = (item.coverBlob.type || '').includes('png') ? 'png' : 'jpg';
+    coverFile = new File([item.coverBlob], `cover.${ext}`, { type: item.coverBlob.type || 'image/jpeg' });
+  }
   return {
     file: item.file,
     type: item.type,
@@ -21,8 +26,8 @@ export function toChatSendMediaPayload(item, {
     width: item.width,
     height: item.height,
     localUrl: item.previewUrl || null,
-    coverFile: null,
-    localCover: null,
+    coverFile,
+    localCover: item.coverUrl || item.posterUrl || null,
     silent: !!item.silent,
     animation: !!item.animation,
     albumId,

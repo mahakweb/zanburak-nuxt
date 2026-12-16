@@ -17,6 +17,7 @@
       playsinline
       webkit-playsinline
       :poster="poster || undefined"
+      :loop="loop"
       preload="auto"
       @timeupdate="onTimeUpdate"
       @loadedmetadata="onMeta"
@@ -93,44 +94,34 @@
       :aria-label="'Play'"
       @click.stop="onPlayClick"
     >
-      <svg class="tg-play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M8 5.14v13.72L19 12 8 5.14z" />
-      </svg>
+      <SolarIcon name="play" class="w-7 h-7 ms-0.5" />
     </button>
 
-    <!-- Bottom glass chrome (Telegram-like) -->
-    <div class="tg-chrome" :class="{ 'is-visible': showChrome || !playing || downloading }">
-      <div class="tg-seek-wrap" @pointerdown.stop.prevent="onSeekPointer">
-        <div class="tg-seek-track">
-          <div class="tg-seek-buf" :style="{ width: `${bufferRatio * 100}%` }" />
-          <div class="tg-seek-fill" :style="{ width: `${progressRatio * 100}%` }" />
+    <!-- Bottom Telegram-style seek bar + play/pause + time -->
+    <div
+      class="tg-chrome"
+      :class="{ 'is-visible': !chromeHidden }"
+      :style="bottomInset ? { bottom: `${bottomInset}px` } : undefined"
+    >
+      <div class="tg-seek-row" dir="ltr">
+        <button
+          type="button"
+          class="tg-seek-play-btn"
+          :aria-label="playing ? 'Pause' : 'Play'"
+          @pointerdown.stop
+          @click.stop="togglePlay"
+        >
+          <SolarIcon :name="playing ? 'pause' : 'play'" class="w-4 h-4" />
+        </button>
+        <div class="tg-seek-wrap flex-1 min-w-0" @pointerdown.stop.prevent="onSeekPointer">
+          <div class="tg-seek-track">
+            <div class="tg-seek-buf" :style="{ width: `${bufferRatio * 100}%` }" />
+            <div class="tg-seek-fill" :style="{ width: `${progressRatio * 100}%` }">
+              <span class="tg-seek-thumb" />
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="tg-chrome-row">
         <span class="tg-time">{{ timeLabel }}</span>
-        <div class="tg-chrome-actions">
-          <button type="button" class="tg-chip" @click.stop="cycleSpeed">{{ speedLabel }}</button>
-          <button
-            v-if="pipSupported"
-            type="button"
-            class="tg-icon-btn"
-            :aria-label="'Picture in picture'"
-            @click.stop="togglePiP"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-[18px] h-[18px]">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
-          <button type="button" class="tg-icon-btn" :aria-label="'Fullscreen'" @click.stop="toggleFullscreen">
-            <svg v-if="!isFullscreen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-[18px] h-[18px]">
-              <path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-[18px] h-[18px]">
-              <path d="M8 3v3a2 2 0 01-2 2H3m18 0h-3a2 2 0 01-2-2V3m0 18v-3a2 2 0 012-2h3M3 16h3a2 2 0 012 2v3" />
-            </svg>
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -142,6 +133,7 @@ import {
   isMediaDownloaded,
   isEncryptedMediaMessage,
 } from './mediaCache';
+import SolarIcon from './SolarIcon.vue';
 import {
   startMediaDownload,
   cancelMediaDownload,
@@ -157,6 +149,7 @@ const RING_CIRC = 2 * Math.PI * RING_R;
 
 export default {
   name: 'MessengerMediaPlayer',
+  components: { SolarIcon },
   props: {
     /** Initial playable src (blob / local). May be empty if not downloaded yet. */
     src: { type: String, default: '' },
@@ -167,6 +160,10 @@ export default {
     message: { type: Object, default: null },
     /** External trigger: parent wants to start/cancel download. */
     downloadRequest: { type: Number, default: 0 },
+    playbackSpeed: { type: Number, default: 1 },
+    loop: { type: Boolean, default: false },
+    chromeHidden: { type: Boolean, default: false },
+    bottomInset: { type: Number, default: 0 },
   },
   emits: ['ended', 'timeupdate', 'play', 'pause', 'download-state', 'ready'],
   data() {
@@ -244,6 +241,12 @@ export default {
     },
     downloadRequest(n, prev) {
       if (n && n !== prev) this.toggleDownload();
+    },
+    playbackSpeed(v) {
+      const next = Number(v) || 1;
+      this.speed = next;
+      const video = this.$refs.video;
+      if (video) video.playbackRate = next;
     },
     message: {
       immediate: true,
@@ -720,11 +723,11 @@ export default {
   -webkit-transform: translateZ(0);
 }
 .tg-glass {
-  background: rgba(28, 28, 30, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  background: rgba(20, 24, 30, 0.56);
+  border: none;
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.34);
 }
 .tg-center-btn {
   position: absolute;
@@ -818,37 +821,75 @@ export default {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 0.55rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+  padding: 0.65rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
   opacity: 0;
   transition: opacity 0.2s;
   pointer-events: none;
-  z-index: 4;
+  z-index: 40;
 }
 .tg-chrome.is-visible {
   opacity: 1;
   pointer-events: auto;
 }
+.tg-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tg-seek-play-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.14s ease, transform 0.12s ease;
+}
+.tg-seek-play-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.tg-seek-play-btn:active {
+  transform: scale(0.9);
+}
 .tg-seek-wrap {
-  padding: 0.35rem 0;
+  padding: 0.5rem 0;
   cursor: pointer;
 }
 .tg-seek-track {
   position: relative;
   height: 3px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
-  overflow: hidden;
+  background: rgba(255, 255, 255, 0.28);
 }
 .tg-seek-buf {
   position: absolute;
   inset: 0 auto 0 0;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.35);
 }
 .tg-seek-fill {
   position: absolute;
   inset: 0 auto 0 0;
+  border-radius: 999px;
   background: #fff;
+}
+.tg-seek-thumb {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #fff;
+  transform: translateY(-50%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 .tg-chrome-row {
   display: flex;

@@ -17,7 +17,7 @@
       @click="onVisualClick"
     >
       <img
-        v-if="displaySrc"
+        v-if="displaySrc && !srcBroken"
         :src="displaySrc"
         alt=""
         class="media-img"
@@ -102,12 +102,23 @@
           ref="video"
           class="media-video"
           :src="playSrc"
+          :poster="videoPosterSrc || undefined"
           muted
           playsinline
           preload="metadata"
           @waiting="streamBuffering = true"
-          @playing="streamBuffering = false"
+          @playing="streamBuffering = false; videoBubblePlaying = true"
+          @pause="videoBubblePlaying = false"
+          @ended="onBubbleVideoEnded"
           @canplay="streamBuffering = false"
+        />
+        <img
+          v-if="videoPosterSrc && !videoPosterBroken && !videoBubblePlaying"
+          :src="videoPosterSrc"
+          alt=""
+          class="media-img media-video-poster absolute inset-0 pointer-events-none"
+          draggable="false"
+          @error="videoPosterBroken = true"
         />
         <span class="media-play-btn" aria-hidden="true">
           <SolarIcon name="play" class="w-5 h-5 ms-0.5" />
@@ -117,16 +128,17 @@
       </template>
       <template v-else>
         <img
-          v-if="videoPosterSrc"
+          v-if="videoPosterSrc && !videoPosterBroken"
           :src="videoPosterSrc"
           alt=""
           class="media-img media-video-poster"
           draggable="false"
+          @error="videoPosterBroken = true"
         />
         <video
           v-else-if="meta.local_url || (displaySrc && String(displaySrc).startsWith('blob:'))"
           class="media-video"
-          :src="meta.local_url || displaySrc"
+          :src="`${meta.local_url || displaySrc}#t=0.1`"
           muted
           :loop="isAnimation"
           :autoplay="isAnimation"
@@ -507,6 +519,9 @@ export default {
       renderedMediaKey: '',
       extractedCover: null,
       coverFailed: false,
+      srcBroken: false,
+      videoPosterBroken: false,
+      videoBubblePlaying: false,
       peaks: Array.from({ length: 48 }, (_, i) => 0.2 + ((i * 17) % 11) / 14),
       playerPlaying: false,
       playerBuffering: false,
@@ -599,6 +614,12 @@ export default {
       if (this.meta.local_url) return this.meta.local_url;
       return null;
     },
+    videoPosterSrc() {
+      this.videoPosterBroken = false;
+    },
+    displaySrc() {
+      this.srcBroken = false;
+    },
     resolvedCover() {
       return this.meta.cover_url
         || this.meta.local_cover
@@ -609,11 +630,11 @@ export default {
           : null)
         || null;
     },
-    /** Preview image for undownloaded video (server frame thumb or local). */
+    /** Preview image for undownloaded video (server frame thumb or local cover image). */
     videoPosterSrc() {
       return this.hydratedThumb
         || this.thumbSrc
-        || (this.meta.local_url && String(this.meta.local_url).startsWith('blob:') ? this.meta.local_url : null)
+        || this.meta.local_cover
         || null;
     },
     displaySrc() {
@@ -803,6 +824,12 @@ export default {
     remoteUrl(url) {
       this.bindDownloadSubscription(url);
     },
+    videoPosterSrc() {
+      this.videoPosterBroken = false;
+    },
+    displaySrc() {
+      this.srcBroken = false;
+    },
     resolvedCover() {
       this.coverFailed = false;
     },
@@ -920,6 +947,13 @@ export default {
         'align-sub text-[0.75em]': styles.includes('subscript'),
       };
     },
+    onBubbleVideoEnded() {
+      this.videoBubblePlaying = false;
+      const el = this.$refs.video;
+      if (el) {
+        try { el.currentTime = 0; } catch { /* noop */ }
+      }
+    },
     onMediaSrcError() {
       const remote = this.durableRemoteUrl;
       const local = this.meta.local_url || null;
@@ -961,6 +995,7 @@ export default {
         this.downloaded = true;
         return;
       }
+      this.srcBroken = true;
       this.loadFailed = true;
       this.downloaded = false;
     },

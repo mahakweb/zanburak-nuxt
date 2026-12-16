@@ -2,6 +2,7 @@ import axiosInstance from '@/store/axiosInstance';
 import config from '@/store/config';
 import { getAuthTokenSync } from '@/utils/authToken';
 import { createSingleFlight, createTtlCache } from '@/utils/requestGate';
+import { recordDataUsage } from '@/views/components/messenger/storageUsage';
 
 const singleFlight = createSingleFlight();
 const resourceCache = createTtlCache();
@@ -134,6 +135,11 @@ export async function sendMessage(conversationId, body, clientId = null, options
     payload,
     { timeout: 20000, skipCryptoLimit: true, skipCancelOnNavigate: true },
   );
+  recordDataUsage({
+    direction: 'sent',
+    category: 'messages',
+    bytes: Math.max(48, typeof body === 'string' ? body.length * 2 : 64),
+  });
   return r.data;
 }
 
@@ -217,6 +223,16 @@ export async function sendMediaMessage(conversationId, {
     abortController: abortController || undefined,
     skipCancelOnNavigate: true,
   });
+  if (!reuseMediaId) {
+    const sentBytes = (Number(file?.size) || 0) + (Number(coverFile?.size) || 0);
+    if (sentBytes > 0) {
+      recordDataUsage({
+        direction: 'sent',
+        category: animation ? 'video' : (type || 'file'),
+        bytes: sentBytes,
+      });
+    }
+  }
   return r.data;
 }
 

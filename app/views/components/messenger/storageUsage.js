@@ -397,6 +397,8 @@ export async function analyzeDataUsage(messengerStore = null, meId = null) {
   const messagesByConv = messengerStore?.messages || {};
   let estSentText = 0;
   let estRecvText = 0;
+  const estSentMedia = emptyCategoryMap();
+  const estRecvMedia = emptyCategoryMap();
   for (const list of Object.values(messagesByConv)) {
     if (!Array.isArray(list)) continue;
     for (const m of list) {
@@ -405,15 +407,31 @@ export async function analyzeDataUsage(messengerStore = null, meId = null) {
       const bodyLen = typeof m.body === 'string' ? m.body.length * 2 : 64;
       if (mine) estSentText += Math.max(48, bodyLen);
       else estRecvText += Math.max(48, bodyLen);
+
+      const mediaBytes = Number(m.meta?.size ?? m.file_size ?? m.size ?? 0) || 0;
+      if (mediaBytes > 0) {
+        const cat = normalizeMediaCategory(m.meta?.animation ? 'video' : m.type);
+        const key = cat === 'other' ? 'file' : cat;
+        if (mine) estSentMedia[key] = (estSentMedia[key] || 0) + mediaBytes;
+        else estRecvMedia[key] = (estRecvMedia[key] || 0) + mediaBytes;
+      }
     }
   }
   sent.messages = Math.max(sent.messages, estSentText);
   received.messages = Math.max(received.messages, estRecvText);
 
   for (const cat of ['video', 'photo', 'file', 'audio', 'voice']) {
+    sent[cat] = Math.max(Number(sent[cat]) || 0, Number(estSentMedia[cat]) || 0);
+    received[cat] = Math.max(Number(received[cat]) || 0, Number(estRecvMedia[cat]) || 0);
     const cached = Number(storage.byCategory[cat]) || 0;
-    if ((Number(sent[cat]) || 0) + (Number(received[cat]) || 0) < cached) {
-      received[cat] = cached;
+    const combined = sent[cat] + received[cat];
+    if (combined < cached) {
+      const gap = cached - combined;
+      if (sent[cat] > 0 && received[cat] === 0) {
+        sent[cat] += gap;
+      } else {
+        received[cat] += gap;
+      }
     }
   }
 

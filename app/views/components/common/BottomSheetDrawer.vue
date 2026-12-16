@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from "vue";
-import { OPEN_CLICK_GRACE_MS } from "@/views/components/messenger/interactionManagers";
+import { OPEN_CLICK_GRACE_MS, registerOverlay, OVERLAY_PRIORITY } from "@/views/components/messenger/interactionManagers";
 
 const props = defineProps({
     modelValue: {
@@ -127,6 +127,15 @@ const props = defineProps({
     fitContent: {
         type: Boolean,
         default: true,
+    },
+    /** Disable automatic overlay-stack registration when parent manages its own multi-step stack. */
+    noBackOverlay: {
+        type: Boolean,
+        default: false,
+    },
+    backPriority: {
+        type: Number,
+        default: OVERLAY_PRIORITY.sheet,
     },
 });
 
@@ -578,6 +587,29 @@ function handleEsc(event) {
     }
 }
 
+let unregisterSheetOverlay = null;
+
+function registerSheetOverlay() {
+    unregisterSheetOverlay?.();
+    unregisterSheetOverlay = null;
+    if (props.noBackOverlay) return;
+    unregisterSheetOverlay = registerOverlay({
+        kind: "sheet",
+        priority: props.backPriority,
+        close: () => {
+            close();
+            return true;
+        },
+    });
+}
+
+function clearSheetOverlay() {
+    if (unregisterSheetOverlay) {
+        unregisterSheetOverlay();
+        unregisterSheetOverlay = null;
+    }
+}
+
 function lockBodyScroll() {
     if (!props.lockScroll || typeof document === "undefined") return;
     document.documentElement.classList.add("drawer-open");
@@ -607,11 +639,13 @@ onMounted(() => {
     if (isOpen.value) {
         hasFittedOpenHeight = false;
         lockBodyScroll();
+        registerSheetOverlay();
         // Enter hooks handle fit + slide when Transition mounts the panel.
     }
 });
 
 onUnmounted(() => {
+    clearSheetOverlay();
     window.removeEventListener("resize", handleResize);
     window.removeEventListener("keydown", handleEsc);
     if (window.visualViewport) {
@@ -633,10 +667,12 @@ watch(
             emit("open");
             prepareOpenHeight();
             lockBodyScroll();
+            registerSheetOverlay();
             // Height fit + slide run in Transition enter hooks (off-screen first).
         } else {
             isPanelEntering.value = false;
             hasFittedOpenHeight = false;
+            clearSheetOverlay();
             stopContentObservers();
             unlockBodyScroll();
         }

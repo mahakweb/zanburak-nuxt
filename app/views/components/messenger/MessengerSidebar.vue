@@ -9,7 +9,7 @@
     <div
       v-if="panel === 'list' || panel === 'search'"
       ref="listHeader"
-      class="messenger-list-header flex items-center gap-1.5 h-14 border-b border-black/[0.05] dark:border-white/5 flex-shrink-0 relative z-40"
+      class="messenger-list-header flex items-center gap-1.5 h-14  border-black/[0.05] dark:border-white/5 flex-shrink-0 relative z-40"
       :class="compact ? 'justify-center px-0' : 'px-2'"
     >
       <template v-if="convSelectionMode && !compact">
@@ -2300,6 +2300,18 @@ export default {
 
     // -------- Context menus --------
     openConvMenu(event, c) {
+      const fromTouch = !!(
+        event?.pointerType === "touch" ||
+        event?.sourceCapabilities?.firesTouchEvents ||
+        (this._lastTouchAt && Date.now() - this._lastTouchAt < 1500)
+      );
+      const isMobileCoarse =
+        typeof window !== "undefined" &&
+        window.innerWidth < 1024 &&
+        window.matchMedia &&
+        window.matchMedia("(pointer: coarse)").matches &&
+        !window.matchMedia("(any-pointer: fine)").matches;
+      if (this.convSelectionMode || fromTouch || isMobileCoarse) return;
       this.convMenu = {
         visible: true,
         x: event.clientX,
@@ -2533,11 +2545,11 @@ export default {
       }
     },
     lpStart(event, c) {
+      this._lastTouchAt = Date.now();
       const t = event.touches && event.touches[0];
       this.lpStartPos = t ? { x: t.clientX, y: t.clientY } : null;
       this.lpClear();
       this.lpTimer = setTimeout(() => {
-        const pos = this.lpStartPos || { x: 0, y: 0 };
         this.lpSuppressClick = true;
         if (navigator.vibrate) {
           try {
@@ -2548,8 +2560,6 @@ export default {
         }
         if (this.isConvSelectable(c) && !this.compact) {
           this.toggleConvSelection(c);
-        } else {
-          this.openConvMenu({ clientX: pos.x, clientY: pos.y }, c);
         }
         this.lpTimer = null;
         setTimeout(() => {

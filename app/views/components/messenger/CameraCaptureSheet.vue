@@ -93,6 +93,8 @@
 </template>
 
 <script>
+import { registerOverlay, OVERLAY_PRIORITY } from './interactionManagers';
+
 export default {
   name: 'CameraCaptureSheet',
   props: {
@@ -113,13 +115,45 @@ export default {
     open(val) {
       if (!val) {
         this.stopStream();
+        if (this._unregisterOverlay) {
+          this._unregisterOverlay();
+          this._unregisterOverlay = null;
+        }
       } else {
         this.streamReady = false;
         this.capturing = false;
+        if (this._unregisterOverlay) {
+          this._unregisterOverlay();
+          this._unregisterOverlay = null;
+        }
+        this._unregisterOverlay = registerOverlay({
+          kind: 'sheet',
+          priority: OVERLAY_PRIORITY.sheet + 5,
+          close: () => {
+            this.onClose();
+            return true;
+          },
+        });
       }
     },
   },
+  mounted() {
+    if (this.open && !this._unregisterOverlay) {
+      this._unregisterOverlay = registerOverlay({
+        kind: 'sheet',
+        priority: OVERLAY_PRIORITY.sheet + 5,
+        close: () => {
+          this.onClose();
+          return true;
+        },
+      });
+    }
+  },
   beforeUnmount() {
+    if (this._unregisterOverlay) {
+      this._unregisterOverlay();
+      this._unregisterOverlay = null;
+    }
     this.stopStream();
   },
   methods: {

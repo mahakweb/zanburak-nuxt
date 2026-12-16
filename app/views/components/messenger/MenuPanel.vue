@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col h-full relative messenger-settings-panel">
     <!-- Header with contextual back (or Calls multi-select bar) -->
-    <div class="flex items-center gap-1 px-2 h-14 border-b border-black/[0.06] dark:border-white/5 flex-shrink-0 ">
+    <div class="flex items-center gap-1 px-2 h-14  border-black/[0.06] dark:border-white/5 flex-shrink-0 ">
       <template v-if="view === 'calls' && callsSelectMode">
         <button
           type="button"
@@ -1929,6 +1929,7 @@
     />
 
     <MediaViewerOverlay
+      ref="avatarViewerOverlay"
       :open="avatarViewer.open"
       :src="avatarViewer.src"
       media-type="photo"
@@ -2113,6 +2114,7 @@ export default {
       browserPushDeniedHelp: false,
       chatSwipeAction: readChatSwipeAction(),
       fontsBackTo: 'settings',
+      passcodeBackTo: 'privacy',
       callsBackTo: 'root',
       callHistory: [],
       callsLoading: false,
@@ -2378,7 +2380,6 @@ export default {
     settingsGroups() {
       const general = [
         { key: 'privacy', label: 'messenger.privacySecurity', solarIcon: 'lockBold', color: '#64748b', bg: 'rgba(100, 116, 139, 0.14)', action: () => this.go('privacy') },
-        { key: 'passcode', label: 'messenger.passcodeLock', solarIcon: 'lockUnlockedBold', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', action: () => this.go('passcode') },
         { key: 'notifications', label: 'messenger.notifications', solarIcon: 'bellBold', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)', action: () => this.go('notifications') },
         { key: 'chat', label: 'messenger.chatSettings', solarIcon: 'chatPlus', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)', action: () => this.go('chat') },
         { key: 'data', label: 'messenger.dataAndStorage', solarIcon: 'pieChartBold', color: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', action: () => this.go('data') },
@@ -3277,6 +3278,9 @@ export default {
       if (view === 'fonts') {
         this.fontsBackTo = this.view === 'appearance' ? 'appearance' : 'settings';
       }
+      if (view === 'passcode') {
+        this.passcodeBackTo = this.view === 'settings' ? 'settings' : 'privacy';
+      }
       if (view === 'createGroup' || view === 'createChannel') {
         if (this.view === 'contacts' || this.view === 'communities' || this.view === 'root') {
           this.createBackTo = this.view;
@@ -3358,7 +3362,11 @@ export default {
       }
       if (this.iosInstallSheet) { this.iosInstallSheet = false; return true; }
       if (this.headerMenuOpen) { this.headerMenuOpen = false; return true; }
-      if (this.avatarViewer.open) { this.avatarViewer.open = false; return true; }
+      if (this.avatarViewer.open) {
+        if (this.$refs.avatarViewerOverlay?.handleBack?.()) return true;
+        this.avatarViewer.open = false;
+        return true;
+      }
       if (this.contactCtx.visible) { this.contactCtx.visible = false; return true; }
       if (this.view === 'renameContact') {
         this.view = 'contacts';
@@ -3384,7 +3392,8 @@ export default {
           this.cancelPasscodeFlow();
           return true;
         }
-        this.view = 'privacy';
+        this.view = this.passcodeBackTo || 'privacy';
+        this.passcodeBackTo = 'privacy';
         return true;
       }
       if (this.view === 'e2eRecovery') {

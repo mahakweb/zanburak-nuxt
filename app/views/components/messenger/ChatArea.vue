@@ -553,11 +553,10 @@
               <template v-else>{{ systemText(item.message) }}</template>
             </span>
           </div>
-          <div v-else-if="item.type === 'newdivider'" class="flex items-center gap-2 my-2 px-1">
-            <span class="flex-1 h-px bg-[rgba(var(--tg-blue-rgb),0.4)]"></span>
-            <span class="text-[11px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)]">{{ $t('messenger.newMessages')
-            }}</span>
-            <span class="flex-1 h-px bg-[rgba(var(--tg-blue-rgb),0.4)]"></span>
+          <div v-else-if="item.type === 'newdivider'" data-new-divider="1" class="flex items-center gap-2 my-2 px-1">
+            <span class="flex-1 h-px bg-[rgba(var(--tg-blue-rgb),0.45)]"></span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/85 dark:bg-[#1e2c3a]/90 text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] shadow-sm backdrop-blur-sm">{{ $t('messenger.newMessages') }}</span>
+            <span class="flex-1 h-px bg-[rgba(var(--tg-blue-rgb),0.45)]"></span>
           </div>
           <MediaAlbumBubble
             v-else-if="item.type === 'album'"
@@ -834,7 +833,7 @@
                 <div class="text-[11px] font-bold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] truncate">
                   {{ $t('messenger.editMessage') }}
                 </div>
-                <div class="text-xs text-gray-600 dark:text-gray-300 truncate mt-0.5">
+                <div class="edit-bar-preview text-xs text-gray-600 dark:text-gray-300 truncate mt-0.5">
                   <template v-if="!isMediaType(editingMessage.type)">
                     {{ formatPreview(editingMessage) }} · <span class="text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] font-medium">{{ $t('messenger.addMediaToMessage') }}</span>
                   </template>
@@ -917,7 +916,7 @@
                     />
                     <span class="truncate">{{ composerLinkPreview.preview?.site_name || composerLinkHost }}</span>
                   </div>
-                  <div class="text-xs text-gray-600 dark:text-gray-300 truncate mt-0.5">
+                  <div class="edit-bar-preview text-xs text-gray-600 dark:text-gray-300 truncate mt-0.5">
                     {{ composerLinkPreview.preview?.title || composerLinkPreview.preview?.description }}
                   </div>
                 </div>
@@ -1574,8 +1573,10 @@
     />
 
     <MediaComposerSheet
+      ref="mediaComposerSheet"
       :open="mediaCompose.open"
       :type="mediaCompose.type"
+      :recipient-name="partnerName"
       :file="mediaCompose.file"
       :file-name="mediaCompose.fileName"
       :preview-url="mediaCompose.previewUrl"
@@ -1586,6 +1587,7 @@
       :height="mediaCompose.height"
       :items="mediaCompose.items"
       :initial-caption="mediaCompose.initialCaption || ''"
+      :preserve-original="!!mediaCompose.editMessageId"
       @close="closeMediaCompose"
       @send="confirmMediaCompose"
       @send-batch="confirmMediaBatch"
@@ -1600,12 +1602,15 @@
       :items="mediaViewer.items"
       :index="mediaViewer.index"
       :can-forward="canMessengerFeature('forward')"
+      :sender-name="peerName"
       @close="closeMediaViewer"
       @navigate="onMediaViewerNavigate"
       @need-download="onMediaViewerNeedDownload"
       @need-more="onMediaViewerNeedMore"
       @forward="onMediaViewerForward"
       @go-to-message="onMediaViewerGoToMessage"
+      @reply="onMediaViewerReply"
+      @delete-message="onMediaViewerDelete"
     />
 
     <input ref="photoInput" type="file" :accept="photoAccept" multiple class="hidden" @change="onFilePicked('gallery', $event)" />
@@ -1755,6 +1760,11 @@ import { isChatLockedNow, isCommunityStaffRole, canClearConversationHistory, can
 import { applyFormatMarker, stripFormatMarkers } from './messageFormat';
 import { classifyMessageHref, extractFirstLink } from './messageLinks';
 import { fetchLinkPreview } from './linkPreview';
+import {
+  findFirstUnreadMessageId,
+  countUnreadFromMessageId,
+  shouldShowUnreadDivider,
+} from '@/utils/messengerUnread';
 import {
   SEARCH_MIN_CHARS,
   meetsSearchMin,
@@ -1965,6 +1975,7 @@ export default {
       loadingMore: false,
       revealLoading: false,
       trackedConvId: null,
+      unreadOpenAppliedConvId: null,
       lastFirstId: null,
       lastRealFirstId: null,
       lastLastId: null,
@@ -2090,7 +2101,7 @@ export default {
   },
   computed: {
     photoAccept() { return GALLERY_ACCEPT; },
-    videoAccept() { return VIDEO_ACCEPT; },
+    videoAccept() { return GALLERY_ACCEPT; },
     audioAccept() { return AUDIO_ACCEPT; },
     fileAccept() { return FILE_ACCEPT; },
     voiceElapsedLabel() {
@@ -3064,6 +3075,16 @@ export default {
     'pinChoice.open'(open) {
       if (!open) this.scheduleComposerFocus({ openKeyboard: false });
     },
+    'messengerStore.unreadOpenAnchor': {
+      deep: true,
+      handler(anchor) {
+        const cid = this.conversation?.id;
+        if (!cid || !anchor || !anchor.ready) return;
+        if (String(anchor.conversationId) !== String(cid)) return;
+        if (this.unreadOpenAppliedConvId === cid) return;
+        this.applyUnreadOpenJump(this.messages || [], anchor);
+      },
+    },
     pinnedSheetOpen(open) {
       if (!open) this.scheduleComposerFocus({ openKeyboard: false });
     },
@@ -3353,7 +3374,7 @@ export default {
           lastDate = dayKey;
           out.push({ type: 'date', key: 'd' + dayKey, label: this.dateLabel(d) });
         }
-        if (withUnread && this.firstUnreadId && m.id === this.firstUnreadId) {
+        if (withUnread && this.firstUnreadId && (m.id === this.firstUnreadId || Number(m.id) === Number(this.firstUnreadId))) {
           out.push({ type: 'newdivider', key: 'nd' });
         }
 
@@ -3802,7 +3823,8 @@ export default {
       // Keyboard → panel opens in pointerdown so dismissing the soft keyboard
       // does not swallow the tap. When the keyboard is already closed, open on
       // click instead so the newly opened dock never receives the trailing click.
-      if (!this.keyboardOpen || this.emojiOpen || this.surfaceTransition === 'to-keyboard') return;
+      const kbActive = this.keyboardOpen || this.composerFocused;
+      if (!kbActive || this.emojiOpen || this.surfaceTransition === 'to-keyboard') return;
       this._emojiToggleFromPointer = true;
       this.armEmojiDockGhostGuard();
       this.openComposerPanel();
@@ -4046,12 +4068,7 @@ export default {
       }
 
       if (pickKind === 'video') {
-        const filtered = list.filter((file) => {
-          const mime = String(file.type || '').toLowerCase();
-          const name = String(file.name || '').toLowerCase();
-          return mime.startsWith('video/') || /\.(mp4|webm|mov|m4v|3gp)$/i.test(name);
-        });
-        await this.openFilesComposer(filtered, { forceFile: false, forceVideo: true });
+        await this.openFilesComposer(list, { forceFile: false });
         return;
       }
 
@@ -4230,21 +4247,35 @@ export default {
       }
       const caption = sheet.caption || data.caption || '';
       if (data.editMessageId) {
-        this.$emit('edit-media', {
-          messageId: data.editMessageId,
-          file: data.file,
-          type: data.type,
-          caption,
-          duration: data.duration,
-          width: data.width,
-          height: data.height,
-          coverFile,
-          localUrl: data.previewUrl || this.mediaCompose.previewUrl,
-          localCover: data.coverUrl || this.mediaCompose.coverUrl || null,
-          silent: !!sheet.silent,
-          animation: !!sheet.animation,
-          noLinkPreview: !!data.editNoLinkPreview,
-        });
+        const wasSilent = !!(this.editingMessage?.meta?.silent || this.editingMessage?.meta?.animation);
+        const mediaUnchanged =
+          sheet.mediaChanged === false &&
+          !coverFile &&
+          data.file === this.mediaCompose.file &&
+          !!sheet.silent === wasSilent;
+        if (mediaUnchanged) {
+          this.$emit('edit', {
+            messageId: data.editMessageId,
+            body: caption,
+            noLinkPreview: !!data.editNoLinkPreview,
+          });
+        } else {
+          this.$emit('edit-media', {
+            messageId: data.editMessageId,
+            file: data.file,
+            type: data.type,
+            caption,
+            duration: data.duration,
+            width: data.width,
+            height: data.height,
+            coverFile,
+            localUrl: data.previewUrl || this.mediaCompose.previewUrl,
+            localCover: data.coverUrl || this.mediaCompose.coverUrl || null,
+            silent: !!sheet.silent,
+            animation: !!sheet.animation,
+            noLinkPreview: !!data.editNoLinkPreview,
+          });
+        }
         this.editingMessage = null;
         this.text = '';
         this.resetComposerLinkPreview();
@@ -4503,6 +4534,18 @@ export default {
       if (!m?.id) return;
       this.closeMediaViewer();
       this.$emit('open-forward', { messageIds: [m.id], dropAuthor: false });
+    },
+    onMediaViewerReply(message) {
+      const m = message || this.mediaViewer.message;
+      if (!m) return;
+      this.closeMediaViewer();
+      this.onReply(m);
+    },
+    onMediaViewerDelete(message) {
+      const m = message || this.mediaViewer.message;
+      if (!m) return;
+      this.closeMediaViewer();
+      this.onDelete(m);
     },
     onMediaViewerGoToMessage(message) {
       const m = message || this.mediaViewer.message;
@@ -6098,33 +6141,46 @@ export default {
       if (type === 'clear') this.$emit('clear');
       if (type === 'delete') this.$emit('delete-conversation');
     },
-    onDocClick(e) {
+    closeAllChatDropdowns() {
+      this.showMenu = false;
+      this.callMenuOpen = false;
+      this.forwardMenuOpen = false;
+      if (this.composerLinkPreview?.menuOpen) {
+        this.composerLinkPreview.menuOpen = false;
+      }
+    },
+    closeDropdownMenusOutside(target) {
       if (this.forwardMenuOpen) {
         const wrap = this.$refs.forwardMenuWrap;
         const menu = this.$refs.forwardMenuPanel;
-        const inWrap = wrap && wrap.contains(e.target);
-        const inMenu = menu && menu.contains(e.target);
-        if (!inWrap && !inMenu) this.forwardMenuOpen = false;
+        if (!(wrap && wrap.contains(target)) && !(menu && menu.contains(target))) {
+          this.forwardMenuOpen = false;
+        }
       }
-      if (this.composerLinkPreview.menuOpen) {
+      if (this.composerLinkPreview?.menuOpen) {
         const lWrap = this.$refs.linkPreviewMenuWrap;
         const lPanel = this.$refs.linkPreviewMenuPanel;
-        if (!(lWrap && lWrap.contains(e.target)) && !(lPanel && lPanel.contains(e.target))) {
+        if (!(lWrap && lWrap.contains(target)) && !(lPanel && lPanel.contains(target))) {
           this.composerLinkPreview.menuOpen = false;
         }
       }
       if (this.callMenuOpen) {
         const cWrap = this.$refs.callMenuWrap;
         const cPanel = this.$refs.callMenuPanel;
-        if (!(cWrap && cWrap.contains(e.target)) && !(cPanel && cPanel.contains(e.target))) {
+        if (!(cWrap && cWrap.contains(target)) && !(cPanel && cPanel.contains(target))) {
           this.callMenuOpen = false;
         }
       }
-      if (!this.showMenu) return;
-      const wrap = this.$refs.headerMenuWrap;
-      const panel = this.$refs.headerMenuPanel;
-      if ((wrap && wrap.contains(e.target)) || (panel && panel.contains(e.target))) return;
-      this.showMenu = false;
+      if (this.showMenu) {
+        const wrap = this.$refs.headerMenuWrap;
+        const panel = this.$refs.headerMenuPanel;
+        if (!(wrap && wrap.contains(target)) && !(panel && panel.contains(target))) {
+          this.showMenu = false;
+        }
+      }
+    },
+    onDocClick(e) {
+      this.closeDropdownMenusOutside(e?.target);
     },
     toggleCallMenu() {
       if (this.callMenuOpen) {
@@ -6235,6 +6291,7 @@ export default {
       };
     },
     onDocPointerDown(e) {
+      this.closeDropdownMenusOutside(e?.target);
       // Dismiss desktop hover emoji popover on outside pointer.
       if (this.emojiHoverOpen && !this.isMobileEmojiMode) {
         if (e.target?.closest?.('[data-sticker-hold-overlay]')) return;
@@ -7078,6 +7135,7 @@ export default {
     openLinkMenu({ event, href, label, message = null }) {
       if (!href) return;
       this.closeInputMenu();
+      this.closeAllChatDropdowns();
       this.msgMenu.visible = false;
       const x = Number(event?.clientX);
       const y = Number(event?.clientY);
@@ -7216,6 +7274,8 @@ export default {
     openMsgMenu({ event, message, albumMessageIds = null, albumMessages = null }) {
       // Keep keyboard / emoji / sticker panel open & input focused (Telegram-style).
       this.closeInputMenu();
+      this.closeAllChatDropdowns();
+      this.linkMenu.visible = false;
       const ids = Array.isArray(albumMessageIds) ? albumMessageIds.filter(Boolean) : null;
       const x = Number(event?.clientX);
       const y = Number(event?.clientY);
@@ -7349,8 +7409,12 @@ export default {
         return true;
       }
       if (this.pinChoice.open) { this.cancelPin(); return true; }
-      // Media editor / attach / location pickers must close before leaving the chat.
-      if (this.mediaCompose.open) { this.closeMediaCompose(); return true; }
+      // Media editor / attach / location pickers must close step-by-step before leaving the chat.
+      if (this.mediaCompose.open) {
+        if (this.$refs.mediaComposerSheet?.handleComposerBack?.()) return true;
+        this.closeMediaCompose();
+        return true;
+      }
       if (this.attachSheet.open) { this.attachSheet.open = false; return true; }
       if (this.locationSheet.open) { this.locationSheet.open = false; return true; }
       // Context menus and dropdown popups.
@@ -7875,12 +7939,13 @@ export default {
       }
       const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
       const wasAtBottom = this.atBottom;
-      this.atBottom = distanceFromBottom < 80;
-      this.scrolledUp = distanceFromBottom > 300;
+      const atBottomThreshold = this.firstUnreadId ? 32 : 80;
+      this.atBottom = distanceFromBottom < atBottomThreshold;
+      this.scrolledUp = this.firstUnreadId ? (distanceFromBottom >= atBottomThreshold) : (distanceFromBottom > 300);
       if (this.atBottom !== wasAtBottom) {
         this.messengerStore?.setActiveAtBottom?.(this.atBottom);
       }
-      if (this.atBottom) {
+      if (this.atBottom && !(Date.now() < (this._unreadJumpGuardUntil || 0))) {
         const hadUnread = this.showNewBadge || this.newCount > 0 || this.hasPendingIncomingUnread || (this.conversation?.unread_count || 0) > 0;
         this.clearNewBadge();
         this.hasPendingIncomingUnread = false;
@@ -7890,13 +7955,113 @@ export default {
       }
       if (el.scrollTop < 120) this.maybeLoadOlder();
     },
+    hasPendingUnreadAnchor(convId) {
+      const anchor = this.messengerStore?.unreadOpenAnchor;
+      return !!(
+        convId != null
+        && anchor
+        && String(anchor.conversationId) === String(convId)
+        && Number(anchor.unreadCount) > 0
+        && this.unreadOpenAppliedConvId !== convId
+      );
+    },
+    async applyUnreadOpenJump(msgs, anchor) {
+      const convId = this.conversation?.id;
+      if (!convId || !anchor || String(anchor.conversationId) !== String(convId)) return;
+      if (this.unreadOpenAppliedConvId === convId) return;
+      this.unreadOpenAppliedConvId = convId;
+
+      const candidateId = findFirstUnreadMessageId(msgs, {
+        unreadCount: anchor.unreadCount,
+        lastReadMessageId: anchor.lastReadMessageId,
+        lastReadAtMs: anchor.lastReadAtMs,
+        hintFirstUnreadId: anchor.hintFirstUnreadId,
+        meId: this.meId,
+      });
+
+      if (candidateId == null) {
+        this.clearNewBadge();
+        this.atBottom = true;
+        this.scrolledUp = false;
+        this.messengerStore?.setActiveAtBottom?.(true);
+        this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
+        this.$nextTick(() => {
+          this.scrollToBottom();
+          this.focusInput();
+        });
+        return;
+      }
+
+      const unreadTotal = countUnreadFromMessageId(msgs, candidateId, this.meId) || Number(anchor.unreadCount) || 1;
+      this.firstUnreadId = candidateId;
+
+      await this.$nextTick();
+      if (this.conversation?.id !== convId) return;
+
+      const el = this.$refs.scrollBox;
+      if (!el) {
+        this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
+        return;
+      }
+
+      const divEl = el.querySelector('[data-new-divider="1"]')
+        || el.querySelector(`[data-mid="${candidateId}"]`);
+      if (!divEl) {
+        this.clearNewBadge();
+        this.atBottom = true;
+        this.scrolledUp = false;
+        this.messengerStore?.setActiveAtBottom?.(true);
+        this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
+        this.scrollToBottom();
+        this.focusInput();
+        return;
+      }
+
+      const elRect = el.getBoundingClientRect();
+      const divRect = divEl.getBoundingClientRect();
+      const unreadTop = divRect.top - elRect.top + el.scrollTop;
+      const viewportHeight = el.clientHeight || 0;
+      const unreadTotalHeight = Math.max(0, el.scrollHeight - unreadTop);
+      const maxScrollTop = Math.max(0, el.scrollHeight - viewportHeight);
+      const targetScrollTop = Math.max(0, Math.min(maxScrollTop, Math.round(unreadTop - 16)));
+
+      if (shouldShowUnreadDivider({
+        unreadTotalHeight,
+        viewportHeight,
+        targetScrollTop,
+        maxScrollTop,
+      })) {
+        this._unreadJumpGuardUntil = Date.now() + 320;
+        this.firstUnreadId = candidateId;
+        this.newCount = unreadTotal;
+        this.showNewBadge = true;
+        this.hasPendingIncomingUnread = true;
+        this.atBottom = false;
+        this.scrolledUp = true;
+        this.messengerStore?.setActiveAtBottom?.(false);
+        el.scrollTop = targetScrollTop;
+        requestAnimationFrame(() => {
+          if (this.conversation?.id !== convId || this.firstUnreadId !== candidateId) return;
+          el.scrollTop = targetScrollTop;
+        });
+      } else {
+        this.clearNewBadge();
+        this.atBottom = true;
+        this.scrolledUp = false;
+        this.messengerStore?.setActiveAtBottom?.(true);
+        this.scrollToBottom();
+        this.focusInput();
+      }
+      this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
+    },
     onMessagesChange(newMsgs) {
       const convId = this.conversation?.id || null;
       const newLastId = newMsgs.length ? newMsgs[newMsgs.length - 1].id : null;
       const newFirstId = newMsgs.length ? newMsgs[0].id : null;
       const newLen = newMsgs.length;
 
-      // 1) Conversation switched (or first mount) → reset state, pin to bottom.
+      // 1) Conversation switched (or first mount) → reset state, pin to bottom
+      //    (or jump to first unread message when unread messages overflow viewport).
       // Draft → real promote is the same chat — keep tracked ids / scroll.
       const draftPromote = this.trackedConvId === 'draft'
         && convId != null
@@ -7910,6 +8075,8 @@ export default {
           return;
         }
         this.trackedConvId = convId;
+        this.unreadOpenAppliedConvId = null;
+        this._unreadJumpGuardUntil = 0;
         this.clearNewBadge();
         this.hasPendingIncomingUnread = false;
         this.pinningToBottom = false;
@@ -7922,6 +8089,14 @@ export default {
         this.lastRealFirstId = newMsgs.find((m) => Number(m?.id) > 0)?.id ?? newFirstId;
         this.lastLastId = newLastId;
         this.lastLen = newLen;
+        const anchor = this.messengerStore?.unreadOpenAnchor;
+        const matchesAnchor = anchor && String(anchor.conversationId) === String(convId) && Number(anchor.unreadCount) > 0;
+        if (matchesAnchor) {
+          if (anchor.ready) {
+            this.applyUnreadOpenJump(newMsgs, anchor);
+          }
+          return;
+        }
         this.$nextTick(() => {
           this.scrollToBottom();
           this.scrolledUp = false;
@@ -7930,9 +8105,21 @@ export default {
         return;
       }
 
+      const realFirst = newMsgs.find((m) => Number(m?.id) > 0)?.id ?? newFirstId;
+      if (this.hasPendingUnreadAnchor(convId)) {
+        const anchor = this.messengerStore?.unreadOpenAnchor;
+        this.lastFirstId = newFirstId;
+        this.lastRealFirstId = realFirst;
+        this.lastLastId = newLastId;
+        this.lastLen = newLen;
+        if (anchor?.ready) {
+          this.applyUnreadOpenJump(newMsgs, anchor);
+        }
+        return;
+      }
+
       // 2) Older messages prepended (load-more) → keep the viewport anchored
       //    relative to where the user currently is (even if they left the top).
-      const realFirst = newMsgs.find((m) => Number(m?.id) > 0)?.id ?? newFirstId;
       if (this.loadingMore && (newFirstId !== this.lastFirstId || realFirst !== this.lastRealFirstId || newLen > this.lastLen)) {
         const prevHeight = this.pendingPrependHeight;
         const elNow = this.$refs.scrollBox;
