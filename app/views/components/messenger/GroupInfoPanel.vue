@@ -449,7 +449,7 @@
           <button
             type="button"
             class="w-full py-2 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[12px] font-semibold transition"
-            @click="saveSchedule"
+            @click="applySchedule"
           >
             {{ $t('messenger.apply') }}
           </button>
@@ -1164,10 +1164,14 @@ export default {
       };
       if (c.messages_locked_until) {
         const d = new Date(c.messages_locked_until);
-        if (!Number.isNaN(d.getTime())) {
+        if (!Number.isNaN(d.getTime()) && d.getTime() > Date.now()) {
           const pad = (n) => String(n).padStart(2, '0');
           this.lockUntilLocal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        } else {
+          this.lockUntilLocal = '';
         }
+      } else {
+        this.lockUntilLocal = '';
       }
     },
     async bootstrap() {
@@ -1712,6 +1716,10 @@ export default {
         messages_locked: false,
         messages_locked_until: target.toISOString(),
       });
+    },
+    async applySchedule() {
+      this.schedule.enabled = true;
+      await this.saveSchedule();
     },
     async saveSchedule() {
       const tz = (() => {

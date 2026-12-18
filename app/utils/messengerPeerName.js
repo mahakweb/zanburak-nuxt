@@ -14,6 +14,8 @@ export function userRealName(user) {
 export function peerDisplayName(user, contactName, fallback = '') {
   const nick = typeof contactName === 'string' ? contactName.trim() : '';
   if (nick) return nick;
+  const serverNick = typeof user?.contact_name === 'string' ? user.contact_name.trim() : '';
+  if (serverNick) return serverNick;
   return userRealName(user) || fallback;
 }
 

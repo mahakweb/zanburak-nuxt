@@ -179,6 +179,17 @@
 }
 
 /* ---------- Frosted-glass pop-up menu (Telegram Web A / Desktop) ---------- */
+html.tg-theme-vt::view-transition-old(root),
+html.tg-theme-vt::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.tg-theme-vt::view-transition-old(root) {
+  z-index: 1;
+}
+html.tg-theme-vt::view-transition-new(root) {
+  z-index: 9999;
+}
 .tg-menu {
   width: max-content;
   min-width: 210px;
@@ -263,7 +274,6 @@
   border-radius: 9px;
 }
 
-.tg-menu-item:hover,
 .tg-menu-item.is-active {
   background: var(--tg-menu-hover);
 }
@@ -276,9 +286,17 @@
   color: var(--tg-red);
 }
 
-.tg-menu-item.is-danger:hover,
 .tg-menu-item.is-danger.is-active {
   background: rgba(223, 63, 64, 0.1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tg-menu-item:hover {
+    background: var(--tg-menu-hover);
+  }
+  .tg-menu-item.is-danger:hover {
+    background: rgba(223, 63, 64, 0.1);
+  }
 }
 
 .tg-menu-item.is-disabled {
@@ -328,19 +346,27 @@
   color: var(--tg-red);
 }
 
-.tg-menu-item:hover .tg-menu-item-icon,
 .tg-menu-item.is-active .tg-menu-item-icon,
-.tg-menu-item:hover .tg-menu-item-glyph,
 .tg-menu-item.is-active .tg-menu-item-glyph {
   color: var(--tg-menu-icon);
   opacity: 0.95;
 }
 
-.tg-menu-item.is-danger:hover .tg-menu-item-icon,
 .tg-menu-item.is-danger.is-active .tg-menu-item-icon,
-.tg-menu-item.is-danger:hover .tg-menu-item-glyph,
 .tg-menu-item.is-danger.is-active .tg-menu-item-glyph {
   color: var(--tg-red);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tg-menu-item:hover .tg-menu-item-icon,
+  .tg-menu-item:hover .tg-menu-item-glyph {
+    color: var(--tg-menu-icon);
+    opacity: 0.95;
+  }
+  .tg-menu-item.is-danger:hover .tg-menu-item-icon,
+  .tg-menu-item.is-danger:hover .tg-menu-item-glyph {
+    color: var(--tg-red);
+  }
 }
 
 .tg-menu-item-label {
@@ -1050,24 +1076,22 @@ html[dir="rtl"] .msg-fwd-icon,
 .tg-confirm-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.36);
 }
 .tg-confirm-root--armoring .tg-confirm-backdrop {
   pointer-events: none;
 }
 .dark .tg-confirm-backdrop {
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.5);
 }
 .tg-confirm-panel {
   position: relative;
   z-index: 1;
   width: min(100%, 23rem);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.2), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+  border: none;
   -webkit-backdrop-filter: blur(26px) saturate(1.85);
   backdrop-filter: blur(26px) saturate(1.85);
   outline: none;
@@ -1075,14 +1099,14 @@ html[dir="rtl"] .msg-fwd-icon,
   font-family: var(--msg-font-ui);
 }
 .dark .tg-confirm-panel {
-  background: rgba(30, 40, 52, 0.92);
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  background: rgba(28, 37, 48, 0.86);
+  border: none;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.48);
 }
 .tg-confirm-root--sheet .tg-confirm-panel {
   width: min(100%, 22.5rem);
   max-width: 22.5rem;
-  border-radius: var(--tg-radius-xl);
+  border-radius: 20px;
   animation: tg-confirm-pop var(--tg-dur-med) var(--tg-ease-out) both;
   padding-bottom: 0;
 }
@@ -1117,7 +1141,7 @@ html[dir="rtl"] .msg-fwd-icon,
 }
 
 .tg-confirm {
-  padding: 20px 22px 16px;
+  padding: 22px 22px 18px;
   text-align: start;
 }
 .tg-confirm__title {
@@ -1125,13 +1149,13 @@ html[dir="rtl"] .msg-fwd-icon,
   font-size: 16.5px;
   font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--tg-text);
 }
 .tg-confirm__hint {
   margin: 8px 0 0;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--tg-text-secondary);
 }
 .tg-confirm__check {
@@ -1140,29 +1164,41 @@ html[dir="rtl"] .msg-fwd-icon,
   gap: 12px;
   width: 100%;
   margin-top: var(--tg-space-5);
-  padding: 2px 0;
+  padding: 8px 10px;
+  margin-inline: -10px;
+  border-radius: 12px;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--tg-dur-fast) ease;
+}
+.tg-confirm__check:hover {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
 }
 .tg-confirm__box {
-  width: 18px;
-  height: 18px;
-  border-radius: 3px;
-  border: 1.5px solid var(--tg-confirm-check-border);
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  border: none;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition:
     background-color var(--tg-dur-fast) ease,
-    border-color var(--tg-dur-fast) ease,
+    box-shadow var(--tg-dur-fast) ease,
     transform var(--tg-dur-instant) ease;
+}
+.dark .tg-confirm__box {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.2);
 }
 .tg-confirm__box.on {
   background: var(--tg-blue);
-  border-color: var(--tg-blue);
-  color: #fff;
+  color: var(--tg-on-accent, #fff);
+  box-shadow: 0 2px 8px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35);
 }
 .tg-confirm__tick {
   width: 12px;
@@ -1184,10 +1220,10 @@ html[dir="rtl"] .msg-fwd-icon,
   flex-wrap: nowrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin-top: var(--tg-space-6);
-  margin-inline-end: -8px;
-  margin-bottom: -4px;
+  margin-inline-end: 0;
+  margin-bottom: 0;
 }
 .tg-confirm__actions--wrap {
   flex-wrap: wrap;
@@ -1258,7 +1294,8 @@ html[dir="rtl"] .msg-fwd-icon,
   letter-spacing: -0.01em;
   color: var(--tg-blue);
   background: transparent;
-  transition: background-color var(--tg-dur-fast) ease, color var(--tg-dur-fast) ease;
+  border: none;
+  transition: background-color var(--tg-dur-fast) ease, color var(--tg-dur-fast) ease, transform var(--tg-dur-instant) ease;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
 }
@@ -1267,9 +1304,11 @@ html[dir="rtl"] .msg-fwd-icon,
 }
 .tg-confirm__text-btn:active {
   background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.16);
+  transform: scale(0.97);
 }
 .tg-confirm__text-btn.is-danger {
   color: var(--tg-red);
+  background: transparent;
 }
 .tg-confirm__text-btn.is-danger:hover {
   background: rgba(223, 63, 64, 0.1);
@@ -1278,23 +1317,25 @@ html[dir="rtl"] .msg-fwd-icon,
   background: rgba(223, 63, 64, 0.16);
 }
 
-/* Mobile / stacked filled actions */
+/* Mobile / stacked actions (borderless & transparent, accent-colored text) */
 .tg-confirm__actions {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   margin-top: var(--tg-space-5);
 }
 .tg-confirm__actions--row {
   flex-direction: row;
-  gap: 10px;
+  gap: 8px;
 }
 .tg-confirm__btn {
   width: 100%;
-  height: 44px;
-  border-radius: var(--tg-radius-lg);
-  font-size: 15px;
+  height: 42px;
+  border-radius: 12px;
+  border: none;
+  font-size: 14.5px;
   font-weight: 600;
+  background: transparent;
   transition: background-color var(--tg-dur-fast) ease, transform var(--tg-dur-instant) ease;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
@@ -1304,43 +1345,40 @@ html[dir="rtl"] .msg-fwd-icon,
   flex: 1;
 }
 .tg-confirm__btn:active {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 .tg-confirm__btn--primary {
-  color: #fff;
-  background: var(--tg-blue);
+  color: var(--tg-blue);
+  background: transparent;
 }
 .tg-confirm__btn--primary:hover {
-  background: var(--tg-blue-hover);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
 }
-.tg-confirm__btn--danger {
-  color: var(--tg-red);
-  background: rgba(223, 63, 64, 0.1);
-}
-.tg-confirm__btn--danger:hover {
-  background: rgba(223, 63, 64, 0.16);
-}
+.tg-confirm__btn--danger,
 .tg-confirm__btn--danger-fill {
-  color: #fff;
-  background: var(--tg-red);
+  color: var(--tg-red);
+  background: transparent;
 }
+.tg-confirm__btn--danger:hover,
 .tg-confirm__btn--danger-fill:hover {
-  background: #e85152;
+  background: rgba(223, 63, 64, 0.1);
 }
 .tg-confirm__btn--soft {
   color: var(--tg-text);
-  background: rgba(120, 120, 128, 0.12);
+  background: transparent;
 }
-.dark .tg-confirm__btn--soft {
-  background: rgba(255, 255, 255, 0.08);
+.tg-confirm__btn--soft:hover,
+.dark .tg-confirm__btn--soft:hover {
+  background: rgba(120, 120, 128, 0.1);
 }
 .tg-confirm__btn--muted {
-  color: var(--tg-text);
-  background: rgba(120, 120, 128, 0.12);
-  font-weight: 560;
+  color: var(--tg-blue);
+  background: transparent;
+  font-weight: 600;
 }
-.dark .tg-confirm__btn--muted {
-  background: rgba(255, 255, 255, 0.08);
+.tg-confirm__btn--muted:hover,
+.dark .tg-confirm__btn--muted:hover {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.1);
 }
 .tg-confirm__btn--ghost {
   color: var(--tg-text-secondary);
@@ -1349,11 +1387,9 @@ html[dir="rtl"] .msg-fwd-icon,
   height: 40px;
   font-size: 14px;
 }
-.tg-confirm__btn--ghost:hover {
-  background: rgba(120, 120, 128, 0.08);
-}
+.tg-confirm__btn--ghost:hover,
 .dark .tg-confirm__btn--ghost:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(120, 120, 128, 0.08);
 }
 
 /* Pinned messages in-chat view */
@@ -1512,6 +1548,15 @@ html[dir="rtl"] .msg-fwd-icon,
   object-fit: contain;
   vertical-align: middle;
   pointer-events: none;
+}
+.tg-big-emoji-glyph {
+  display: inline-block;
+  font-size: 56px;
+  line-height: 1.08;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif;
+  font-variant-emoji: emoji;
+  vertical-align: middle;
+  user-select: text;
 }
 
 /* Unified Telegram-style message meta badge across all message types */

@@ -308,7 +308,7 @@
               type="button"
               class="messenger-header-menu__item"
               role="menuitem"
-              @click="toggleThemeFromHeader"
+              @click="toggleThemeFromHeader($event)"
             >
               <SolarIcon :name="themeDark ? 'sun' : 'moon'" class="w-[18px] h-[18px] text-[#707579] dark:text-gray-300 flex-shrink-0" />
               <span>{{ themeDark ? ($te?.('messenger.themeLight') ? $t('messenger.themeLight') : 'حالت روز') : ($te?.('messenger.themeDark') ? $t('messenger.themeDark') : 'حالت شب') }}</span>
@@ -452,7 +452,19 @@
                 ]"
                 :title="compact ? convName(c) : undefined"
               >
-              <div class="conv-avatar-wrap">
+              <div
+                class="conv-avatar-wrap select-none"
+                style="-webkit-touch-callout: none; -webkit-user-select: none; user-select: none;"
+                @touchstart.stop.passive="onAvatarHoldStart($event, c)"
+                @touchmove.stop.passive="onAvatarHoldMove($event)"
+                @touchend.stop="onAvatarHoldEnd($event)"
+                @touchcancel.stop="clearAvatarHold"
+                @pointerdown.stop="onAvatarPointerDown($event, c)"
+                @pointermove.stop="onAvatarPointerMove($event)"
+                @pointerup.stop="onAvatarPointerUp($event)"
+                @pointercancel.stop="clearAvatarHold"
+                @contextmenu.prevent.stop="openChatPreview(c)"
+              >
                 <MessengerAvatar
                   :user="convUser(c)"
                   size="md"
@@ -476,7 +488,7 @@
                   {{ unreadLabel(c.unread_count) }}
                 </span>
               </div>
-              <div v-if="!compact" class="conv-row-body flex-1 min-w-0">
+              <div v-if="!compact" class="conv-row-body flex-1 min-w-0 select-none">
                 <div class="conv-row-top">
                   <div class="conv-row-title min-w-0">
                     <SolarIcon
@@ -588,6 +600,11 @@
                       name="pinBold"
                       class="conv-row-pin"
                     />
+                    <span
+                      v-if="hasUnreadMention(c)"
+                      class="conv-row-mention-badge"
+                      aria-label="@"
+                    >@</span>
                     <span
                       v-if="c.unread_count > 0"
                       class="conv-row-badge"
@@ -992,6 +1009,8 @@
 
 <script>
 import { useMessengerStore } from '@/stores/messenger'
+import { useAuthStore } from '@/stores/auth'
+import { bodyMentionsUsername } from './messageLinks'
 import { mapState } from 'pinia'
 import { searchUsers, searchAllMessages, searchCommunities, previewJoin } from "@/services/messenger";
 import ContextMenu from "./ContextMenu.vue";
@@ -1013,6 +1032,7 @@ import { stripFormatMarkers } from "./messageFormat";
 import { splitHighlight } from "./textHelpers";
 import { isAnimationMessage, isStickerMessage } from "./stickerGifLibrary";
 import { shapeUiDigits } from "./appearance";
+import { runThemeViewTransition } from "@/utils/themePreference";
 import { readChatSwipeAction, evaluateStartToEndSwipe } from "./chatSwipeSettings";
 import {
   SEARCH_MIN_CHARS,
@@ -1050,7 +1070,7 @@ function readRecents() {
 }
 
 export default {
-		setup() { return { messengerStore: useMessengerStore() } },
+		setup() { return { messengerStore: useMessengerStore(), authStore: useAuthStore() } },
   components: {
     MessengerAvatar,
     ContextMenu,
@@ -1080,6 +1100,7 @@ export default {
   },
   emits: [
     "select",
+    "preview-chat",
     "open-join-preview",
     "load-more-conversations",
     "start-chat",
@@ -1704,8 +1725,11 @@ export default {
         else if (mp && typeof mp.go === "function") mp.go("calls");
       });
     },
-    toggleThemeFromHeader() {
-      this.applyTheme(this.themeDark ? "light" : "dark");
+    toggleThemeFromHeader(e) {
+      const next = this.themeDark ? "light" : "dark";
+      runThemeViewTransition(e, () => {
+        this.applyTheme(next);
+      });
     },
     onAccountNavigate(value) {
       if (value === "exit") {
@@ -1839,6 +1863,27 @@ export default {
     },
     partnerOf(c) {
       return conversationPartner(c, this.meId) || {};
+    },
+    hasUnreadMention(c) {
+      if (!c || (Number(c.unread_count) || 0) <= 0) return false;
+      if (Number(c.unread_mentions_count) > 0) return true;
+      if (this.messengerStore?.unreadMentionConvIds?.[String(c.id)]) return true;
+      const myUname = this.authStore?.user?.username;
+      if (!myUname) return false;
+      if (c.last_message && !this.lastIsMine(c) && bodyMentionsUsername(c.last_message.body, myUname)) {
+        return true;
+      }
+      const list = this.messages?.[c.id];
+      if (Array.isArray(list) && list.length) {
+        const n = Math.min(list.length, Number(c.unread_count) || 0);
+        for (let i = list.length - 1; i >= list.length - n; i -= 1) {
+          const m = list[i];
+          if (m && Number(m.user_id) !== Number(this.meId) && bodyMentionsUsername(m.body, myUname)) {
+            return true;
+          }
+        }
+      }
+      return false;
     },
     isMuted(c) {
       return !!(
@@ -2391,6 +2436,7 @@ export default {
     },
     onConvClick(c) {
       if (Date.now() < this.swipeSuppressClickUntil) return;
+      if (this._avatarSuppressClickUntil && Date.now() < this._avatarSuppressClickUntil) return;
       if (this.lpSuppressClick) {
         this.lpSuppressClick = false;
         return;
@@ -2400,6 +2446,73 @@ export default {
         return;
       }
       this.$emit("select", c);
+    },
+    openChatPreview(c) {
+      if (!c || this.convSelectionMode) return;
+      try {
+        if (typeof window !== "undefined") window.getSelection?.()?.removeAllRanges?.();
+      } catch (e) { /* noop */ }
+      this._avatarSuppressClickUntil = Date.now() + 520;
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        try { navigator.vibrate(14); } catch (e) { /* noop */ }
+      }
+      this.$emit("preview-chat", c);
+    },
+    clearAvatarHold() {
+      if (this._avatarLpTimer) {
+        clearTimeout(this._avatarLpTimer);
+        this._avatarLpTimer = null;
+      }
+      this._avatarLpStart = null;
+    },
+    onAvatarHoldStart(e, c) {
+      if (this.convSelectionMode || !c) return;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      this.clearAvatarHold();
+      this._avatarLpFired = false;
+      this._avatarLpStart = { x: t.clientX, y: t.clientY };
+      this._avatarLpTimer = setTimeout(() => {
+        this._avatarLpTimer = null;
+        this._avatarLpFired = true;
+        this.openChatPreview(c);
+      }, 360);
+    },
+    onAvatarHoldMove(e) {
+      if (!this._avatarLpStart) return;
+      const t = e.touches && e.touches[0];
+      if (!t) return;
+      if (Math.abs(t.clientX - this._avatarLpStart.x) > 10 || Math.abs(t.clientY - this._avatarLpStart.y) > 10) {
+        this.clearAvatarHold();
+      }
+    },
+    onAvatarHoldEnd(e) {
+      const fired = !!this._avatarLpFired;
+      this.clearAvatarHold();
+      if (fired && e?.cancelable) {
+        e.preventDefault();
+      }
+    },
+    onAvatarPointerDown(e, c) {
+      if (this.convSelectionMode || !c || e.pointerType === "touch" || e.button !== 0) return;
+      this.clearAvatarHold();
+      this._avatarLpFired = false;
+      this._avatarLpStart = { x: e.clientX, y: e.clientY };
+      this._avatarLpTimer = setTimeout(() => {
+        this._avatarLpTimer = null;
+        this._avatarLpFired = true;
+        this.openChatPreview(c);
+      }, 360);
+    },
+    onAvatarPointerMove(e) {
+      if (!this._avatarLpStart || e.pointerType === "touch") return;
+      if (Math.abs(e.clientX - this._avatarLpStart.x) > 8 || Math.abs(e.clientY - this._avatarLpStart.y) > 8) {
+        this.clearAvatarHold();
+      }
+    },
+    onAvatarPointerUp(e) {
+      if (e.pointerType === "touch") return;
+      this.clearAvatarHold();
     },
     onSwipeSettingChanged(e) {
       this.chatSwipeAction = e?.detail || readChatSwipeAction();
@@ -3126,6 +3239,29 @@ export default {
 
 .conv-row.is-active .conv-row-preview.is-draft {
   color: #ffcdd2;
+}
+
+.conv-row-mention-badge {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 9999px;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
+  box-shadow: 0 1px 2px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
+}
+
+.conv-row.is-active .conv-row-mention-badge {
+  background: #fff;
+  color: var(--tg-blue, #3390ec);
 }
 
 .conv-row-badge {

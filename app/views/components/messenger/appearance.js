@@ -258,14 +258,22 @@ export function shapeUiDigits(text, fontIdOrSlot = null) {
 /** CSS custom properties for the messenger shell. */
 export const ACCENT_PRESETS = [
   { id: 'blue', color: '#3390ec' },
+  { id: 'sky', color: '#0ea5e9' },
   { id: 'cyan', color: '#38bdf8' },
+  { id: 'teal', color: '#14b8a6' },
+  { id: 'emerald', color: '#10b981' },
   { id: 'green', color: '#4fae4e' },
-  { id: 'pink', color: '#e05a9a' },
-  { id: 'orange', color: '#e68a3e' },
+  { id: 'indigo', color: '#6366f1' },
   { id: 'purple', color: '#8b6fe8' },
+  { id: 'violet', color: '#a855f7' },
+  { id: 'pink', color: '#e05a9a' },
+  { id: 'rose', color: '#f43f5e' },
   { id: 'red', color: '#d9534f' },
-  { id: 'slate', color: '#607d8b' },
+  { id: 'coral', color: '#ff6b6b' },
+  { id: 'orange', color: '#e68a3e' },
+  { id: 'amber', color: '#f59e0b' },
   { id: 'gold', color: '#eab308' },
+  { id: 'slate', color: '#607d8b' },
 ];
 
 export const DEFAULT_ACCENT_COLOR = '#3390ec';
@@ -292,6 +300,7 @@ export function loadChatAppearance() {
         bubbleInDark: typeof p?.bubbleInDark === 'string' && p.bubbleInDark ? p.bubbleInDark : DEFAULT_BUBBLE_IN_DARK,
         bubbleRadius: Number.isFinite(r) ? Math.max(4, Math.min(22, r)) : DEFAULT_BUBBLE_RADIUS,
         messageFontSize: Number.isFinite(fs) ? Math.max(12, Math.min(20, fs)) : DEFAULT_MESSAGE_FONT_SIZE,
+        largeEmoji: p?.largeEmoji !== undefined ? !!p.largeEmoji : true,
       };
     }
   } catch (e) { /* noop */ }
@@ -303,6 +312,7 @@ export function loadChatAppearance() {
     bubbleInDark: DEFAULT_BUBBLE_IN_DARK,
     bubbleRadius: DEFAULT_BUBBLE_RADIUS,
     messageFontSize: DEFAULT_MESSAGE_FONT_SIZE,
+    largeEmoji: true,
   };
 }
 
@@ -375,6 +385,7 @@ export function saveChatAppearance(patch) {
   const next = { ...loadChatAppearance(), ...(patch || {}) };
   next.bubbleRadius = Math.max(4, Math.min(22, Number(next.bubbleRadius) || DEFAULT_BUBBLE_RADIUS));
   next.messageFontSize = Math.max(12, Math.min(20, Number(next.messageFontSize) || DEFAULT_MESSAGE_FONT_SIZE));
+  next.largeEmoji = next.largeEmoji !== undefined ? !!next.largeEmoji : true;
   if (!next.accentColor) next.accentColor = DEFAULT_ACCENT_COLOR;
   if (patch?.accentColor && !patch?.bubbleOut) {
     next.bubbleOut = `color-mix(in srgb, ${next.accentColor} 18%, #ffffff)`;
@@ -387,7 +398,11 @@ export function saveChatAppearance(patch) {
   try {
     localStorage.setItem(LS_APPEARANCE_KEY, JSON.stringify(next));
   } catch (e) { /* noop */ }
-  return applyChatAppearanceCss(next);
+  const applied = applyChatAppearanceCss(next);
+  if (typeof window !== 'undefined') {
+    try { window.dispatchEvent(new Event('messenger-appearance-change')); } catch (e) { /* noop */ }
+  }
+  return applied;
 }
 
 function buildChatThemeEntry(id, uiSpec) {

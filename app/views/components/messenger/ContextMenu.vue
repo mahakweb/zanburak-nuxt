@@ -276,6 +276,7 @@ export default {
         try { e.preventDefault(); } catch (err) { /* noop */ }
         try { e.stopPropagation(); } catch (err) { /* noop */ }
       }
+      if (Date.now() - this.openedAt < 220) return;
       this.$emit('select', item);
       if (!item.keepOpen) {
         this.$emit('close');

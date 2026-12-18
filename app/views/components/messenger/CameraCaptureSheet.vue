@@ -18,10 +18,13 @@
             :title="$t('messenger.close')"
             @click="onClose"
           >
-            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
+            <SolarIcon name="close" class="w-6 h-6" />
           </button>
+
+          <div v-if="recording" class="cam-rec-pill" aria-live="polite">
+            <span class="cam-rec-dot" />
+            <span class="cam-rec-time">{{ recordElapsedText }}</span>
+          </div>
 
           <div class="cam-topbar-actions">
             <button
@@ -33,24 +36,18 @@
               :title="$t('messenger.cameraFlash')"
               @click="toggleTorch"
             >
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
-              </svg>
+              <SolarIcon name="bolt" class="w-5 h-5" />
             </button>
 
             <button
               type="button"
               class="cam-pill-btn"
-              :disabled="loading || capturing"
+              :disabled="loading || capturing || recording"
               :aria-label="$t('messenger.cameraSwitch')"
               :title="$t('messenger.cameraSwitch')"
               @click="$emit('switch-camera')"
             >
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 7h-4l-1.5-2h-5L8 7H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z" />
-                <path d="M9.5 13a2.7 2.7 0 014.6-1.9L15 12" />
-                <path d="M14.5 13a2.7 2.7 0 01-4.6 1.9L9 14" />
-              </svg>
+              <SolarIcon name="cameraSwitch" class="w-6 h-6" />
             </button>
           </div>
         </div>
@@ -59,7 +56,6 @@
           <video
             ref="videoEl"
             class="cam-video"
-            :class="{ 'is-mirrored': facingMode === 'user' }"
             autoplay
             playsinline
             muted
@@ -79,12 +75,18 @@
           <button
             type="button"
             class="cam-shutter"
+            :class="{ 'is-recording': recording }"
             :disabled="loading || !streamReady || capturing"
             :aria-label="$t('messenger.cameraCapture')"
             :title="$t('messenger.cameraCapture')"
-            @click="capturePhoto"
+            @pointerdown.prevent="onShutterPointerDown"
+            @pointerup="onShutterPointerUp"
+            @pointercancel="onShutterPointerCancel"
+            @contextmenu.prevent
+            @keydown.enter.prevent="capturePhoto"
+            @keydown.space.prevent="capturePhoto"
           >
-            <span class="cam-shutter-core" :class="{ 'is-busy': capturing }" />
+            <span class="cam-shutter-core" :class="{ 'is-busy': capturing, 'is-recording': recording }" />
           </button>
         </div>
       </div>
@@ -94,9 +96,11 @@
 
 <script>
 import { registerOverlay, OVERLAY_PRIORITY } from './interactionManagers';
+import SolarIcon from './SolarIcon.vue';
 
 export default {
   name: 'CameraCaptureSheet',
+  components: { SolarIcon },
   props: {
     open: { type: Boolean, default: false },
     loading: { type: Boolean, default: false },
@@ -107,9 +111,18 @@ export default {
     return {
       streamReady: false,
       capturing: false,
+      recording: false,
+      recordSeconds: 0,
       torchSupported: false,
       torchOn: false,
     };
+  },
+  computed: {
+    recordElapsedText() {
+      const m = Math.floor(this.recordSeconds / 60);
+      const s = this.recordSeconds % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    },
   },
   watch: {
     open(val) {
@@ -197,6 +210,7 @@ export default {
       });
     },
     stopStream() {
+      this.cleanupRecording(true);
       if (this._stream) {
         this.stopTracks(this._stream);
         this._stream = null;
@@ -209,6 +223,152 @@ export default {
       this.streamReady = false;
       this.torchSupported = false;
       this.torchOn = false;
+    },
+    onShutterPointerDown() {
+      if (this.loading || !this.streamReady || this.capturing || this.recording) return;
+      this._shutterDown = true;
+      if (this._holdTimer) clearTimeout(this._holdTimer);
+      this._holdTimer = window.setTimeout(() => {
+        this._holdTimer = null;
+        if (!this._shutterDown || !this.open || !this.streamReady) return;
+        this.startVideoRecording();
+      }, 260);
+    },
+    onShutterPointerUp() {
+      if (!this._shutterDown) return;
+      this._shutterDown = false;
+      if (this._holdTimer) {
+        clearTimeout(this._holdTimer);
+        this._holdTimer = null;
+        this.capturePhoto();
+        return;
+      }
+      if (this.recording) {
+        this.stopVideoRecording();
+      }
+    },
+    onShutterPointerCancel() {
+      this._shutterDown = false;
+      if (this._holdTimer) {
+        clearTimeout(this._holdTimer);
+        this._holdTimer = null;
+      }
+      if (this.recording) {
+        this.stopVideoRecording();
+      }
+    },
+    pickRecorderMime() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const candidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm',
+      ];
+      for (const m of candidates) {
+        if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) {
+          return m;
+        }
+      }
+      return '';
+    },
+    async startVideoRecording() {
+      if (this.recording || !this._stream || typeof MediaRecorder === 'undefined') return;
+      const videoTracks = this._stream.getVideoTracks?.() || [];
+      if (!videoTracks.length) return;
+      let audioStream = null;
+      if (navigator.mediaDevices?.getUserMedia) {
+        try {
+          audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        } catch {
+          audioStream = null;
+        }
+      }
+      if (!this._shutterDown || !this.open || !this._stream) {
+        this.stopTracks(audioStream);
+        if (!this._shutterDown && this.open && this.streamReady) {
+          this.capturePhoto();
+        }
+        return;
+      }
+      this._recAudioStream = audioStream;
+      const tracks = [...videoTracks, ...(audioStream ? audioStream.getAudioTracks() : [])];
+      const recStream = new MediaStream(tracks);
+      const mimeType = this.pickRecorderMime();
+      let recorder;
+      try {
+        recorder = mimeType ? new MediaRecorder(recStream, { mimeType }) : new MediaRecorder(recStream);
+      } catch {
+        try {
+          recorder = new MediaRecorder(recStream);
+        } catch {
+          this.stopTracks(audioStream);
+          this._recAudioStream = null;
+          return;
+        }
+      }
+      this._recChunks = [];
+      this._recorder = recorder;
+      this._recDiscard = false;
+      recorder.ondataavailable = (e) => {
+        if (e?.data && e.data.size > 0) this._recChunks.push(e.data);
+      };
+      recorder.onstop = () => {
+        const discard = this._recDiscard;
+        const chunks = this._recChunks || [];
+        const finalMime = recorder.mimeType || mimeType || 'video/webm';
+        this.cleanupRecording(false);
+        if (discard || !chunks.length) return;
+        const blob = new Blob(chunks, { type: finalMime });
+        if (!blob.size) return;
+        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+        const file = new File([blob], `camera_${Date.now()}.${ext}`, { type: finalMime });
+        this.stopStream();
+        this.$emit('capture', file);
+      };
+      this.recording = true;
+      this.recordSeconds = 0;
+      if (this._recTimer) clearInterval(this._recTimer);
+      this._recTimer = window.setInterval(() => {
+        this.recordSeconds += 1;
+      }, 1000);
+      try {
+        recorder.start(200);
+      } catch {
+        this.cleanupRecording(true);
+      }
+    },
+    stopVideoRecording() {
+      if (!this._recorder || this._recorder.state === 'inactive') {
+        this.cleanupRecording(true);
+        return;
+      }
+      this._recDiscard = false;
+      try { this._recorder.stop(); } catch { this.cleanupRecording(true); }
+    },
+    cleanupRecording(discard = false) {
+      this._shutterDown = false;
+      if (this._holdTimer) {
+        clearTimeout(this._holdTimer);
+        this._holdTimer = null;
+      }
+      if (this._recTimer) {
+        clearInterval(this._recTimer);
+        this._recTimer = null;
+      }
+      if (discard && this._recorder && this._recorder.state !== 'inactive') {
+        this._recDiscard = true;
+        try { this._recorder.stop(); } catch { /* noop */ }
+      }
+      this._recorder = null;
+      this._recChunks = [];
+      if (this._recAudioStream) {
+        this.stopTracks(this._recAudioStream);
+        this._recAudioStream = null;
+      }
+      this.recording = false;
+      this.recordSeconds = 0;
     },
     async toggleTorch() {
       const track = this._stream?.getVideoTracks?.()[0];
@@ -330,10 +490,6 @@ export default {
   display: block;
 }
 
-.cam-video.is-mirrored {
-  transform: scaleX(-1);
-}
-
 .cam-loading {
   position: absolute;
   inset: 0;
@@ -407,6 +563,44 @@ export default {
 
 .cam-shutter-core.is-busy {
   transform: scale(0.75);
+}
+
+.cam-shutter.is-recording {
+  border-color: #ef4444;
+  transform: scale(1.12);
+}
+
+.cam-shutter-core.is-recording {
+  background: #ef4444;
+  border-radius: 10px;
+  transform: scale(0.46);
+}
+
+.cam-rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cam-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ef4444;
+  animation: cam-rec-pulse 1s ease-in-out infinite;
+}
+
+@keyframes cam-rec-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
 }
 
 .cam-fade-enter-active,

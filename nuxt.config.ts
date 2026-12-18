@@ -71,6 +71,7 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icons/site-192.png' },
       ],
       meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
       ],
       // Apply theme/direction and matching browser header/status-bar color before Vue boots.

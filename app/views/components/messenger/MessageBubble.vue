@@ -6,7 +6,7 @@
     isSticker ? 'msg-row--sticker' : '',
     selectionMode ? 'cursor-pointer' : '',
     searchCurrent ? 'msg-search-current' : '',
-  ]" @click="onRootClick">
+  ]" @click="onRootClick" @touchstart.passive="onTouchStart" @touchend="onTouchEnd" @touchmove.passive="onTouchMove" @touchcancel="onTouchCancel">
     <!-- Selection tint: absolute overlay — never changes row metrics -->
     <div
       v-show="selectionMode && selected"
@@ -84,13 +84,12 @@
         @click.stop="onGutterMenu"
       />
 
-      <div data-msg-bubble @contextmenu.prevent="onContextMenu" @touchstart.passive="onTouchStart" @touchend="onTouchEnd"
-        @touchmove.passive="onTouchMove" @touchcancel="onTouchCancel" :style="bubbleSwipeStyle" :class="[
+      <div data-msg-bubble @contextmenu.prevent="onContextMenu" :style="bubbleSwipeStyle" :class="[
           'relative msg-bubble-text-size',
           (isFullBleedMedia || isSticker)
             ? (isFullBleedMedia && hasMediaCaption
               ? 'w-full max-w-[320px]'
-              : 'w-fit max-w-[82%] sm:max-w-[70%]')
+              : (isFullBleedMedia ? 'w-min max-w-[82%] sm:max-w-[70%]' : 'w-fit max-w-[82%] sm:max-w-[70%]'))
             : (hasLinkPreview ? 'max-w-[82%] sm:max-w-[380px]' : 'max-w-[82%] sm:max-w-[70%]'),
           (isSingleEmojiOnly || isSticker)
             ? 'bg-transparent text-gray-900 dark:text-gray-100 p-0'
@@ -373,8 +372,60 @@
             dir="auto"
           >
             <template v-for="(part, i) in bodyParts" :key="'mc'+i">
+              <div
+                v-if="part.type === 'codeblock'"
+                class="msg-codeblock"
+                :class="{ 'is-mine': isMine, 'is-copied': copiedCodeKey === 'mc'+i, 'is-scrolling': !!codeScrollState['mc'+i]?.scrolling }"
+                dir="ltr"
+                @touchstart.stop
+                @touchmove.stop
+                @touchend.stop
+                @mouseenter="syncCodeScrollFromWrap($event, 'mc'+i)"
+                @click.stop="copyCodeBlock(part.text, 'mc'+i)"
+              >
+                <pre class="msg-codeblock-pre" @scroll.passive="onCodeScroll($event, 'mc'+i)"><code><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mcc'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><span v-for="(tok, t) in tokenizeCode(seg.text)" :key="'mct'+t" :class="'tok-' + tok.kind">{{ tok.text }}</span></template></template></code></pre>
+                <span
+                  v-if="codeScrollState['mc'+i]?.hShow"
+                  class="msg-code-bar-h"
+                  aria-hidden="true"
+                  @pointerdown.stop.prevent="onCodeBarDrag($event, 'mc'+i, 'h')"
+                  @click.stop
+                >
+                  <span class="msg-code-bar-thumb" :style="{ left: `${codeScrollState['mc'+i].hLeftPct}%`, width: `${codeScrollState['mc'+i].hWidthPct}%` }" />
+                </span>
+                <span
+                  v-if="codeScrollState['mc'+i]?.vShow"
+                  class="msg-code-bar-v"
+                  aria-hidden="true"
+                  @pointerdown.stop.prevent="onCodeBarDrag($event, 'mc'+i, 'v')"
+                  @click.stop
+                >
+                  <span class="msg-code-bar-thumb" :style="{ top: `${codeScrollState['mc'+i].vTopPct}%`, height: `${codeScrollState['mc'+i].vHeightPct}%` }" />
+                </span>
+              </div>
+              <code
+                v-else-if="part.type === 'code'"
+                class="msg-inline-code"
+                :class="{ 'is-mine': isMine }"
+                dir="auto"
+              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'mci'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></code>
+              <blockquote
+                v-else-if="part.type === 'quote'"
+                class="msg-quoteblock"
+                :class="{ 'is-mine': isMine }"
+                :style="quoteBlockStyle"
+                dir="auto"
+              >
+                <SolarIcon name="quote" class="msg-quoteblock-icon" />
+                <template v-for="(qp, qi) in part.parts" :key="'mcq'+qi">
+                  <code v-if="qp.type === 'code'" class="msg-inline-code" :class="{ 'is-mine': isMine }" dir="auto"><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'mcqi'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></code>
+                  <a v-else-if="qp.type === 'link'" :href="qp.href" :class="['msg-body-link', formatClass(qp), qp.isMention ? 'msg-mention' : '']" rel="noopener noreferrer" @click="onBodyLinkClick(qp, $event)" @contextmenu.prevent.stop="onLinkContextMenu(qp, $event)"><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'mcql'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></a>
+                  <span v-else-if="qp.styles && qp.styles.length" :class="formatClass(qp)"><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'mcqs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'mcqe'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" class="tg-inline-emoji" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></span>
+                  <template v-else><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'mcqt'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'mcqte'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" class="tg-inline-emoji" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
+                </template>
+              </blockquote>
               <a
-                v-if="part.type === 'link'"
+                v-else-if="part.type === 'link'"
                 :href="part.href"
                 class="msg-body-link"
                 rel="noopener noreferrer"
@@ -421,19 +472,71 @@
             @animationend="onBigEmojiAnimationEnd"
           >
             <template v-for="(part, i) in bodyParts" :key="i">
+              <div
+                v-if="part.type === 'codeblock'"
+                class="msg-codeblock"
+                :class="{ 'is-mine': isMine, 'is-copied': copiedCodeKey === 'b'+i, 'is-scrolling': !!codeScrollState['b'+i]?.scrolling }"
+                dir="ltr"
+                @touchstart.stop
+                @touchmove.stop
+                @touchend.stop
+                @mouseenter="syncCodeScrollFromWrap($event, 'b'+i)"
+                @click.stop="copyCodeBlock(part.text, 'b'+i)"
+              >
+                <pre class="msg-codeblock-pre" @scroll.passive="onCodeScroll($event, 'b'+i)"><code><template v-for="(seg, j) in highlightSegs(part.text)" :key="'bc'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><span v-for="(tok, t) in tokenizeCode(seg.text)" :key="'bt'+t" :class="'tok-' + tok.kind">{{ tok.text }}</span></template></template></code></pre>
+                <span
+                  v-if="codeScrollState['b'+i]?.hShow"
+                  class="msg-code-bar-h"
+                  aria-hidden="true"
+                  @pointerdown.stop.prevent="onCodeBarDrag($event, 'b'+i, 'h')"
+                  @click.stop
+                >
+                  <span class="msg-code-bar-thumb" :style="{ left: `${codeScrollState['b'+i].hLeftPct}%`, width: `${codeScrollState['b'+i].hWidthPct}%` }" />
+                </span>
+                <span
+                  v-if="codeScrollState['b'+i]?.vShow"
+                  class="msg-code-bar-v"
+                  aria-hidden="true"
+                  @pointerdown.stop.prevent="onCodeBarDrag($event, 'b'+i, 'v')"
+                  @click.stop
+                >
+                  <span class="msg-code-bar-thumb" :style="{ top: `${codeScrollState['b'+i].vTopPct}%`, height: `${codeScrollState['b'+i].vHeightPct}%` }" />
+                </span>
+              </div>
+              <code
+                v-else-if="part.type === 'code'"
+                class="msg-inline-code"
+                :class="{ 'is-mine': isMine }"
+                dir="auto"
+              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'bi'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></code>
+              <blockquote
+                v-else-if="part.type === 'quote'"
+                class="msg-quoteblock"
+                :class="{ 'is-mine': isMine }"
+                :style="quoteBlockStyle"
+                dir="auto"
+              >
+                <SolarIcon name="quote" class="msg-quoteblock-icon" />
+                <template v-for="(qp, qi) in part.parts" :key="'bq'+qi">
+                  <code v-if="qp.type === 'code'" class="msg-inline-code" :class="{ 'is-mine': isMine }" dir="auto"><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'bqi'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></code>
+                  <a v-else-if="qp.type === 'link'" :href="qp.href" :class="['msg-body-link', formatClass(qp), qp.isMention ? 'msg-mention' : '']" rel="noopener noreferrer" @click="onBodyLinkClick(qp, $event)" @contextmenu.prevent.stop="onLinkContextMenu(qp, $event)"><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'bql'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else>{{ seg.text }}</template></template></a>
+                  <span v-else-if="qp.styles && qp.styles.length" :class="formatClass(qp)"><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'bqs'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'bqe'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" class="tg-inline-emoji" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></span>
+                  <template v-else><template v-for="(seg, j) in highlightSegs(qp.text)" :key="'bqt'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'bqte'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" class="tg-inline-emoji" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
+                </template>
+              </blockquote>
               <a
-                v-if="part.type === 'link'"
+                v-else-if="part.type === 'link'"
                 :href="part.href"
-                :class="['msg-body-link', formatClass(part)]"
+                :class="['msg-body-link', formatClass(part), part.isMention ? 'msg-mention' : '']"
                 rel="noopener noreferrer"
                 @click="onBodyLinkClick(part, $event)"
                 @contextmenu.prevent.stop="onLinkContextMenu(part, $event)"
-              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></a>
+              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><span v-if="em.emoji && isSingleEmojiOnly" class="tg-big-emoji-glyph">{{ em.text }}</span><img v-else-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" class="tg-inline-emoji" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></a>
               <span
                 v-else-if="part.styles && part.styles.length"
                 :class="formatClass(part)"
-              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></span>
-              <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><img v-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" :class="isSingleEmojiOnly ? 'tg-big-emoji-img' : 'tg-inline-emoji'" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
+              ><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><span v-if="em.emoji && isSingleEmojiOnly" class="tg-big-emoji-glyph">{{ em.text }}</span><img v-else-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" class="tg-inline-emoji" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></span>
+              <template v-else><template v-for="(seg, j) in highlightSegs(part.text)" :key="'s'+j"><mark v-if="seg.hit" class="msg-search-hit">{{ seg.text }}</mark><template v-else><template v-for="(em, k) in splitEmojiSegments(seg.text)" :key="'e'+k"><span v-if="em.emoji && isSingleEmojiOnly" class="tg-big-emoji-glyph">{{ em.text }}</span><img v-else-if="em.emoji" :src="emojiImgUrl(em.text)" :alt="em.text" class="tg-inline-emoji" loading="lazy" decoding="async" draggable="false" @error="onEmojiImgError($event, em.text)" /><template v-else>{{ em.text }}</template></template></template></template></template>
             </template>
           </p>
 
@@ -498,11 +601,12 @@ import ReplyQuotePreview from './ReplyQuotePreview.vue';
 import MessageMetaBadge from './MessageMetaBadge.vue';
 import SolarIcon from './SolarIcon.vue';
 import { shapeUiDigits } from './appearance';
+import { useAuthStore } from '@/stores/auth';
 import { CLOCK_REVEAL_MS } from './sendPipeline';
 import { classifyMessageHref, extractFirstLink } from './messageLinks';
-import { fetchLinkPreview } from './linkPreview';
+import { fetchLinkPreview, getCachedLinkPreview } from './linkPreview';
 import LinkPreviewCard from './LinkPreviewCard.vue';
-import { formatMessageBody, stripFormatMarkers } from './messageFormat';
+import { formatMessageBody, stripFormatMarkers, tokenizeCodeSnippet } from './messageFormat';
 import { openLocationInMaps } from './geolocation';
 import { isMediaType } from './mediaHelpers';
 import {
@@ -513,6 +617,7 @@ import {
 } from './callLogHelpers';
 import { splitHighlight } from './textHelpers';
 import { splitEmojiSegments, emojiImgUrl, onEmojiImgError } from './emojiRender';
+import { loadChatAppearance } from './appearance';
 import { isAutoDownloadEnabled, isAutoPlayEnabled } from './autoDownloadSettings';
 import { peerDisplayName } from '@/utils/messengerPeerName';
 import {
@@ -523,6 +628,7 @@ import {
 } from './motion';
 
 export default {
+  setup() { return { authStore: useAuthStore() }; },
   inject: {
     consumeChatAccessoryTap: { default: null },
   },
@@ -587,6 +693,11 @@ export default {
       emojiDidAutoSpin: false,
       linkPreview: null,
       linkPreviewFor: '',
+      copiedCodeKey: null,
+      copiedCodeTimer: null,
+      codeScrollState: {},
+      codeScrollTimers: {},
+      largeEmojiEnabled: loadChatAppearance().largeEmoji !== false,
     };
   },
   watch: {
@@ -600,6 +711,11 @@ export default {
         }
         if (this.linkPreviewFor === href && this.linkPreview) return;
         this.linkPreviewFor = href;
+        const cached = getCachedLinkPreview(href);
+        if (cached) {
+          this.linkPreview = cached;
+          return;
+        }
         this.linkPreview = null;
         fetchLinkPreview(href).then((p) => {
           if (this.firstBodyLink === href) this.linkPreview = p || null;
@@ -624,6 +740,9 @@ export default {
     },
   },
   mounted() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('messenger-appearance-change', this.onAppearanceChange);
+    }
     if (this.isSingleEmojiOnly && this.isMine && !this.emojiDidAutoSpin) {
       const t = this.message?.created_at ? new Date(this.message.created_at).getTime() : 0;
       const fresh = this.message?.pending || (t && (Date.now() - t) < 2500);
@@ -699,6 +818,7 @@ export default {
     },
     /** One standalone emoji (Telegram big-emoji bubble). */
     isSingleEmojiOnly() {
+      if (!this.largeEmojiEnabled) return false;
       if (this.isMedia || this.isLocation || this.isFile) return false;
       if (this.message?.reply_to || this.message?.forwarded_from) return false;
       const text = this.plainBodyText;
@@ -863,9 +983,15 @@ export default {
       if (this.fwdChat) return '';
       return this.chatTitle || '';
     },
-    /** Channel posts, big emojis, and link previews: meta sits on its own bottom row. */
+    hasCodeBlock() {
+      return Array.isArray(this.bodyParts) && this.bodyParts.some((p) => p.type === 'codeblock');
+    },
+    hasQuoteBlock() {
+      return Array.isArray(this.bodyParts) && this.bodyParts.some((p) => p.type === 'quote');
+    },
+    /** Channel posts, big emojis, link previews, and code/quote blocks: meta sits on its own bottom row. */
     metaStacked() {
-      return this.chatType === 'channel' || this.isSingleEmojiOnly || this.hasLinkPreview;
+      return this.chatType === 'channel' || this.isSingleEmojiOnly || this.hasLinkPreview || this.hasCodeBlock || this.hasQuoteBlock;
     },
     senderLabel() {
       if (!this.showSenderName || this.isMine) return '';
@@ -879,6 +1005,27 @@ export default {
       const id = Number(this.avatarUser?.id || this.message.user_id || 0);
       const palette = ['#e17076', '#eda86c', '#a695e7', '#7bc862', '#6ec9cb', '#65aadd', '#ee7aae'];
       return palette[Math.abs(id) % palette.length];
+    },
+    quoteBlockStyle() {
+      const palette = [
+        { accent: '#0ea5e9', rgb: '14, 165, 233' },
+        { accent: '#10b981', rgb: '16, 185, 129' },
+        { accent: '#e17076', rgb: '225, 112, 118' },
+        { accent: '#f59e0b', rgb: '245, 158, 11' },
+        { accent: '#ec4899', rgb: '236, 72, 153' },
+        { accent: '#6366f1', rgb: '99, 102, 241' },
+        { accent: '#8b5cf6', rgb: '139, 92, 246' },
+      ];
+      const seed = Number(
+        (this.chatType === 'group' || this.chatType === 'channel')
+          ? (this.avatarUser?.id || this.message?.user_id || this.message?.id || 0)
+          : (this.message?.user_id || this.message?.id || 0),
+      );
+      const chosen = palette[Math.abs(seed) % palette.length];
+      return {
+        '--quote-accent': chosen.accent,
+        '--quote-rgb': chosen.rgb,
+      };
     },
     postAuthorLabel() {
       const a = this.message.post_author || this.message.meta?.post_author;
@@ -973,6 +1120,9 @@ export default {
     },
   },
   beforeUnmount() {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('messenger-appearance-change', this.onAppearanceChange);
+    }
     this.clearLp();
     this.clearPendingTick();
     this.clearClockReveal();
@@ -990,6 +1140,9 @@ export default {
     }
   },
   methods: {
+    onAppearanceChange() {
+      this.largeEmojiEnabled = loadChatAppearance().largeEmoji !== false;
+    },
     /** Telegram-style per-chat-type + media-type auto-download gate. */
     autoDownloadAllowed(type) {
       return isAutoDownloadEnabled(this.settings, this.chatType, type);
@@ -1123,7 +1276,6 @@ export default {
       this.resetSwipe(true);
     },
     onRootClick(e) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.static) { this.$emit('bubble-click', this.message); return; }
       if (this.selectionMode) {
         this.$emit('toggle-select', this.message.id);
@@ -1136,7 +1288,6 @@ export default {
       this.$emit('context', { event: e, message: this.message });
     },
     onGutterMenu(e) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.static || this.selectionMode) return;
       this.$emit('context', { event: e, message: this.message });
     },
@@ -1187,6 +1338,7 @@ export default {
     /** Controls that must not arm long-press / swipe. */
     isMediaControlTarget(target) {
       if (!target || typeof target.closest !== 'function') return false;
+      if (target.closest('.msg-gutter-hit')) return false;
       return !!target.closest(
         'button, a, audio, .media-menu-btn, .media-dl-btn, .media-upload-overlay, [data-media-control]'
       );
@@ -1390,13 +1542,13 @@ export default {
       const isCoarseTouch = typeof window !== 'undefined'
         && window.matchMedia
         && window.matchMedia('(pointer: coarse)').matches;
-      if (isCoarseTouch && event?.type === 'click') {
+      if (isCoarseTouch && event?.type === 'click' && !part?.isMention) {
         this.onLinkContextMenu(part, event);
         return;
       }
       const info = classifyMessageHref(part.href);
       if (info.kind === 'invite' || info.kind === 'community') {
-        this.$emit('open-link', info);
+        this.$emit('open-link', { ...info, isMention: !!part?.isMention });
         return;
       }
       if (info.kind === 'internal') {
@@ -1414,10 +1566,109 @@ export default {
     onLocationOpen() {
       openLocationInMaps(this.locationLat, this.locationLng);
     },
+    isSelfMention(part) {
+      if (!part?.isMention || !part?.username) return false;
+      const myUname = String(this.authStore?.user?.username || '').trim().toLowerCase();
+      return !!(myUname && part.username.toLowerCase() === myUname);
+    },
     formatClass(part) {
       const styles = part?.styles || [];
       if (!styles.length) return '';
       return styles.map((s) => `msg-fmt-${s}`).join(' ');
+    },
+    tokenizeCode(text) {
+      return tokenizeCodeSnippet(text);
+    },
+    syncCodeScrollFromWrap(e, key) {
+      const pre = e?.currentTarget?.querySelector?.('.msg-codeblock-pre');
+      if (pre) this.updateCodeScrollState(pre, key, false);
+    },
+    onCodeScroll(e, key) {
+      const pre = e?.currentTarget;
+      if (pre) this.updateCodeScrollState(pre, key, true);
+    },
+    onCodeBarDrag(e, key, axis) {
+      const bar = e?.currentTarget;
+      const wrap = bar?.closest?.('.msg-codeblock');
+      const pre = wrap?.querySelector?.('.msg-codeblock-pre');
+      if (!bar || !pre) return;
+      const rect = bar.getBoundingClientRect();
+      const st = this.codeScrollState[key] || {};
+      const startPos = axis === 'h' ? e.clientX : e.clientY;
+      const startScroll = axis === 'h' ? pre.scrollLeft : pre.scrollTop;
+      const maxScroll = axis === 'h'
+        ? Math.max(1, pre.scrollWidth - pre.clientWidth)
+        : Math.max(1, pre.scrollHeight - pre.clientHeight);
+      const trackLen = Math.max(1, axis === 'h' ? rect.width : rect.height);
+      const thumbFrac = (axis === 'h' ? (st.hWidthPct || 20) : (st.vHeightPct || 20)) / 100;
+      const movableTrack = Math.max(1, trackLen * (1 - thumbFrac));
+      const onMove = (ev) => {
+        const cur = axis === 'h' ? ev.clientX : ev.clientY;
+        const delta = cur - startPos;
+        const nextScroll = Math.max(0, Math.min(maxScroll, startScroll + (delta / movableTrack) * maxScroll));
+        if (axis === 'h') pre.scrollLeft = nextScroll;
+        else pre.scrollTop = nextScroll;
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    updateCodeScrollState(el, key, activeScroll) {
+      const { scrollLeft, scrollWidth, clientWidth, scrollTop, scrollHeight, clientHeight } = el;
+      const hShow = scrollWidth > clientWidth + 2;
+      const vShow = scrollHeight > clientHeight + 2;
+      const hWidthPct = hShow ? Math.max(14, Math.min(100, (clientWidth / scrollWidth) * 100)) : 100;
+      const hLeftPct = hShow && scrollWidth > clientWidth
+        ? (scrollLeft / (scrollWidth - clientWidth)) * (100 - hWidthPct)
+        : 0;
+      const vHeightPct = vShow ? Math.max(14, Math.min(100, (clientHeight / scrollHeight) * 100)) : 100;
+      const vTopPct = vShow && scrollHeight > clientHeight
+        ? (scrollTop / (scrollHeight - clientHeight)) * (100 - vHeightPct)
+        : 0;
+      const prev = this.codeScrollState[key] || {};
+      this.codeScrollState = {
+        ...this.codeScrollState,
+        [key]: {
+          hShow,
+          hLeftPct,
+          hWidthPct,
+          vShow,
+          vTopPct,
+          vHeightPct,
+          scrolling: activeScroll ? true : !!prev.scrolling,
+        },
+      };
+      if (activeScroll) {
+        if (this.codeScrollTimers[key]) clearTimeout(this.codeScrollTimers[key]);
+        this.codeScrollTimers[key] = setTimeout(() => {
+          const cur = this.codeScrollState[key];
+          if (cur) {
+            this.codeScrollState = {
+              ...this.codeScrollState,
+              [key]: { ...cur, scrolling: false },
+            };
+          }
+          delete this.codeScrollTimers[key];
+        }, 700);
+      }
+    },
+    copyCodeBlock(code, key) {
+      const text = String(code ?? '');
+      if (!text) return;
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      this.copiedCodeKey = key;
+      if (this.copiedCodeTimer) clearTimeout(this.copiedCodeTimer);
+      this.copiedCodeTimer = setTimeout(() => {
+        this.copiedCodeKey = null;
+        this.copiedCodeTimer = null;
+      }, 900);
     },
     highlightSegs(text) {
       return splitHighlight(text, this.highlightQuery);
@@ -1738,9 +1989,259 @@ export default {
   line-height: 0;
 }
 
+/* Frosted-glass editor-style code block + inline code */
+.msg-codeblock {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 96px;
+  max-width: 100%;
+  margin: 4px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: left;
+  direction: ltr;
+  white-space: normal;
+  transition: background-color 0.22s ease;
+}
+.msg-codeblock::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--tg-blue, #3390ec);
+  pointer-events: none;
+}
+.msg-codeblock.is-mine {
+  background: rgba(0, 0, 0, 0.12);
+}
+.msg-codeblock.is-mine::before {
+  background: var(--tg-blue-out-fg, var(--tg-blue, #3390ec));
+}
+.dark .msg-codeblock {
+  background: rgba(0, 0, 0, 0.22);
+}
+.dark .msg-codeblock.is-mine {
+  background: rgba(0, 0, 0, 0.24);
+}
+.msg-codeblock.is-copied {
+  animation: codeCopiedFlash 0.85s ease-out;
+}
+@keyframes codeCopiedFlash {
+  0% {
+    background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.26);
+  }
+  100% {
+    background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.08);
+  }
+}
+.msg-codeblock-pre {
+  margin: 0;
+  padding: 8px 12px 8px 13px;
+  max-height: 240px;
+  max-width: 100%;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.88em;
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 2;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.msg-codeblock-pre::-webkit-scrollbar,
+:global(.msg-codeblock-pre::-webkit-scrollbar) {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.msg-code-bar-h {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  height: 2px;
+  pointer-events: auto;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.2s ease, height 0.14s ease;
+}
+.msg-code-bar-h::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0 -4px;
+}
+.msg-code-bar-h:hover,
+.msg-code-bar-h:active {
+  height: 3.5px;
+}
+.msg-code-bar-v {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 2px;
+  width: 2px;
+  pointer-events: auto;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.2s ease, width 0.14s ease;
+}
+.msg-code-bar-v::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px 0 -6px;
+}
+.msg-code-bar-v:hover,
+.msg-code-bar-v:active {
+  width: 3.5px;
+}
+.msg-codeblock:hover .msg-code-bar-h,
+.msg-codeblock:hover .msg-code-bar-v,
+.msg-codeblock.is-scrolling .msg-code-bar-h,
+.msg-codeblock.is-scrolling .msg-code-bar-v {
+  opacity: 1;
+}
+.msg-code-bar-thumb {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.45);
+  transition: background-color 0.15s ease;
+}
+.msg-code-bar-h:hover .msg-code-bar-thumb,
+.msg-code-bar-v:hover .msg-code-bar-thumb,
+.msg-codeblock.is-scrolling .msg-code-bar-thumb {
+  background: rgba(148, 163, 184, 0.78);
+}
+/* Lightweight syntax highlight tokens (light & dark) */
+.tok-comment {
+  color: #6b7280;
+  font-style: italic;
+}
+.tok-string {
+  color: #059669;
+}
+.tok-keyword {
+  color: #7c3aed;
+  font-weight: 500;
+}
+.tok-tag {
+  color: #db2777;
+  font-weight: 500;
+}
+.tok-attr {
+  color: #0284c7;
+}
+.tok-number {
+  color: #d97706;
+}
+.tok-punct {
+  opacity: 0.72;
+}
+.dark .tok-comment {
+  color: #9ca3af;
+}
+.dark .tok-string {
+  color: #6ee7b7;
+}
+.dark .tok-keyword {
+  color: #c4b5fd;
+}
+.dark .tok-tag {
+  color: #f472b6;
+}
+.dark .tok-attr {
+  color: #7dd3fc;
+}
+.dark .tok-number {
+  color: #fcd34d;
+}
+.msg-inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.84em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  word-break: break-word;
+}
+.msg-inline-code.is-mine {
+  background: rgba(0, 0, 0, 0.12);
+}
+.dark .msg-inline-code {
+  background: rgba(0, 0, 0, 0.22);
+}
+.dark .msg-inline-code.is-mine {
+  background: rgba(0, 0, 0, 0.24);
+}
+
 /* Keep link color when also formatted */
 .msg-body-link.msg-fmt-underline {
   text-decoration: underline;
+}
+
+.msg-mention {
+  text-decoration: none;
+}
+.msg-mention:hover {
+  text-decoration: underline;
+}
+
+/* Telegram-style Quote block */
+.msg-quoteblock {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 96px;
+  max-width: 100%;
+  margin: 4px 0;
+  padding: 6px 26px 6px 12px;
+  border-radius: 10px;
+  font-size: 0.88em;
+  line-height: 1.45;
+  background: rgba(var(--quote-rgb, 139, 92, 246), 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg-quoteblock::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--quote-accent, #8b5cf6);
+  pointer-events: none;
+}
+.msg-quoteblock.is-mine {
+  background: rgba(var(--quote-rgb, 139, 92, 246), 0.14);
+}
+.dark .msg-quoteblock {
+  background: rgba(var(--quote-rgb, 139, 92, 246), 0.18);
+}
+.msg-quoteblock-icon {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 13px;
+  height: 13px;
+  color: var(--quote-accent, #8b5cf6);
+  transform: rotate(180deg);
+  opacity: 0.92;
+  pointer-events: none;
 }
 
 /* Single-emoji message — glyph keeps its own aspect; size scales, capped (Telegram). */
@@ -1985,6 +2486,10 @@ export default {
   0% { transform: scale(1.05); }
   40% { transform: scale(1.55); }
   100% { transform: scale(0.6); opacity: 0; }
+}
+.msg-row-body.is-selecting,
+.msg-row-body.is-selecting :deep(*) {
+  pointer-events: none !important;
 }
 </style>
 

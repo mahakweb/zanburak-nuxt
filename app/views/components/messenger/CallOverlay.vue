@@ -344,16 +344,25 @@
       <!-- Telegram-style floating frosted glass status & notice banner -->
       <Transition name="call-notice">
         <div
-          v-if="errorMsg || reconnecting"
+          v-if="errorMsg || networkBannerText"
           class="absolute top-[66px] inset-x-3 z-[25] flex justify-center pointer-events-none"
         >
-          <!-- Subtle reconnecting capsule -->
+          <!-- Subtle borderless frosted-glass network/reconnect capsule -->
           <div
-            v-if="reconnecting && !errorMsg"
-            class="call-glass-chip pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-[12px] font-medium text-white/90 shadow-lg"
+            v-if="networkBannerText && !errorMsg"
+            class="call-glass-chip pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-[12px] font-medium text-white/95 shadow-lg"
           >
-            <SolarIcon name="refresh" class="w-4 h-4 animate-spin text-sky-300" />
-            <span>{{ $t('messenger.callReconnecting') }}</span>
+            <SolarIcon
+              v-if="networkBannerSpin"
+              name="refresh"
+              class="w-4 h-4 animate-spin text-sky-300 shrink-0"
+            />
+            <span
+              v-else
+              class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"
+              aria-hidden="true"
+            />
+            <span>{{ networkBannerText }}</span>
           </div>
 
           <!-- Sleek Telegram-style error / permission notice card -->
@@ -447,51 +456,49 @@
         :class="uiHidden ? 'opacity-0 pointer-events-none' : 'opacity-100'"
         @pointerdown.stop
       >
-        <!-- Incoming ringing controls -->
+        <!-- Incoming ringing controls (separate floating circular buttons, no parent dock/labels) -->
         <div
           v-if="isIncomingRinging"
-          class="call-glass-dock flex items-center justify-center gap-4 sm:gap-6 px-3 py-2 sm:px-5 sm:py-2.5 rounded-full"
+          class="flex items-center justify-center gap-14 sm:gap-20"
         >
-          <div class="flex flex-col items-center gap-1">
+          <button
+            type="button"
+            class="call-btn-danger w-14 h-14 sm:w-16 sm:h-16 rounded-full text-white flex items-center justify-center transition-all duration-150 active:scale-95 cursor-pointer"
+            :title="$t('messenger.callDecline')"
+            :aria-label="$t('messenger.callDecline')"
+            :disabled="ending || accepting"
+            @click="handleReject"
+          >
+            <SolarIcon name="endCallBold" class="w-6 h-6 sm:w-7 sm:h-7" />
+          </button>
+
+          <div class="relative flex items-center justify-center">
+            <span class="call-accept-halo pointer-events-none" aria-hidden="true" />
             <button
               type="button"
-              class="call-btn-danger w-14 h-14 rounded-full text-white flex items-center justify-center transition-all duration-150 active:scale-95 cursor-pointer"
-              :disabled="ending || accepting"
-              @click="handleReject"
+              class="call-btn-accept relative z-[1] w-14 h-14 sm:w-16 sm:h-16 rounded-full text-white flex items-center justify-center transition-all duration-150 active:scale-95 cursor-pointer touch-none"
+              :title="$t('messenger.callAccept')"
+              :aria-label="$t('messenger.callAccept')"
+              :style="acceptDragY ? { transform: `translateY(${acceptDragY}px)` } : undefined"
+              :disabled="accepting || ending"
+              @pointerdown="onAcceptPointerDown"
+              @pointermove="onAcceptPointerMove"
+              @pointerup="onAcceptPointerUp"
+              @pointercancel="onAcceptPointerCancel"
+              @click="handleAccept"
             >
-              <SolarIcon name="endCallBold" class="w-6 h-6" />
+              <SolarIcon
+                :name="call.type === 'video' ? 'videoBold' : 'phoneBold'"
+                class="w-6 h-6 sm:w-7 sm:h-7 call-ring-wiggle"
+              />
             </button>
-            <span class="hidden md:inline text-[11px] font-medium text-white/85">{{ $t('messenger.callDecline') }}</span>
-          </div>
-
-          <div class="flex flex-col items-center gap-1">
-            <div class="relative flex items-center justify-center">
-              <span class="call-accept-halo pointer-events-none" aria-hidden="true" />
-              <button
-                type="button"
-                class="call-btn-accept relative z-[1] w-14 h-14 rounded-full text-white flex items-center justify-center transition-all duration-150 active:scale-95 cursor-pointer touch-none"
-                :style="acceptDragY ? { transform: `translateY(${acceptDragY}px)` } : undefined"
-                :disabled="accepting || ending"
-                @pointerdown="onAcceptPointerDown"
-                @pointermove="onAcceptPointerMove"
-                @pointerup="onAcceptPointerUp"
-                @pointercancel="onAcceptPointerCancel"
-                @click="handleAccept"
-              >
-                <SolarIcon
-                  :name="call.type === 'video' ? 'videoBold' : 'phoneBold'"
-                  class="w-6 h-6 call-ring-wiggle"
-                />
-              </button>
-            </div>
-            <span class="hidden md:inline text-[11px] font-medium text-white/85">{{ $t('messenger.callAccept') }}</span>
           </div>
         </div>
 
-        <!-- Active / Outgoing controls -->
+        <!-- Active / Outgoing controls (glassy circular icon-only buttons, no wrapper background) -->
         <div
           v-else-if="!isEnded"
-          class="call-glass-dock flex items-center justify-center gap-2.5 sm:gap-3.5 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-full"
+          class="flex items-center justify-center gap-3.5 sm:gap-5"
         >
           <!-- Mute -->
           <button
@@ -647,9 +654,41 @@ export default {
       bgKeepaliveCtx: null,
       bgReconnectTimer: null,
       needsTrackRecovery: false,
+      localNetworkState: 'good',
+      peerNetworkState: 'good',
+      networkMonitorTimer: null,
+      peerNetworkResetTimer: null,
+      lastNetworkSignalSentAt: 0,
+      lastSentNetworkState: 'good',
+      prevStatsSnapshot: null,
+      stalledMediaCount: 0,
     };
   },
   computed: {
+    networkBannerSpin() {
+      return !!(this.reconnecting || this.localNetworkState === 'offline' || this.peerNetworkState === 'offline' || this.peerNetworkState === 'reconnecting');
+    },
+    networkBannerText() {
+      if (this.localNetworkState === 'offline') {
+        return this.$t('messenger.callLocalOffline');
+      }
+      if (this.reconnecting) {
+        if (this.peerNetworkState === 'offline' || this.peerNetworkState === 'reconnecting') {
+          return this.$t('messenger.callPeerReconnecting');
+        }
+        return this.$t('messenger.callReconnecting');
+      }
+      if (this.peerNetworkState === 'offline' || this.peerNetworkState === 'reconnecting') {
+        return this.$t('messenger.callPeerReconnecting');
+      }
+      if (this.peerNetworkState === 'weak') {
+        return this.$t('messenger.callPeerWeakNetwork');
+      }
+      if (this.localNetworkState === 'weak') {
+        return this.$t('messenger.callLocalWeakNetwork');
+      }
+      return '';
+    },
     call() {
       return this.messengerStore.activeCall;
     },
@@ -871,7 +910,8 @@ export default {
       this.isDesktopViewport = window.innerWidth >= 768;
       window.addEventListener('resize', this.onViewportResize);
       window.addEventListener('focus', this.onCallVisibilityOrFocus);
-      window.addEventListener('online', this.onCallVisibilityOrFocus);
+      window.addEventListener('online', this.onCallNetworkOnline);
+      window.addEventListener('offline', this.onCallNetworkOffline);
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.onCallVisibilityOrFocus);
@@ -881,7 +921,8 @@ export default {
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.onViewportResize);
       window.removeEventListener('focus', this.onCallVisibilityOrFocus);
-      window.removeEventListener('online', this.onCallVisibilityOrFocus);
+      window.removeEventListener('online', this.onCallNetworkOnline);
+      window.removeEventListener('offline', this.onCallNetworkOffline);
     }
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onCallVisibilityOrFocus);
@@ -1131,25 +1172,34 @@ export default {
           this.reconnecting = false;
           this.iceRestartAttempts = 0;
           this.lastIceRestartAt = 0;
+          if (this.localNetworkState !== 'good') {
+            this.localNetworkState = 'good';
+            this.sendLocalNetworkState('good');
+          }
+          this.startNetworkMonitor();
           this.$nextTick(() => {
             this.attachVideoStreams();
             this.updateOsFloatingCallWindow();
           });
         } else if (pc.connectionState === 'disconnected') {
+          this.reconnecting = true;
+          this.sendLocalNetworkState('reconnecting');
           if (!this.iceDisconnectTimer) {
             this.iceDisconnectTimer = setTimeout(() => {
               this.iceDisconnectTimer = null;
-              if (this.pc === pc && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) {
+              if (this.pc === pc && !this.isEnded && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) {
                 const isBg = typeof document !== 'undefined' && !!document.hidden;
                 this.triggerIceRestartOrFail(pc, { silent: isBg });
               }
-            }, 6000);
+            }, 1500);
           }
         } else if (pc.connectionState === 'failed') {
           if (this.iceDisconnectTimer) {
             clearTimeout(this.iceDisconnectTimer);
             this.iceDisconnectTimer = null;
           }
+          this.reconnecting = true;
+          this.sendLocalNetworkState('reconnecting');
           const isBg = typeof document !== 'undefined' && !!document.hidden;
           this.triggerIceRestartOrFail(pc, { silent: isBg });
         }
@@ -1162,9 +1212,24 @@ export default {
             clearTimeout(this.iceDisconnectTimer);
             this.iceDisconnectTimer = null;
           }
+          if (this.bgReconnectTimer) {
+            clearTimeout(this.bgReconnectTimer);
+            this.bgReconnectTimer = null;
+          }
           this.errorMsg = '';
           this.reconnecting = false;
           this.iceRestartAttempts = 0;
+          this.lastIceRestartAt = 0;
+          if (this.localNetworkState !== 'good') {
+            this.localNetworkState = 'good';
+            this.sendLocalNetworkState('good');
+          }
+        } else if (pc.iceConnectionState === 'disconnected') {
+          this.reconnecting = true;
+        } else if (pc.iceConnectionState === 'failed') {
+          this.reconnecting = true;
+          const isBg = typeof document !== 'undefined' && !!document.hidden;
+          this.triggerIceRestartOrFail(pc, { silent: isBg });
         }
       };
 
@@ -1175,20 +1240,44 @@ export default {
     },
     async triggerIceRestartOrFail(pc, { silent = false } = {}) {
       if (!pc || this.pc !== pc || this.isEnded) return;
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (isOffline) {
+        this.localNetworkState = 'offline';
+        this.reconnecting = true;
+        this.errorMsg = '';
+        if (!this.bgReconnectTimer) {
+          this.bgReconnectTimer = setTimeout(() => {
+            this.bgReconnectTimer = null;
+            if (this.pc === pc && !this.isEnded && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) {
+              this.triggerIceRestartOrFail(pc, { silent: true });
+            }
+          }, 3000);
+        }
+        return;
+      }
       const isBg = silent || (typeof document !== 'undefined' && !!document.hidden);
-      const maxAttempts = isBg ? 6 : 3;
+      const maxAttempts = 12;
       const now = Date.now();
-      if (this.iceRestartAttempts < maxAttempts && (now - this.lastIceRestartAt) >= 2000) {
+      const minGap = Math.min(6000, 2000 + this.iceRestartAttempts * 500);
+      if (this.iceRestartAttempts < maxAttempts) {
+        if ((now - this.lastIceRestartAt) < minGap) {
+          if (!this.bgReconnectTimer) {
+            this.bgReconnectTimer = setTimeout(() => {
+              this.bgReconnectTimer = null;
+              if (this.pc === pc && !this.isEnded && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) {
+                this.triggerIceRestartOrFail(pc, { silent: isBg });
+              }
+            }, Math.max(800, minGap - (now - this.lastIceRestartAt)));
+          }
+          return;
+        }
         this.iceRestartAttempts += 1;
         this.lastIceRestartAt = now;
         this.reconnecting = true;
+        this.errorMsg = '';
         try {
           if (pc.signalingState !== 'stable') {
-            if (this.call?.direction === 'incoming') {
-              await pc.setLocalDescription({ type: 'rollback' }).catch(() => {});
-            } else {
-              return;
-            }
+            await pc.setLocalDescription({ type: 'rollback' }).catch(() => {});
           }
           const offer = await pc.createOffer({ iceRestart: true });
           await pc.setLocalDescription(offer);
@@ -1196,8 +1285,27 @@ export default {
             type: offer.type,
             sdp: this.normalizeSdp(offer.sdp),
           });
+          // Schedule a follow-up check in case the restart offer gets no answer due to packet loss
+          if (!this.bgReconnectTimer) {
+            this.bgReconnectTimer = setTimeout(() => {
+              this.bgReconnectTimer = null;
+              if (this.pc === pc && !this.isEnded && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) {
+                this.triggerIceRestartOrFail(pc, { silent: isBg });
+              }
+            }, 4000);
+          }
           return;
-        } catch (e) { /* fall through if restart fails */ }
+        } catch (e) {
+          if (!this.bgReconnectTimer) {
+            this.bgReconnectTimer = setTimeout(() => {
+              this.bgReconnectTimer = null;
+              if (this.pc === pc && !this.isEnded && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed')) {
+                this.triggerIceRestartOrFail(pc, { silent: isBg });
+              }
+            }, 3000);
+          }
+          return;
+        }
       }
       if (isBg) {
         if (!this.bgReconnectTimer) {
@@ -1212,6 +1320,122 @@ export default {
       }
       this.reconnecting = false;
       this.errorMsg = this.$t('messenger.callConnectionFailed');
+    },
+    onCallNetworkOffline() {
+      if (this.isEnded || !this.call) return;
+      this.localNetworkState = 'offline';
+      if (this.pc || this.call?.status === 'active') {
+        this.reconnecting = true;
+      }
+    },
+    onCallNetworkOnline() {
+      if (this.isEnded || !this.call) return;
+      if (this.localNetworkState === 'offline') {
+        this.localNetworkState = 'reconnecting';
+      }
+      if (this.pc && (
+        this.pc.connectionState === 'disconnected'
+        || this.pc.connectionState === 'failed'
+        || this.reconnecting
+        || this.errorMsg === this.$t('messenger.callConnectionFailed')
+      )) {
+        this.retryConnection();
+      } else {
+        this.onCallVisibilityOrFocus();
+      }
+    },
+    sendLocalNetworkState(state) {
+      if (!this.activeUuid || String(this.activeUuid).startsWith('pending-') || this.isEnded) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const now = Date.now();
+      if (this.lastSentNetworkState === state && (now - this.lastNetworkSignalSentAt) < 6000) return;
+      if ((now - this.lastNetworkSignalSentAt) < 2500 && state === this.lastSentNetworkState) return;
+      this.lastSentNetworkState = state;
+      this.lastNetworkSignalSentAt = now;
+      sendCallSignal(this.activeUuid, 'network_state', { state }).catch(() => {});
+    },
+    startNetworkMonitor() {
+      this.stopNetworkMonitor();
+      if (typeof window === 'undefined') return;
+      this.networkMonitorTimer = setInterval(() => {
+        this.sampleNetworkQuality();
+      }, 3000);
+    },
+    stopNetworkMonitor() {
+      if (this.networkMonitorTimer) {
+        clearInterval(this.networkMonitorTimer);
+        this.networkMonitorTimer = null;
+      }
+      if (this.peerNetworkResetTimer) {
+        clearTimeout(this.peerNetworkResetTimer);
+        this.peerNetworkResetTimer = null;
+      }
+      this.prevStatsSnapshot = null;
+      this.stalledMediaCount = 0;
+    },
+    async sampleNetworkQuality() {
+      const pc = this.pc;
+      if (!pc || this.isEnded) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (this.localNetworkState !== 'offline') {
+          this.localNetworkState = 'offline';
+          this.reconnecting = true;
+        }
+        return;
+      }
+      if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+        if (this.localNetworkState !== 'reconnecting') {
+          this.localNetworkState = 'reconnecting';
+          this.sendLocalNetworkState('reconnecting');
+        }
+        return;
+      }
+      if (pc.connectionState !== 'connected' || typeof pc.getStats !== 'function') return;
+      try {
+        const stats = await pc.getStats();
+        let bytesRx = 0;
+        let packetsRx = 0;
+        let packetsLost = 0;
+        let rtt = 0;
+        stats.forEach((r) => {
+          if (r.type === 'inbound-rtp' && !r.isRemote) {
+            bytesRx += Number(r.bytesReceived || 0);
+            packetsRx += Number(r.packetsReceived || 0);
+            packetsLost += Number(r.packetsLost || 0);
+          } else if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) {
+            if (Number.isFinite(r.currentRoundTripTime)) {
+              rtt = Math.max(rtt, Number(r.currentRoundTripTime));
+            }
+          }
+        });
+        const prev = this.prevStatsSnapshot;
+        this.prevStatsSnapshot = { bytesRx, packetsRx, packetsLost };
+        if (!prev) return;
+        const dBytes = Math.max(0, bytesRx - prev.bytesRx);
+        const dRx = Math.max(0, packetsRx - prev.packetsRx);
+        const dLost = Math.max(0, packetsLost - prev.packetsLost);
+        const totalPkts = dRx + dLost;
+        const lossRatio = totalPkts > 10 ? (dLost / totalPkts) : 0;
+
+        if (dBytes === 0) {
+          this.stalledMediaCount += 1;
+        } else {
+          this.stalledMediaCount = 0;
+        }
+
+        const isWeak = rtt > 0.65 || lossRatio > 0.08;
+        const nextLocal = isWeak ? 'weak' : 'good';
+        if (nextLocal !== this.localNetworkState) {
+          this.localNetworkState = nextLocal;
+          this.sendLocalNetworkState(nextLocal);
+        }
+        // If our own link is fine but inbound media has stalled >= 6s, hint peer reconnecting
+        if (!isWeak && this.stalledMediaCount >= 2 && this.peerNetworkState === 'good') {
+          this.peerNetworkState = 'weak';
+        } else if (this.stalledMediaCount === 0 && this.peerNetworkState === 'weak' && !this.peerNetworkResetTimer) {
+          this.peerNetworkState = 'good';
+        }
+      } catch (e) { /* stats optional */ }
     },
     async retryConnection() {
       if (!this.activeUuid || this.isEnded) return;
@@ -1857,6 +2081,21 @@ export default {
         } else {
           this.iceQueue.push(cand);
         }
+      } else if (sig.signal_type === 'network_state') {
+        const st = String(sig.payload?.state || 'good');
+        if (['good', 'weak', 'reconnecting', 'offline'].includes(st)) {
+          this.peerNetworkState = st;
+          if (this.peerNetworkResetTimer) {
+            clearTimeout(this.peerNetworkResetTimer);
+            this.peerNetworkResetTimer = null;
+          }
+          if (st !== 'good') {
+            this.peerNetworkResetTimer = setTimeout(() => {
+              this.peerNetworkResetTimer = null;
+              if (this.peerNetworkState === st) this.peerNetworkState = 'good';
+            }, 12000);
+          }
+        }
       }
     },
     async flushIceQueue() {
@@ -2389,6 +2628,11 @@ export default {
       this.iceRestartAttempts = 0;
       this.lastIceRestartAt = 0;
       this.reconnecting = false;
+      this.localNetworkState = 'good';
+      this.peerNetworkState = 'good';
+      this.lastSentNetworkState = 'good';
+      this.lastNetworkSignalSentAt = 0;
+      this.stopNetworkMonitor();
       this.releaseWakeLock();
       this.mediaTick += 1;
     },

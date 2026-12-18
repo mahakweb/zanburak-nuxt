@@ -299,11 +299,19 @@ export default {
       if (!mediaUrl && uploading) mediaUrl = local || null;
       if (!mediaUrl && this.isMine && !encrypted) mediaUrl = remote || local || meta.url || null;
 
-      // Prefer hydrated blob thumb; never paint raw /messenger/media ciphertext in <img>.
+      // Prefer full downloaded photo once ready; otherwise use hydrated blob thumb.
       let displayThumb = null;
       if (!placeholder && !this.thumbBroken[id]) {
         const hydrated = this.thumbSrc[id] || null;
-        if (hydrated) {
+        if (type === 'photo' && downloaded) {
+          if (local && String(local).startsWith('blob:')) {
+            displayThumb = local;
+          } else if (mediaUrl && !requiresBlobPlayback(mediaUrl, m)) {
+            displayThumb = mediaUrl;
+          } else if (hydrated) {
+            displayThumb = hydrated;
+          }
+        } else if (hydrated) {
           displayThumb = hydrated;
         } else if (type === 'photo') {
           if (local && String(local).startsWith('blob:')) {
@@ -517,7 +525,12 @@ export default {
         if (!src) throw new Error('download empty');
         this.localSrc = { ...this.localSrc, [id]: src };
         this.ready = { ...this.ready, [id]: true };
-        if (!this.thumbSrc[id]) {
+        if (this.thumbBroken[id]) {
+          const tb = { ...this.thumbBroken };
+          delete tb[id];
+          this.thumbBroken = tb;
+        }
+        if (message.type === 'photo' || !this.thumbSrc[id]) {
           this.thumbSrc = { ...this.thumbSrc, [id]: src };
         }
         if (message.type === 'video' && !this.posters[id]) {
@@ -553,7 +566,6 @@ export default {
       if (url) cancelMediaDownload(url, { persist: true });
     },
     onCellClick(cell) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (cell.placeholder || cell.message?.meta?._album_placeholder) return;
       if (cell.overflow) {
         // Open lightbox starting at the first hidden item (Telegram "+N").

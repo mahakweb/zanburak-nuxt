@@ -7,6 +7,10 @@
       selectionMode ? 'cursor-pointer' : '',
     ]"
     @click="onRootClick"
+    @touchstart.passive="onTouchStart"
+    @touchmove.passive="onTouchMove"
+    @touchend="onTouchEnd"
+    @touchcancel="clearLp"
   >
     <div
       v-show="selectionMode && selected"
@@ -58,10 +62,6 @@
           bubbleShape,
         ]"
         @contextmenu.prevent="onContext"
-        @touchstart.passive="onTouchStart"
-        @touchmove.passive="onTouchMove"
-        @touchend="onTouchEnd"
-        @touchcancel="clearLp"
       >
         <span
           v-if="hasTail"
@@ -108,7 +108,7 @@
         </div>
 
         <div :class="['msg-body-stack', 'msg-media-frame', hasCaption ? 'has-caption' : '']">
-          <div class="msg-media-clip msg-media-stage relative overflow-hidden" :style="{ borderRadius: '12px' }">
+          <div class="msg-media-clip msg-media-stage relative overflow-hidden" :style="mediaClipStyle">
             <MediaAlbumCard
               :messages="orderedMessages"
               :is-mine="isMine"
@@ -375,6 +375,23 @@ export default {
       if (g === 'last') return 'rounded-s-md rounded-es-none rounded-e-2xl';
       return 'rounded-2xl rounded-es-none';
     },
+    mediaClipStyle() {
+      const r = 'max(2px, calc(var(--msg-bubble-radius, 16px) - 2px))';
+      const hasHeaderAbove = Boolean(
+        this.forwardedFromName || this.senderLabel
+      );
+      const topR = hasHeaderAbove ? '6px' : r;
+      const botBase = this.hasCaption ? '6px' : r;
+      const tailCorner = this.hasTail && !this.hasCaption;
+      const botStart = tailCorner && !this.isMine ? '3px' : botBase;
+      const botEnd = tailCorner && this.isMine ? '3px' : botBase;
+      return {
+        borderStartStartRadius: topR,
+        borderStartEndRadius: topR,
+        borderEndStartRadius: botStart,
+        borderEndEndRadius: botEnd,
+      };
+    },
   },
   beforeUnmount() {
     this.clearLp();
@@ -628,5 +645,9 @@ export default {
 [dir="rtl"] .msg-row-body.is-selecting.is-mine,
 [dir="ltr"] .msg-row-body.is-selecting:not(.is-mine) {
   transform: none;
+}
+.msg-row-body.is-selecting,
+.msg-row-body.is-selecting :deep(*) {
+  pointer-events: none !important;
 }
 </style>

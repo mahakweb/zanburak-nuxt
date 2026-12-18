@@ -772,6 +772,54 @@ export const SOLAR_CHAT_ICONS = {
       }
     }
   ],
+  "block": [
+    {
+      "tag": "circle",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "cx": "12",
+        "cy": "12",
+        "r": "10"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M5 5L19 19"
+      }
+    }
+  ],
+  "userPlus": [
+    {
+      "tag": "circle",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "cx": "10",
+        "cy": "6",
+        "r": "4"
+      }
+    },
+    {
+      "tag": "path",
+      "attrs": {
+        "fill": "none",
+        "stroke": "currentColor",
+        "stroke-linecap": "round",
+        "stroke-width": "1.5",
+        "d": "M18 9V15M15 12H21M16.5 19.5C15.1 17.6 12.7 16.5 10 16.5C5.85 16.5 2.5 18.5 2.5 21"
+      }
+    }
+  ],
   "back": [
     {
       "tag": "path",
@@ -3479,6 +3527,97 @@ SOLAR_CHAT_ICONS.user = [
 SOLAR_CHAT_ICONS.endCallBold = SOLAR_CHAT_ICONS.phoneHangup;
 SOLAR_CHAT_ICONS.micBold = SOLAR_CHAT_ICONS.mic;
 SOLAR_CHAT_ICONS.videoBold = SOLAR_CHAT_ICONS.video;
+SOLAR_CHAT_ICONS.quote = [
+  {
+    tag: 'path',
+    attrs: {
+      fill: 'currentColor',
+      d: 'M10.2 7.5C10.2 6.12 9.08 5 7.7 5C5.66 5 4 6.66 4 8.7V15C4 16.66 5.34 18 7 18H9C10.1 18 11 17.1 11 16V13C11 11.9 10.1 11 9 11H6.6V8.7C6.6 8.04 7.14 7.5 7.8 7.5H10.2ZM20.2 7.5C20.2 6.12 19.08 5 17.7 5C15.66 5 14 6.66 14 8.7V15C14 16.66 15.34 18 17 18H19C20.1 18 21 17.1 21 16V13C21 11.9 20.1 11 19 11H16.6V8.7C16.6 8.04 17.14 7.5 17.8 7.5H20.2Z',
+    },
+  },
+];
+SOLAR_CHAT_ICONS.code = [
+  {
+    tag: 'path',
+    attrs: {
+      stroke: 'currentColor',
+      'stroke-width': '1.9',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      d: 'M8 8L3.5 12L8 16M16 8L20.5 12L16 16M13.5 6L10.5 18',
+    },
+  },
+];
+SOLAR_CHAT_ICONS.paste = [
+  {
+    tag: 'path',
+    attrs: {
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      d: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2',
+    },
+  },
+];
+SOLAR_CHAT_ICONS.bolt = [
+  {
+    tag: 'path',
+    attrs: {
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-linecap': 'round',
+      'stroke-width': '1.5',
+      d: 'M8.73167 5.77133L5.66953 9.91436C4.3848 11.6526 3.74244 12.5217 4.09639 13.205C4.10225 13.2164 4.10829 13.2276 4.1145 13.2387C4.48945 13.9117 5.59888 13.9117 7.81775 13.9117C9.05079 13.9117 9.6673 13.9117 10.054 14.2754L10.074 14.2946C10.4526 14.6662 10.4526 15.2585 10.4526 16.4433L10.4525 16.7528C10.4525 20.0375 10.4525 21.6798 11.3758 21.9628C12.2992 22.2458 13.2889 20.9067 15.2683 18.2287L18.3304 14.0857C19.6152 12.3475 20.2576 11.4784 19.9036 10.795C19.8977 10.7837 19.8917 10.7724 19.8855 10.7613C19.5106 10.0884 18.4011 10.0884 16.1822 10.0884C14.9492 10.0884 14.3327 10.0884 13.946 9.72466L13.926 9.70541C13.5474 9.33386 13.5474 8.74151 13.5474 7.55682V7.24712C13.5474 3.96249 13.5474 2.32018 12.6241 2.03721C11.7007 1.75425 10.711 3.09327 8.73167 5.77133Z',
+    },
+  },
+];
+SOLAR_CHAT_ICONS.cameraSwitch = [
+  {
+    tag: 'path',
+    attrs: {
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      d: 'M4.8 6.0A8.8 8.8 0 0 1 19.2 6.0M17.0 6.3L19.4 6.2L19.0 3.8',
+    },
+  },
+  {
+    tag: 'path',
+    attrs: {
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      d: 'M19.2 18.0A8.8 8.8 0 0 1 4.8 18.0M7.0 17.7L4.6 17.8L5.0 20.2',
+    },
+  },
+  {
+    tag: 'path',
+    attrs: {
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      d: 'M8.2 8.8H9.1L10.0 7.4H14.0L14.9 8.8H15.8C17.4 8.8 18.6 10.0 18.6 11.6V13.8C18.6 15.4 17.4 16.6 15.8 16.6H8.2C6.6 16.6 5.4 15.4 5.4 13.8V11.6C5.4 10.0 6.6 8.8 8.2 8.8Z',
+    },
+  },
+  {
+    tag: 'circle',
+    attrs: {
+      cx: '12',
+      cy: '12.5',
+      r: '2',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+    },
+  },
+];
 
 export function solarChatIconElements(name) {
   return SOLAR_CHAT_ICONS[name] || [];

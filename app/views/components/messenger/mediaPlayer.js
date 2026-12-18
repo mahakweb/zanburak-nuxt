@@ -2,6 +2,7 @@
  * Shared single-track audio player for messenger voice / music.
  * Only one clip plays at a time; UI components subscribe for mini-player state.
  */
+import { getCachedBlobUrl } from './mediaCache';
 
 const listeners = new Set();
 let audioEl = null;
@@ -384,31 +385,216 @@ export function isTrackActive(messageId) {
   return state.active && String(state.messageId) === String(messageId);
 }
 
-/** Build Telegram-like waveform peaks (0..1) from an ArrayBuffer / fetchable URL. */
-export async function analyzeWaveform(src, bars = 42) {
-  if (!src || (typeof AudioContext === 'undefined' && typeof webkitAudioContext === 'undefined')) {
-    return fakePeaks(bars, src);
+const MEMORY_PEAKS_CACHE = new Map();
+const INFLIGHT_PEAKS = new Map();
+const STORAGE_PEAKS_KEY = 'zb_msg_voice_peaks_v1';
+const MAX_STORED_PEAKS = 300;
+const PEAKS_TTL_MS = 14 * 24 * 3600_000;
+let peaksStoreCache = null;
+let sharedWaveformCtx = null;
+
+function getWaveformStorage() {
+  if (typeof localStorage !== 'undefined') return localStorage;
+  if (typeof sessionStorage !== 'undefined') return sessionStorage;
+  return null;
+}
+
+function loadStoredPeaks() {
+  if (peaksStoreCache) return peaksStoreCache;
+  const store = getWaveformStorage();
+  if (!store) {
+    peaksStoreCache = {};
+    return peaksStoreCache;
   }
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new Ctx();
-    const res = await fetch(src);
-    const buf = await res.arrayBuffer();
-    const decoded = await ctx.decodeAudioData(buf.slice(0));
-    const channel = decoded.getChannelData(0);
-    const block = Math.floor(channel.length / bars) || 1;
-    const peaks = [];
-    for (let i = 0; i < bars; i += 1) {
-      let sum = 0;
-      const start = i * block;
-      for (let j = 0; j < block; j += 1) sum += Math.abs(channel[start + j] || 0);
-      peaks.push(sum / block);
+    const raw = store.getItem(STORAGE_PEAKS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const now = Date.now();
+    const clean = {};
+    if (parsed && typeof parsed === 'object') {
+      for (const [k, v] of Object.entries(parsed)) {
+        if (v && Array.isArray(v.peaks) && v.peaks.length && (now - Number(v.at || 0)) < PEAKS_TTL_MS) {
+          clean[k] = v;
+          MEMORY_PEAKS_CACHE.set(k, v.peaks);
+        }
+      }
     }
-    const max = Math.max(...peaks, 0.0001);
-    try { ctx.close(); } catch (e) { /* noop */ }
-    return peaks.map((p) => Math.max(0.12, Math.min(1, p / max)));
+    peaksStoreCache = clean;
+    return peaksStoreCache;
   } catch (e) {
-    return fakePeaks(bars, src);
+    peaksStoreCache = {};
+    return peaksStoreCache;
+  }
+}
+
+function saveStoredPeaks(fullKey, peaks) {
+  const store = getWaveformStorage();
+  if (!store) return;
+  try {
+    const map = loadStoredPeaks();
+    if (Object.prototype.hasOwnProperty.call(map, fullKey)) {
+      delete map[fullKey];
+    }
+    const keys = Object.keys(map);
+    while (keys.length >= MAX_STORED_PEAKS) {
+      const oldest = keys.shift();
+      if (oldest) delete map[oldest];
+    }
+    map[fullKey] = { peaks, at: Date.now() };
+    store.setItem(STORAGE_PEAKS_KEY, JSON.stringify(map));
+  } catch (e) { /* quota */ }
+}
+
+function makePeaksFullKey(cacheKey, bars) {
+  const raw = String(cacheKey || '').trim();
+  if (!raw) return '';
+  return `${bars}::${raw}`;
+}
+
+export function getCachedWaveformPeaks(cacheKey, bars = 48) {
+  const fullKey = makePeaksFullKey(cacheKey, bars);
+  if (!fullKey) return null;
+  if (MEMORY_PEAKS_CACHE.has(fullKey)) {
+    return MEMORY_PEAKS_CACHE.get(fullKey) || null;
+  }
+  const stored = loadStoredPeaks()[fullKey];
+  if (stored && Array.isArray(stored.peaks) && stored.peaks.length && (Date.now() - Number(stored.at || 0)) < PEAKS_TTL_MS) {
+    MEMORY_PEAKS_CACHE.set(fullKey, stored.peaks);
+    return stored.peaks;
+  }
+  return null;
+}
+
+export function seedWaveformPeaks(cacheKey, peaks, bars = 48) {
+  const fullKey = makePeaksFullKey(cacheKey, bars);
+  if (!fullKey || !Array.isArray(peaks) || !peaks.length) return;
+  const compact = peaks.map((p) => Math.round(Math.max(0.12, Math.min(1, Number(p) || 0.12)) * 100) / 100);
+  MEMORY_PEAKS_CACHE.set(fullKey, compact);
+  saveStoredPeaks(fullKey, compact);
+}
+
+function getWaveformAudioContext() {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!sharedWaveformCtx || sharedWaveformCtx.state === 'closed') {
+    sharedWaveformCtx = new Ctx();
+  }
+  return sharedWaveformCtx;
+}
+
+/** Build Telegram-like waveform peaks (0..1) from an ArrayBuffer / fetchable URL. */
+export async function analyzeWaveform(src, bars = 42, { cacheKey = '' } = {}) {
+  const stableKey = String(cacheKey || (src && !String(src).startsWith('blob:') ? src : '')).trim();
+  if (stableKey) {
+    const cached = getCachedWaveformPeaks(stableKey, bars);
+    if (cached) return cached;
+  }
+  if (!src || (typeof AudioContext === 'undefined' && typeof webkitAudioContext === 'undefined')) {
+    return fakePeaks(bars, stableKey || src);
+  }
+  const flightKey = makePeaksFullKey(stableKey || src, bars);
+  if (flightKey && INFLIGHT_PEAKS.has(flightKey)) {
+    return INFLIGHT_PEAKS.get(flightKey);
+  }
+
+  const task = (async () => {
+    try {
+      const ctx = getWaveformAudioContext();
+      if (!ctx) return fakePeaks(bars, stableKey || src);
+      const res = await fetch(src);
+      const buf = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(buf.slice(0));
+      const channel = decoded.getChannelData(0);
+      const block = Math.floor(channel.length / bars) || 1;
+      const peaks = [];
+      for (let i = 0; i < bars; i += 1) {
+        let sum = 0;
+        const start = i * block;
+        for (let j = 0; j < block; j += 1) sum += Math.abs(channel[start + j] || 0);
+        peaks.push(sum / block);
+      }
+      const max = Math.max(...peaks, 0.0001);
+      const normalized = peaks.map((p) => Math.max(0.12, Math.min(1, p / max)));
+      if (stableKey) {
+        seedWaveformPeaks(stableKey, normalized, bars);
+      }
+      return normalized;
+    } catch (e) {
+      return fakePeaks(bars, stableKey || src);
+    } finally {
+      if (flightKey) INFLIGHT_PEAKS.delete(flightKey);
+    }
+  })();
+
+  if (flightKey) INFLIGHT_PEAKS.set(flightKey, task);
+  return task;
+}
+
+const WAVEFORM_PRELOAD_QUEUE = [];
+const WAVEFORM_PRELOAD_SET = new Set();
+let waveformWorkersRunning = 0;
+const WAVEFORM_PRELOAD_CONCURRENCY = 2;
+
+function pumpWaveformPreloadQueue() {
+  while (waveformWorkersRunning < WAVEFORM_PRELOAD_CONCURRENCY && WAVEFORM_PRELOAD_QUEUE.length > 0) {
+    waveformWorkersRunning += 1;
+    (async () => {
+      try {
+        while (WAVEFORM_PRELOAD_QUEUE.length > 0) {
+          const item = WAVEFORM_PRELOAD_QUEUE.shift();
+          if (!item) continue;
+          WAVEFORM_PRELOAD_SET.delete(item.key);
+          if (getCachedWaveformPeaks(item.cacheKey, item.bars)) continue;
+          let src = item.localBlobUrl || '';
+          if (!src && item.url) {
+            try {
+              src = (await getCachedBlobUrl(item.url, item.message)) || '';
+            } catch (e) { src = ''; }
+          }
+          if (!src) continue;
+          await analyzeWaveform(src, item.bars, { cacheKey: item.cacheKey });
+        }
+      } finally {
+        waveformWorkersRunning = Math.max(0, waveformWorkersRunning - 1);
+        if (WAVEFORM_PRELOAD_QUEUE.length > 0 && waveformWorkersRunning < WAVEFORM_PRELOAD_CONCURRENCY) {
+          pumpWaveformPreloadQueue();
+        }
+      }
+    })();
+  }
+}
+
+/**
+ * Pre-decode waveform peaks for already-cached voice/audio messages in background
+ * so opening a chat renders real waveforms immediately on frame 1.
+ */
+export function preloadVoiceWaveforms(messages, { bars = 48, priority = false, max = 20 } = {}) {
+  if (typeof window === 'undefined' || !Array.isArray(messages) || !messages.length) return;
+  let added = 0;
+  for (let i = messages.length - 1; i >= 0 && added < max; i -= 1) {
+    const m = messages[i];
+    if (!m || (m.type !== 'voice' && m.type !== 'audio')) continue;
+    const url = String(m.meta?.url || m.meta?.media_url || '').trim();
+    const localUrl = String(m.meta?.local_url || '').trim();
+    const cacheKey = url || localUrl || (m.id ? `msg:${m.id}` : '');
+    if (!cacheKey) continue;
+    if (getCachedWaveformPeaks(cacheKey, bars)) continue;
+    const fullKey = makePeaksFullKey(cacheKey, bars);
+    if (!fullKey || INFLIGHT_PEAKS.has(fullKey) || WAVEFORM_PRELOAD_SET.has(fullKey)) continue;
+    const localBlobUrl = localUrl.startsWith('blob:') ? localUrl : '';
+    if (!localBlobUrl && !url) continue;
+    WAVEFORM_PRELOAD_SET.add(fullKey);
+    const job = { key: fullKey, cacheKey, url, localBlobUrl, message: m, bars };
+    if (priority) {
+      WAVEFORM_PRELOAD_QUEUE.unshift(job);
+    } else {
+      WAVEFORM_PRELOAD_QUEUE.push(job);
+    }
+    added += 1;
+  }
+  if (WAVEFORM_PRELOAD_QUEUE.length > 0) {
+    pumpWaveformPreloadQueue();
   }
 }
 

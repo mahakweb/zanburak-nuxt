@@ -33,7 +33,9 @@
         class="media-menu-btn"
         data-media-interactive
         :aria-label="$t('messenger.more')"
-        @click.stop="onOpenMenu"
+        @pointerdown.stop.prevent
+        @touchstart.stop
+        @click.stop.prevent="onOpenMenu"
       >
         <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="12" cy="5" r="1.75" />
@@ -221,7 +223,9 @@
         class="media-menu-btn"
         data-media-interactive
         :aria-label="$t('messenger.more')"
-        @click.stop="onOpenMenu"
+        @pointerdown.stop.prevent
+        @touchstart.stop
+        @click.stop.prevent="onOpenMenu"
       >
         <SolarIcon name="moreDotsVertical" class="w-[18px] h-[18px]" />
       </button>
@@ -246,6 +250,8 @@
         }"
         data-media-interactive
         :aria-label="isUploading ? `${uploadPercent}%` : (loadFailed ? $t('messenger.mediaDownloadFailed') : (downloaded ? (isThisPlaying ? 'pause' : 'play') : $t('messenger.download')))"
+        @pointerdown.prevent
+        @mousedown.prevent
         @click.stop.prevent="onVoicePrimary"
       >
         <span v-if="isThisPlaying" class="vplay-waves" :style="voicePlayPulseStyle" aria-hidden="true">
@@ -378,7 +384,9 @@
             class="music-menu-btn"
             data-media-interactive
             :aria-label="$t('messenger.more')"
-            @click.stop="onOpenMenu"
+            @pointerdown.stop.prevent
+            @touchstart.stop
+            @click.stop.prevent="onOpenMenu"
           >
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <circle cx="12" cy="5" r="1.7" />
@@ -466,6 +474,8 @@ import { shapeUiDigits } from './appearance';
 import { formatMessageBody } from './messageFormat';
 import {
   analyzeWaveform,
+  getCachedWaveformPeaks,
+  getMediaPlayerState,
   isTrackActive,
   playMediaTrack,
   seekMediaPlayerRatio,
@@ -522,7 +532,16 @@ export default {
       srcBroken: false,
       videoPosterBroken: false,
       videoBubblePlaying: false,
-      peaks: Array.from({ length: 48 }, (_, i) => 0.2 + ((i * 17) % 11) / 14),
+      peaks: (() => {
+        const t = this.message?.type || this.typeOverride || 'file';
+        if (t === 'voice' || t === 'audio') {
+          const m = this.message?.meta || {};
+          const key = m.url || m.media_url || m.local_url || (this.message?.id ? `msg:${this.message.id}` : '');
+          const cached = key ? getCachedWaveformPeaks(key, 48) : null;
+          if (cached) return cached;
+        }
+        return Array.from({ length: 48 }, (_, i) => 0.2 + ((i * 17) % 11) / 14);
+      })(),
       playerPlaying: false,
       playerBuffering: false,
       playerCurrent: 0,
@@ -1193,7 +1212,13 @@ export default {
     async loadPeaks(src) {
       if ((this.type !== 'voice' && this.type !== 'audio') || !src) return;
       const bars = 48;
-      const peaks = await analyzeWaveform(src, bars);
+      const cacheKey = this.remoteUrl || this.localUrl || (this.message?.id ? `msg:${this.message.id}` : '');
+      const cached = cacheKey ? getCachedWaveformPeaks(cacheKey, bars) : null;
+      if (cached?.length) {
+        this.peaks = cached;
+        return;
+      }
+      const peaks = await analyzeWaveform(src, bars, { cacheKey });
       if (peaks?.length) this.peaks = peaks;
     },
     async onDownload() {
@@ -1329,7 +1354,9 @@ export default {
           this.downloading = false;
           this.loadPeaks(this.playSrc);
           this.ensureCover(this.playSrc);
-          this.startPlayback();
+          if (this.type === 'voice' && !this.isAnotherTrackPlaying()) {
+            this.startPlayback();
+          }
         }
       }).catch((e) => {
         if (gen !== this.downloadGeneration) return;
@@ -1339,12 +1366,10 @@ export default {
       });
     },
     onOpenMenu(event) {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (!this.showMenuBtn || this.isUploading) return;
       this.$emit('open-menu', { event, message: this.message });
     },
     onVisualClick() {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.isUploading) {
         this.onCancelUpload();
         return;
@@ -1375,7 +1400,6 @@ export default {
       });
     },
     async onVoicePrimary() {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.isUploading) {
         this.onCancelUpload();
         return;
@@ -1391,9 +1415,9 @@ export default {
         return;
       }
       if (!this.downloaded) {
-        const shouldAutoPlay = this.type === 'voice';
+        const shouldAutoPlay = this.type === 'voice' && !this.isAnotherTrackPlaying();
         await this.onDownload();
-        if (shouldAutoPlay && this.downloaded && this.playSrc) {
+        if (shouldAutoPlay && this.downloaded && this.playSrc && !this.isAnotherTrackPlaying()) {
           this.startPlayback();
         }
         return;
@@ -1403,6 +1427,10 @@ export default {
         return;
       }
       this.startPlayback();
+    },
+    isAnotherTrackPlaying() {
+      const ps = getMediaPlayerState();
+      return !!(ps?.active && ps?.playing && String(ps.messageId) !== String(this.message?.id));
     },
     startPlayback() {
       const src = this.playSrc || this.remoteUrl;

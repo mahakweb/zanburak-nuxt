@@ -82,6 +82,14 @@ export async function markUnread(conversationId) {
   return r.data;
 }
 
+export async function bulkConversationAction(conversationIds, action) {
+  const r = await axiosInstance.post('/messenger/conversations/bulk-action', {
+    conversation_ids: conversationIds,
+    action,
+  });
+  return r.data;
+}
+
 // -------------------------------------------------------------------------
 // Messages
 // -------------------------------------------------------------------------
@@ -1375,6 +1383,7 @@ export default {
   pinConversation,
   markRead,
   markUnread,
+  bulkConversationAction,
   getSharedMedia,
   sendMessage,
   forwardMessages,

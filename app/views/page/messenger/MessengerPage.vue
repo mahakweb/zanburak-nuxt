@@ -50,6 +50,7 @@
             :conv-loading-more="conversationsLoadingMore"
             :compact="isSidebarCompact"
             @select="onSelectConversation"
+            @preview-chat="openChatPreview"
             @open-join-preview="onOpenJoinPreviewFromMenu"
             @load-more-conversations="loadMoreConversations"
             @start-chat="onStartChat"
@@ -338,6 +339,114 @@
       @preview-chat="previewChatFromJoinSheet"
     />
 
+    <!-- Telegram-style Chat Peek Preview (long-press avatar in chat list) -->
+    <teleport to="body">
+      <transition name="chat-peek-pop">
+        <div
+          v-if="!appLocked && chatPreview.open && chatPreviewConversation"
+          class="chat-peek-backdrop fixed inset-0 z-[2000000180] flex flex-col items-center justify-center px-4 py-4 sm:px-6 sm:py-6 select-none"
+          :style="fontStyle"
+          role="dialog"
+          aria-modal="true"
+          @click.self="closeChatPreview"
+        >
+          <div class="w-full max-w-[380px] sm:max-w-[420px] mx-auto flex flex-col items-start" @click.self="closeChatPreview">
+            <div
+              class="messenger-shell chat-peek-card relative w-full h-[60vh] min-h-[320px] max-h-[580px] rounded-2xl overflow-hidden shadow-2xl border-0 flex flex-col"
+              @click.stop
+            >
+            <!-- Wallpaper layers for the previewed chat -->
+            <div class="messenger-bg-fixed" :style="chatPreviewStyle">
+              <div class="messenger-wallpaper-image-clip">
+                <div class="messenger-wallpaper-image" :style="chatPreviewImageStyle" />
+              </div>
+              <div class="messenger-wallpaper-dim" :style="chatPreviewDimStyle" />
+              <div class="messenger-wallpaper-pattern" :style="chatPreviewPatternStyle" />
+              <div
+                class="messenger-wallpaper-glow"
+                :class="{ 'is-neon': chatPreviewWallpaper?.type === 'neon' }"
+                :style="chatPreviewGlowStyle"
+              />
+            </div>
+
+            <ChatArea
+              class="relative z-[1] flex-1 min-h-0"
+              :preview-mode="true"
+              :conversation="chatPreviewConversation"
+              :messages="chatPreviewMessages"
+              :me-id="meId"
+              :me-user="userInfo"
+              :has-more="chatPreviewHasMore"
+              :messages-loading="chatPreview.loading"
+              :connected="connected"
+              :connection-state="connectionState"
+              :connection-display-status="connectionDisplayStatus"
+              :network-online="networkOnline"
+              @load-more="loadMoreChatPreview"
+              @open-preview-chat="openChatFromPreview"
+              @jump-to-message="openChatFromPreview"
+            />
+          </div>
+
+            <div
+              class="tg-menu tg-menu--context chat-peek-menu mt-3 select-none"
+              @click.stop
+            >
+            <button
+              v-if="!chatPreviewIsSaved"
+              type="button"
+              class="tg-menu-item"
+              @click="chatPreviewToggleRead"
+            >
+              <span class="tg-menu-item-glyph" aria-hidden="true">
+                <SolarIcon :name="chatPreviewHasUnread ? 'checkBold' : 'chatPlus'" class="tg-menu-item-icon" />
+              </span>
+              <span class="tg-menu-item-label">
+                {{ chatPreviewHasUnread ? $t('messenger.markAsRead') : $t('messenger.markAsUnread') }}
+              </span>
+            </button>
+            <button
+              v-if="!chatPreviewIsSaved"
+              type="button"
+              class="tg-menu-item"
+              @click="chatPreviewTogglePin"
+            >
+              <span class="tg-menu-item-glyph" aria-hidden="true">
+                <SolarIcon :name="chatPreviewIsPinned ? 'unpin' : 'pin'" class="tg-menu-item-icon" />
+              </span>
+              <span class="tg-menu-item-label">
+                {{ chatPreviewIsPinned ? $t('messenger.unpin') : $t('messenger.pin') }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="tg-menu-item"
+              @click="chatPreviewToggleMute"
+            >
+              <span class="tg-menu-item-glyph" aria-hidden="true">
+                <SolarIcon :name="chatPreviewIsMuted ? 'bell' : 'bellOff'" class="tg-menu-item-icon" />
+              </span>
+              <span class="tg-menu-item-label">
+                {{ chatPreviewIsMuted ? $t('messenger.unmute') : $t('messenger.mute') }}
+              </span>
+            </button>
+            <div class="tg-menu-divider" />
+            <button
+              type="button"
+              class="tg-menu-item is-danger"
+              @click="chatPreviewDelete"
+            >
+              <span class="tg-menu-item-glyph" aria-hidden="true">
+                <SolarIcon name="trash" class="tg-menu-item-icon" />
+              </span>
+              <span class="tg-menu-item-label">{{ $t('messenger.delete') }}</span>
+            </button>
+          </div>
+          </div>
+        </div>
+      </transition>
+    </teleport>
+
     <CallOverlay ref="callOverlay" />
 
     <!-- Glass notice when browser blocks closing standalone tab on exit confirm -->
@@ -361,6 +470,44 @@
             <SolarIcon name="close" class="w-4 h-4" />
           </button>
         </div>
+      </div>
+    </transition>
+
+    <!-- Telegram-style 5s Undo Snackbar for chat delete -->
+    <transition name="fwd-glass-toast">
+      <div
+        v-if="!appLocked && deleteUndo.visible"
+        class="fwd-glass-toast delete-undo-toast"
+        role="status"
+        @pointerdown.stop
+        @click.stop
+      >
+        <span class="delete-undo-ring" aria-hidden="true">
+          <svg viewBox="0 0 28 28" class="w-[26px] h-[26px] -rotate-90">
+            <circle cx="14" cy="14" r="11" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="2.4" />
+            <circle
+              cx="14"
+              cy="14"
+              r="11"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              :stroke-dasharray="69.115"
+              :stroke-dashoffset="69.115 * (1 - (deleteUndo.secondsLeft / 5))"
+              class="transition-[stroke-dashoffset] duration-700 ease-linear"
+            />
+          </svg>
+          <span class="delete-undo-num">{{ deleteUndo.secondsLeft }}</span>
+        </span>
+        <span class="fwd-glass-toast__text">{{ deleteUndoText }}</span>
+        <button
+          type="button"
+          class="delete-undo-btn"
+          @click.stop="undoDeleteConversations"
+        >
+          {{ $t('messenger.undo') || 'بازگردانی' }}
+        </button>
       </div>
     </transition>
 
@@ -422,7 +569,7 @@ import { stopMediaPlayer } from '@/views/components/messenger/mediaPlayer';
 import E2eRecoveryDialog from '@/views/components/messenger/E2eRecoveryDialog.vue';
 import {
   getUserProfile, presenceOfflineBeacon, leaveCommunity,
-  previewJoin, joinByInvite, joinByUsername, joinConversation, getConversation, lookupContact,
+  previewJoin, joinByInvite, joinByUsername, joinConversation, getConversation, lookupContact, searchUsers,
 } from '@/services/messenger';
 import { formatTypingStatus } from '@/views/components/messenger/typingHelpers';
 import { peerDisplayName, conversationPartner, conversationIdentityReady } from '@/utils/messengerPeerName';
@@ -443,6 +590,8 @@ import {
   closeTopOverlay,
   getTopOverlay,
   openAfterPointerSettled,
+  registerOverlay,
+  OVERLAY_PRIORITY,
 } from '@/views/components/messenger/interactionManagers';
 
 const PANEL_WIDTHS_KEY = 'messenger_panel_widths';
@@ -519,6 +668,10 @@ export default {
       forwardToast: { visible: false, text: '', seconds: 5 },
       forwardToastTimer: null,
       forwardToastTick: null,
+      deleteUndo: { visible: false, ids: [], snapshots: [], secondsLeft: 5, previousActiveId: null },
+      deleteUndoTimer: null,
+      deleteUndoInterval: null,
+      chatPreview: { open: false, conversation: null, loading: false },
       /** Skip route→select while we are the ones writing the URL. */
       syncingChatUrl: false,
       /**
@@ -576,6 +729,70 @@ export default {
         return this.wallpaperLiveDraft;
       }
       return this.effectiveWallpaper;
+    },
+    chatPreviewConversation() {
+      const c = this.chatPreview?.conversation;
+      if (!c) return null;
+      const live = (this.conversations || []).find((row) => Number(row.id) === Number(c.id));
+      return live || c;
+    },
+    chatPreviewMessages() {
+      const cid = this.chatPreviewConversation?.id;
+      if (!cid) return [];
+      return this.messengerStore?.messages?.[cid] || this.messengerStore?.messages?.[String(cid)] || [];
+    },
+    chatPreviewHasMore() {
+      const cid = this.chatPreviewConversation?.id;
+      if (!cid) return false;
+      const meta = this.messagesMeta?.[cid] || this.messagesMeta?.[String(cid)] || this.messagesMeta?.[Number(cid)] || null;
+      return !!meta?.hasMore;
+    },
+    chatPreviewWallpaper() {
+      const cid = this.chatPreviewConversation?.id;
+      if (cid != null && this.messengerStore?.conversationWallpapers) {
+        const key = String(cid);
+        if (Object.prototype.hasOwnProperty.call(this.messengerStore.conversationWallpapers, key)) {
+          const ov = this.messengerStore.conversationWallpapers[key];
+          if (ov) return ov;
+        }
+      }
+      return this.wallpaper;
+    },
+    chatPreviewStyle() {
+      void this.wallpaperAssetTick;
+      return buildWallpaperStyle(this.chatPreviewWallpaper);
+    },
+    chatPreviewImageStyle() {
+      void this.wallpaperAssetTick;
+      return buildWallpaperImageStyle(this.chatPreviewWallpaper, () => {
+        this.wallpaperAssetTick += 1;
+      });
+    },
+    chatPreviewDimStyle() {
+      void this.wallpaperAssetTick;
+      return buildWallpaperDimStyle(this.chatPreviewWallpaper);
+    },
+    chatPreviewPatternStyle() {
+      void this.wallpaperAssetTick;
+      return buildWallpaperPatternStyle(this.chatPreviewWallpaper);
+    },
+    chatPreviewGlowStyle() {
+      void this.wallpaperAssetTick;
+      return buildWallpaperGlowStyle(this.chatPreviewWallpaper);
+    },
+    chatPreviewIsSaved() {
+      const c = this.chatPreviewConversation;
+      return !!(c && (c.is_saved || c.type === 'saved'));
+    },
+    chatPreviewHasUnread() {
+      const c = this.chatPreviewConversation;
+      return !!(c && ((Number(c.unread_count) || 0) > 0 || c.pivot?.marked_unread));
+    },
+    chatPreviewIsMuted() {
+      return !!(this.chatPreviewConversation?.pivot?.muted_at);
+    },
+    chatPreviewIsPinned() {
+      return !!(this.chatPreviewConversation?.pivot?.pinned_at);
     },
     wallpaperStyle() {
       void this.wallpaperAssetTick;
@@ -635,17 +852,18 @@ export default {
       const refH = Math.max(winH, this.baseVpHeight || 0);
       const kh = Math.max(0, refH - vvH - vvTop);
       const lock = this.accessoryLock;
-      // Emoji dock lives INSIDE ChatArea. While it (or the keyboard-pending
-      // spacer) is active AND the OS soft keyboard is closed (kh < 80), keep
-      // full shell height so the dock occupies the same band cleanly.
-      // Whenever the OS soft keyboard IS open (kh >= 80, e.g. after screen unlock),
-      // always pin to visualViewport height so the input never hides behind it.
-      if (lock?.active && kh < 80 && typeof window !== 'undefined') {
+      // Emoji dock lives INSIDE ChatArea. While `mode === 'emoji'` (dock open,
+      // OS keyboard closed or closing), keep full un-shrunk `refH` so the dock
+      // occupies the exact same bottom band. During `mode === 'keyboard-pending'`,
+      // pin to `vvH` while ChatArea's spacer shrinks by `(emojiPanelHeight - liveKbHeight)`
+      // so `shellHeight - spacerHeight === refH - emojiPanelHeight` at every frame.
+      if (lock?.active && lock.mode === 'emoji' && typeof window !== 'undefined') {
         const lockTop = Number.isFinite(lock.offsetTop)
           ? Math.max(0, Math.round(lock.offsetTop))
           : Math.round(vvTop);
         const offsetTop = Math.min(lockTop, Math.round(vvTop) || lockTop);
-        const height = Math.max(0, Math.round(winH - offsetTop));
+        const fullH = Math.max(winH, refH);
+        const height = Math.max(0, Math.round(fullH - offsetTop));
         if (height > 0) {
           return {
             height: `${height}px`,
@@ -653,6 +871,13 @@ export default {
             bottom: 'auto',
           };
         }
+      }
+      if (lock?.active && lock.mode === 'keyboard-pending') {
+        return {
+          top: `${Math.max(0, Math.round(vvTop))}px`,
+          height: `${Math.max(120, Math.floor(vvH))}px`,
+          bottom: 'auto',
+        };
       }
       if (this.vvHeight == null && vv == null) return {};
       // Keyboard closed: pin to the layout viewport so a 1–2px visualViewport
@@ -672,6 +897,11 @@ export default {
         height: `${Math.max(120, Math.floor(vvH))}px`,
         bottom: 'auto',
       };
+    },
+    deleteUndoText() {
+      const n = this.deleteUndo?.ids?.length || 0;
+      if (n <= 1) return this.$t('messenger.chatDeleted');
+      return this.$t('messenger.chatsDeleted', { count: n });
     },
     meId() {
       const u = this.userInfo;
@@ -914,6 +1144,7 @@ export default {
     this.bindDesktopLayoutMq();
     document.documentElement.addEventListener('onChangeLanguage', this.syncFontsToDirection);
     document.documentElement.addEventListener('onChangeTheme', this.onThemeChanged);
+    window.addEventListener('messenger-appearance-change', this.onThemeChanged);
     if (this.$route?.query?.call_uuid) {
       this.launchCallFromNotification(
         String(this.$route.query.call_uuid),
@@ -949,6 +1180,7 @@ export default {
     }
     window.removeEventListener('keydown', this.onGlobalKeydown, true);
     document.documentElement.removeEventListener('onChangeTheme', this.onThemeChanged);
+    window.removeEventListener('messenger-appearance-change', this.onThemeChanged);
     document.documentElement.classList.remove('messenger-no-refresh');
     document.body.classList.remove('messenger-no-refresh');
     if (this._navHistory) {
@@ -959,6 +1191,11 @@ export default {
     document.documentElement.removeEventListener('onChangeLanguage', this.syncFontsToDirection);
     if (typeof this.unsubAppLock === 'function') this.unsubAppLock();
     this.restoreZoom();
+    this.commitPendingDeleteUndo();
+    if (this._unregisterChatPreviewOverlay) {
+      this._unregisterChatPreviewOverlay();
+      this._unregisterChatPreviewOverlay = null;
+    }
     this.messengerStore.stopStream();
   },
   methods: {
@@ -1167,7 +1404,7 @@ export default {
 
     focusActiveComposer() {
       this.$nextTick(() => {
-        this.$refs.chatArea?.focusInput?.(true);
+        this.$refs.chatArea?.focusInput?.(false);
       });
     },
 
@@ -2055,22 +2292,10 @@ export default {
         if (kind === 'clear') {
           await this.clearConversationAction(payload.id);
         } else if (kind === 'delete-conversation') {
-          await this.deleteConversationAction(payload.id);
-          this.groupInfoOpen = false;
-          this.profileOpen = false;
-          if (payload.id === this.activeConversationId) {
-            this.messengerStore.setActiveConversation(null);
-          }
+          this.startDeleteUndo([payload.id]);
         } else if (kind === 'delete-conversations') {
           const ids = Array.isArray(payload?.ids) ? payload.ids : [];
-          for (const cid of ids) {
-            await this.deleteConversationAction(cid);
-            if (Number(cid) === Number(this.activeConversationId)) {
-              this.groupInfoOpen = false;
-              this.profileOpen = false;
-              this.messengerStore.setActiveConversation(null);
-            }
-          }
+          this.startDeleteUndo(ids);
           this.$refs.sidebar?.clearConvSelection?.();
         } else if (kind === 'delete-contact') {
           await this.deleteContactAction(payload.contactId);
@@ -2127,38 +2352,96 @@ export default {
       await this.messengerStore.pinConversationAction(conversationId);
     },
 
-    async onBatchPin({ ids, pinned }) {
-      for (const cid of (ids || [])) {
-        await this.messengerStore.pinConversationAction(cid, !!pinned);
+    clearDeleteUndoTimers() {
+      if (this.deleteUndoTimer) {
+        clearTimeout(this.deleteUndoTimer);
+        this.deleteUndoTimer = null;
       }
+      if (this.deleteUndoInterval) {
+        clearInterval(this.deleteUndoInterval);
+        this.deleteUndoInterval = null;
+      }
+    },
+
+    startDeleteUndo(rawIds) {
+      const ids = Array.from(new Set((rawIds || []).map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0)));
+      if (!ids.length) return;
+      if (this.deleteUndo.visible) {
+        this.commitPendingDeleteUndo();
+      }
+      const previousActiveId = ids.some((cid) => Number(cid) === Number(this.activeConversationId))
+        ? this.activeConversationId
+        : null;
+      if (previousActiveId != null) {
+        this.groupInfoOpen = false;
+        this.profileOpen = false;
+        this.messengerStore.setActiveConversation(null);
+      }
+      const snapshots = this.messengerStore.hideConversationsForUndo(ids);
+      this.clearDeleteUndoTimers();
+      this.deleteUndo = {
+        visible: true,
+        ids,
+        snapshots,
+        secondsLeft: 5,
+        previousActiveId,
+      };
+      this.deleteUndoInterval = setInterval(() => {
+        if (!this.deleteUndo.visible) return;
+        if (this.deleteUndo.secondsLeft > 1) {
+          this.deleteUndo.secondsLeft -= 1;
+        }
+      }, 1000);
+      this.deleteUndoTimer = setTimeout(() => {
+        this.commitPendingDeleteUndo();
+      }, 5000);
+    },
+
+    undoDeleteConversations() {
+      if (!this.deleteUndo.visible) return;
+      const { snapshots, previousActiveId } = this.deleteUndo;
+      this.clearDeleteUndoTimers();
+      this.deleteUndo = { visible: false, ids: [], snapshots: [], secondsLeft: 5, previousActiveId: null };
+      this.messengerStore.restoreConversationsFromUndo(snapshots);
+      if (previousActiveId != null && !this.activeConversationId) {
+        this.messengerStore.setActiveConversation(previousActiveId);
+      }
+    },
+
+    async commitPendingDeleteUndo() {
+      if (!this.deleteUndo.visible) return;
+      const ids = [...(this.deleteUndo.ids || [])];
+      const snapshots = [...(this.deleteUndo.snapshots || [])];
+      this.clearDeleteUndoTimers();
+      this.deleteUndo = { visible: false, ids: [], snapshots: [], secondsLeft: 5, previousActiveId: null };
+      if (!ids.length) return;
+      try {
+        await this.messengerStore.bulkConversationAction({ ids, action: 'delete' });
+      } catch (e) {
+        this.messengerStore.restoreConversationsFromUndo(snapshots);
+        const msg = e?.response?.data?.message || e?.message || 'حذف چت ناموفق بود';
+        this.showStatusToast(msg, 3);
+      }
+    },
+
+    async onBatchPin({ ids, pinned }) {
+      await this.messengerStore.bulkConversationAction({ ids, action: pinned ? 'pin' : 'unpin' });
     },
 
     async onBatchMute({ ids, mute }) {
-      for (const cid of (ids || [])) {
-        const conv = this.messengerStore.conversations.find((c) => Number(c.id) === Number(cid));
-        const currentlyMuted = !!(conv?.pivot?.muted_at);
-        if (currentlyMuted !== !!mute) {
-          await this.muteConversationAction(cid);
-        }
-      }
+      await this.messengerStore.bulkConversationAction({ ids, action: mute ? 'mute' : 'unmute' });
     },
 
     async onBatchArchive({ ids, archived }) {
-      for (const cid of (ids || [])) {
-        await this.messengerStore.archiveConversationAction(cid, !!archived);
-      }
+      await this.messengerStore.bulkConversationAction({ ids, action: archived ? 'archive' : 'unarchive' });
     },
 
     async onBatchMarkRead(ids) {
-      for (const cid of (ids || [])) {
-        await this.markConversationReadAction(cid);
-      }
+      await this.messengerStore.bulkConversationAction({ ids, action: 'read' });
     },
 
     async onBatchMarkUnread(ids) {
-      for (const cid of (ids || [])) {
-        await this.messengerStore.markConversationUnreadAction(cid);
-      }
+      await this.messengerStore.bulkConversationAction({ ids, action: 'unread' });
     },
 
     onRequestBatchDeleteConversations(ids) {
@@ -2175,6 +2458,92 @@ export default {
         kind: 'delete-conversations',
         payload: { ids: list },
       });
+    },
+
+    async openChatPreview(conv) {
+      if (!conv?.id) return;
+      const cid = conv.id;
+      const existing = this.messengerStore?.messages?.[cid] || this.messengerStore?.messages?.[String(cid)] || [];
+      this.chatPreview = { open: true, conversation: conv, loading: !existing.length };
+      if (this._unregisterChatPreviewOverlay) {
+        this._unregisterChatPreviewOverlay();
+        this._unregisterChatPreviewOverlay = null;
+      }
+      this._unregisterChatPreviewOverlay = registerOverlay({
+        kind: 'sheet',
+        priority: OVERLAY_PRIORITY.sheet + 8,
+        close: () => {
+          this.closeChatPreview();
+          return true;
+        },
+      });
+      try {
+        await Promise.allSettled([
+          this.messengerStore.fetchMessages({ conversationId: cid }),
+          this.messengerStore.fetchPins(cid),
+          this.messengerStore.fetchConversationWallpaper(cid),
+        ]);
+      } finally {
+        if (this.chatPreview.open && Number(this.chatPreview.conversation?.id) === Number(cid)) {
+          this.chatPreview.loading = false;
+        }
+      }
+    },
+
+    closeChatPreview() {
+      if (this._unregisterChatPreviewOverlay) {
+        this._unregisterChatPreviewOverlay();
+        this._unregisterChatPreviewOverlay = null;
+      }
+      this.chatPreview = { open: false, conversation: null, loading: false };
+    },
+
+    async loadMoreChatPreview() {
+      const cid = this.chatPreviewConversation?.id;
+      if (!cid) return;
+      const msgs = this.chatPreviewMessages;
+      const oldest = msgs[0]?.id;
+      if (!oldest) return;
+      await this.messengerStore.fetchMessages({ conversationId: cid, beforeId: oldest }).catch(() => {});
+    },
+
+    openChatFromPreview() {
+      const c = this.chatPreviewConversation;
+      this.closeChatPreview();
+      if (c) this.onSelectConversation(c);
+    },
+
+    async chatPreviewToggleRead() {
+      const c = this.chatPreviewConversation;
+      if (!c?.id) return;
+      const hasUnread = this.chatPreviewHasUnread;
+      this.closeChatPreview();
+      if (hasUnread) {
+        await this.onMarkRead(c.id);
+      } else {
+        await this.onMarkUnread(c.id);
+      }
+    },
+
+    async chatPreviewTogglePin() {
+      const c = this.chatPreviewConversation;
+      if (!c?.id) return;
+      this.closeChatPreview();
+      await this.onPin(c.id);
+    },
+
+    async chatPreviewToggleMute() {
+      const c = this.chatPreviewConversation;
+      if (!c?.id) return;
+      this.closeChatPreview();
+      await this.onMute(c.id);
+    },
+
+    chatPreviewDelete() {
+      const c = this.chatPreviewConversation;
+      if (!c?.id) return;
+      this.closeChatPreview();
+      this.onRequestDeleteConversation(c.id);
     },
 
     async launchCallFromNotification(callUuid, action = 'show') {
@@ -2631,21 +3000,90 @@ export default {
       await this.openJoinTarget({ code, username });
     },
 
+    findLocalUserByUsername(username) {
+      const target = String(username || '').replace(/^@+/, '').trim().toLowerCase();
+      if (!target) return null;
+      const match = (u) => u && String(u.username || '').trim().toLowerCase() === target;
+      const active = this.activeConversation;
+      if (active) {
+        if (match(active.partner)) return active.partner;
+        if (Array.isArray(active.users)) {
+          const hit = active.users.find(match);
+          if (hit) return hit;
+        }
+      }
+      for (const c of (this.conversations || [])) {
+        if (match(c?.partner)) return c.partner;
+        if (Array.isArray(c?.users)) {
+          const hit = c.users.find(match);
+          if (hit) return hit;
+        }
+      }
+      const contacts = Array.isArray(this.messengerStore?.contacts) ? this.messengerStore.contacts : [];
+      for (const c of contacts) {
+        const u = c?.contact_user || c?.user || c;
+        if (match(u)) return u;
+      }
+      const msgs = this.activeMessages || [];
+      for (let i = msgs.length - 1; i >= 0; i -= 1) {
+        if (match(msgs[i]?.user)) return msgs[i].user;
+      }
+      return null;
+    },
+
+    async openMentionProfile(user) {
+      if (!user?.id) return;
+      if (Number(user.id) === Number(this.meId)) {
+        await this.onOpenProfile({ id: this.meId, type: 'saved' });
+        return;
+      }
+      await this.onOpenProfile(user);
+    },
+
     /** Open invite / @username destination from a route or in-message link. */
-    async openJoinTarget({ code = null, username = null } = {}) {
+    async openJoinTarget({ code = null, username = null, preferProfile = false } = {}) {
       if (!code && !username) return;
       const cleanUsername = username ? String(username).replace(/^@+/, '').trim() : null;
 
-      // 1. Try resolving as user direct chat first
+      // 1. Try resolving as user (local cache -> lookupContact -> searchUsers)
       if (cleanUsername) {
+        const localUser = this.findLocalUserByUsername(cleanUsername);
+        if (localUser?.id) {
+          if (preferProfile) {
+            await this.openMentionProfile(localUser);
+          } else {
+            await this.onStartChat(localUser);
+          }
+          return;
+        }
         try {
           const res = await lookupContact(cleanUsername);
           if (res?.user?.id) {
-            await this.onStartChat(res.user);
+            if (preferProfile) {
+              await this.openMentionProfile(res.user);
+            } else {
+              await this.onStartChat(res.user);
+            }
             return;
           }
         } catch (e) {
-          /* continue to channel/group preview if lookup fails */
+          /* try searchUsers fallback */
+        }
+        try {
+          const list = await searchUsers(cleanUsername, 10);
+          const arr = Array.isArray(list) ? list : (Array.isArray(list?.users) ? list.users : (Array.isArray(list?.data) ? list.data : []));
+          const target = cleanUsername.toLowerCase();
+          const hit = arr.find((u) => u && String(u.username || '').trim().toLowerCase() === target);
+          if (hit?.id) {
+            if (preferProfile) {
+              await this.openMentionProfile(hit);
+            } else {
+              await this.onStartChat(hit);
+            }
+            return;
+          }
+        } catch (e) {
+          /* continue to channel/group preview */
         }
       }
 
@@ -2686,7 +3124,7 @@ export default {
         return;
       }
       if (info.kind === 'community') {
-        this.openJoinTarget({ username: info.value });
+        this.openJoinTarget({ username: info.value, preferProfile: true });
         return;
       }
       if (info.kind === 'internal' && info.href) {
@@ -3550,5 +3988,163 @@ html:has(.messenger-shell) {
 .fwd-glass-toast-leave-to {
   opacity: 0;
   transform: translateX(-50%) translateY(14px) scale(0.96);
+}
+
+.delete-undo-toast {
+  pointer-events: auto !important;
+  width: max-content;
+  max-width: min(94vw, 400px);
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 18px;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(32px) saturate(1.9);
+  backdrop-filter: blur(32px) saturate(1.9);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+}
+
+.dark .delete-undo-toast {
+  background: rgba(28, 36, 47, 0.72);
+  border: none !important;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.45);
+}
+
+.delete-undo-ring {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tg-blue, #3390ec);
+}
+
+.dark .delete-undo-ring {
+  color: var(--tg-blue-dark, #6ab2f2);
+}
+
+.delete-undo-num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.delete-undo-btn {
+  flex-shrink: 0;
+  cursor: pointer;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tg-blue, #3390ec);
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.14);
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.delete-undo-btn:hover {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.22);
+}
+
+.delete-undo-btn:active {
+  transform: scale(0.95);
+}
+
+.dark .delete-undo-btn {
+  color: var(--tg-blue-dark, #6ab2f2);
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.18);
+}
+
+.dark .delete-undo-btn:hover {
+  background: rgba(var(--tg-blue-rgb, 106, 178, 242), 0.28);
+}
+
+.chat-peek-backdrop {
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.chat-peek-card {
+  background: #0e1621;
+  border: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.chat-peek-menu {
+  background: #ffffff !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dark .chat-peek-menu {
+  background: #17212b !important;
+  border: 0 !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45) !important;
+}
+
+.chat-peek-card .messenger-bg-fixed {
+  position: absolute !important;
+  inset: 0 !important;
+}
+
+.chat-peek-pop-enter-active {
+  transition: opacity 200ms ease;
+}
+.chat-peek-pop-leave-active {
+  transition: opacity 170ms ease;
+}
+.chat-peek-pop-enter-from,
+.chat-peek-pop-leave-to {
+  opacity: 0;
+}
+
+.chat-peek-pop-enter-active .chat-peek-card {
+  transition: transform 300ms cubic-bezier(0.34, 1.45, 0.64, 1), opacity 200ms ease;
+}
+.chat-peek-pop-leave-active .chat-peek-card {
+  transition: transform 170ms cubic-bezier(0.4, 0, 1, 1), opacity 160ms ease;
+}
+.chat-peek-pop-enter-from .chat-peek-card {
+  opacity: 0;
+  transform: scale(0.84) translateY(10px);
+}
+.chat-peek-pop-leave-to .chat-peek-card {
+  opacity: 0;
+  transform: scale(0.9) translateY(6px);
+}
+
+.chat-peek-pop-enter-active .chat-peek-menu {
+  transition: transform 280ms cubic-bezier(0.34, 1.35, 0.64, 1) 35ms, opacity 190ms ease 35ms;
+}
+.chat-peek-pop-leave-active .chat-peek-menu {
+  transition: transform 150ms ease, opacity 140ms ease;
+}
+.chat-peek-pop-enter-from .chat-peek-menu {
+  opacity: 0;
+  transform: scale(0.88) translateY(-8px);
+}
+.chat-peek-pop-leave-to .chat-peek-menu {
+  opacity: 0;
+  transform: scale(0.92) translateY(-4px);
 }
 </style>

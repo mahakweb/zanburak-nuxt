@@ -193,7 +193,6 @@ export default {
       this.$emit('open-menu', { event, message: this.message });
     },
     async onOpen() {
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       if (this.isUploading || this.opening || this.downloading) return;
       const url = this.downloadUrl || this.meta.local_url;
       if (!url) return;

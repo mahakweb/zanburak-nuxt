@@ -1140,7 +1140,7 @@
                 :key="opt.value"
                 type="button"
                 :class="['tg-theme-card', theme === opt.value ? 'is-on' : '']"
-                @click="applyTheme(opt.value)"
+                @click="applyTheme(opt.value, $event)"
               >
                 <span class="tg-theme-preview" :data-theme="opt.value" aria-hidden="true">
                   <span class="tg-theme-preview-bar" />
@@ -1164,18 +1164,18 @@
               <div class="absolute inset-0 pointer-events-none" :style="liveWallpaperGlowStyle" />
 
               <div class="relative z-10 self-start max-w-[78%] px-3 py-1.5 text-gray-900 dark:text-gray-100 shadow-sm" :style="{ backgroundColor: isPreviewDark ? chatAppearance.bubbleInDark : chatAppearance.bubbleIn, borderRadius: `${chatAppearance.bubbleRadius}px`, borderEndStartRadius: '4px', fontSize: `${chatAppearance.messageFontSize}px` }">
-                سلام! ظاهر جدید چطوره؟
+                {{ $t('messenger.appearancePreview1') }}
               </div>
               <div class="relative z-10 self-end max-w-[78%] px-3 py-1.5 text-gray-900 dark:text-gray-100 shadow-sm" :style="{ backgroundColor: isPreviewDark ? chatAppearance.bubbleOutDark : chatAppearance.bubbleOut, borderRadius: `${chatAppearance.bubbleRadius}px`, borderEndEndRadius: '4px', fontSize: `${chatAppearance.messageFontSize}px` }">
-                خیلی تمیز و شبیه تلگرامه ✨
+                {{ $t('messenger.appearancePreview2') }}
               </div>
               <div class="relative z-10 self-start max-w-[78%] px-3 py-1.5 text-gray-900 dark:text-gray-100 shadow-sm" :style="{ backgroundColor: isPreviewDark ? chatAppearance.bubbleInDark : chatAppearance.bubbleIn, borderRadius: `${chatAppearance.bubbleRadius}px`, borderEndStartRadius: '4px', fontSize: `${chatAppearance.messageFontSize}px` }">
-                گردی گوشه‌ها و تم رنگی عالی شده!
+                {{ $t('messenger.appearancePreview3') }}
               </div>
             </div>
 
             <!-- Ready-made Telegram Themes (2 colors: incoming + outgoing) -->
-            <p class="menu-section-title">تم‌های رنگی آماده</p>
+            <p class="menu-section-title">{{ $t('messenger.readyColorThemes') }}</p>
             <div class="grid grid-cols-3 gap-2 mx-3 mb-3">
               <button
                 v-for="th in telegramChatThemes"
@@ -1183,13 +1183,13 @@
                 type="button"
                 class="flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 transition"
                 :class="chatAppearance.bubbleOut === th.bubbleOut ? 'border-[var(--tg-blue)] bg-[rgba(var(--tg-blue-rgb),0.1)]' : 'border-transparent bg-black/[0.04] dark:bg-white/[0.05]'"
-                @click="applyTelegramChatTheme(th)"
+                @click="applyTelegramChatTheme(th, $event)"
               >
                 <span class="w-full h-7 rounded-lg flex items-center justify-between px-1.5 shadow-inner" :style="themeSwatchStyle(th)">
                   <span class="w-3.5 h-2.5 rounded-full border border-black/10 dark:border-white/15" :style="{ backgroundColor: (th.id === 'night' || isPreviewDark) ? th.bubbleInDark : th.bubbleIn }" />
                   <span class="w-4 h-2.5 rounded-full border border-black/10 dark:border-white/15" :style="{ backgroundColor: (th.id === 'night' || isPreviewDark) ? th.bubbleOutDark : th.bubbleOut }" />
                 </span>
-                <span class="text-[11px] font-semibold text-gray-700 dark:text-gray-200 truncate w-full text-center">{{ th.label }}</span>
+                <span class="text-[11px] font-semibold text-gray-700 dark:text-gray-200 truncate w-full text-center">{{ $t('messenger.chatTheme_' + th.id) }}</span>
               </button>
             </div>
 
@@ -1212,7 +1212,7 @@
             </div>
 
             <!-- Telegram-style Message Corners slider + quick presets -->
-            <p class="menu-section-title">گردی حباب پیام‌ها</p>
+            <p class="menu-section-title">{{ $t('messenger.messageBubbleCorners') }}</p>
             <div class="menu-settings-group px-4 py-3">
               <div class="flex items-center justify-between gap-2 mb-2.5">
                 <div class="flex items-center gap-1.5">
@@ -1240,7 +1240,7 @@
             </div>
 
             <!-- Message Text Size slider -->
-            <p class="menu-section-title">اندازه متن پیام‌ها</p>
+            <p class="menu-section-title">{{ $t('messenger.messageTextSize') }}</p>
             <div class="menu-settings-group px-4 py-3">
               <div class="flex items-center justify-between gap-2 mb-2.5">
                 <div class="flex items-center gap-1.5">
@@ -1269,9 +1269,13 @@
 
             <p class="menu-section-title">{{ $t('messenger.animations') }}</p>
             <div class="menu-settings-group">
-              <div class="menu-settings-row menu-settings-row-last">
+              <div class="menu-settings-row">
                 <span>{{ $t('messenger.animations') }}</span>
                 <MessengerToggle :model-value="animations" @update:modelValue="setAnimations" />
+              </div>
+              <div class="menu-settings-row menu-settings-row-last">
+                <span>{{ $t('messenger.largeEmoji') }}</span>
+                <MessengerToggle :model-value="chatAppearance.largeEmoji !== false" @update:modelValue="setLargeEmoji" />
               </div>
             </div>
 
@@ -1993,7 +1997,7 @@ import { FONTS, FONT_SLOTS, FONT_SLOT_GROUPS, ACCENT_PRESETS, TELEGRAM_CHAT_THEM
 import { buildWallpaperStyle, buildWallpaperImageStyle, buildWallpaperDimStyle, buildWallpaperPatternStyle, buildWallpaperGlowStyle, buildThemeSwatchStyle, saveWallpaper } from './wallpaper';
 import { toSingleLine, onHorizontalWheel } from './textHelpers';
 import { autoDownloadContextSummary } from './autoDownloadSettings';
-import { applyThemePreference } from '@/utils/themePreference';
+import { applyThemePreference, runThemeViewTransition } from '@/utils/themePreference';
 import { userProfileUrl, copyText } from './inviteLinks';
 import { bindCopyOnPress } from './clipboardPress';
 import { promptPwaInstallDetailed, getPwaInstallState } from '@/composables/usePwaInstall';
@@ -3823,12 +3827,16 @@ export default {
     },
     setAccentColor(color) {
       this.chatAppearance = saveChatAppearance({ accentColor: color });
+      this.previewTick += 1;
     },
     setBubbleRadius(radius) {
       this.chatAppearance = saveChatAppearance({ bubbleRadius: radius });
     },
     setMessageFontSize(size) {
       this.chatAppearance = saveChatAppearance({ messageFontSize: size });
+    },
+    setLargeEmoji(val) {
+      this.chatAppearance = saveChatAppearance({ largeEmoji: !!val });
     },
     onThemeChanged() {
       this.previewTick += 1;
@@ -3842,53 +3850,61 @@ export default {
       void this.theme;
       return buildThemeSwatchStyle(th.id, th.id === 'night' || this.isPreviewDark);
     },
-    applyTelegramChatTheme(th) {
-      this.chatAppearance = saveChatAppearance({
-        accentColor: th.accentColor,
-        bubbleOut: th.bubbleOut,
-        bubbleOutDark: th.bubbleOutDark,
-        bubbleIn: th.bubbleIn,
-        bubbleInDark: th.bubbleInDark,
-        bubbleRadius: th.bubbleRadius,
-      });
-      const isCurrentlyDark = typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark');
-      if (th.id === 'night') {
-        if (!isCurrentlyDark) {
-          this.nightPrevThemePref = this.theme;
-          this.applyTheme('dark');
+    applyTelegramChatTheme(th, e) {
+      const apply = () => {
+        this.chatAppearance = saveChatAppearance({
+          accentColor: th.accentColor,
+          bubbleOut: th.bubbleOut,
+          bubbleOutDark: th.bubbleOutDark,
+          bubbleIn: th.bubbleIn,
+          bubbleInDark: th.bubbleInDark,
+          bubbleRadius: th.bubbleRadius,
+        });
+        const isCurrentlyDark = typeof document !== 'undefined' && document.documentElement?.classList?.contains('dark');
+        if (th.id === 'night') {
+          if (!isCurrentlyDark) {
+            this.nightPrevThemePref = this.theme;
+            this.applyTheme('dark');
+          }
+        } else if (this.nightPrevThemePref != null) {
+          const prev = this.nightPrevThemePref;
+          this.nightPrevThemePref = null;
+          this.applyTheme(prev);
         }
-      } else if (this.nightPrevThemePref != null) {
-        const prev = this.nightPrevThemePref;
-        this.nightPrevThemePref = null;
-        this.applyTheme(prev);
-      }
-      const cur = this.messengerStore?.wallpaper || {};
-      const nextWp = saveWallpaper({
-        type: 'pattern',
-        theme: th.wpTheme || th.id,
-        light: th.wpLight || 'blobs',
-        rotation: th.wpRotation || 0,
-        scale: cur.scale || 88,
-        pattern: cur.pattern && cur.pattern !== 'none' ? cur.pattern : 'pattern-1',
-        color: th.wpColor,
-        glow: th.wpGlow,
-        intensity: th.wpIntensity,
-      });
-      const cid = this.messengerStore?.activeConversationId;
-      if (cid != null && this.messengerStore?._apply_SET_CONVERSATION_WALLPAPER) {
-        this.messengerStore._apply_SET_CONVERSATION_WALLPAPER({ conversationId: cid, config: null });
-      }
-      if (this.messengerStore?._apply_REPLACE_WALLPAPER) {
-        this.messengerStore._apply_REPLACE_WALLPAPER(nextWp);
-      }
-      if (this.messengerStore?.setWallpaper) {
-        this.messengerStore.setWallpaper(nextWp);
-      }
+        const cur = this.messengerStore?.wallpaper || {};
+        const nextWp = saveWallpaper({
+          type: 'pattern',
+          theme: th.wpTheme || th.id,
+          light: th.wpLight || 'blobs',
+          rotation: th.wpRotation || 0,
+          scale: cur.scale || 88,
+          pattern: cur.pattern && cur.pattern !== 'none' ? cur.pattern : 'pattern-1',
+          color: th.wpColor,
+          glow: th.wpGlow,
+          intensity: th.wpIntensity,
+        });
+        const cid = this.messengerStore?.activeConversationId;
+        if (cid != null && this.messengerStore?._apply_SET_CONVERSATION_WALLPAPER) {
+          this.messengerStore._apply_SET_CONVERSATION_WALLPAPER({ conversationId: cid, config: null });
+        }
+        if (this.messengerStore?._apply_REPLACE_WALLPAPER) {
+          this.messengerStore._apply_REPLACE_WALLPAPER(nextWp);
+        }
+        if (this.messengerStore?.setWallpaper) {
+          this.messengerStore.setWallpaper(nextWp);
+        }
+      };
+      if (e) runThemeViewTransition(e, apply);
+      else apply();
     },
-    applyTheme(value) {
-      this.nightPrevThemePref = null;
-      this.theme = applyThemePreference(value);
-      this.messengerStore.saveSettings({ theme: this.theme });
+    applyTheme(value, e) {
+      const apply = () => {
+        this.nightPrevThemePref = null;
+        this.theme = applyThemePreference(value);
+        this.messengerStore.saveSettings({ theme: this.theme });
+      };
+      if (e) runThemeViewTransition(e, apply);
+      else apply();
     },
     setAnimations(val) {
       this.animations = !!val;

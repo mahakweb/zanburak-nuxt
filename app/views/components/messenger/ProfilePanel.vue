@@ -137,13 +137,13 @@
           <button
             type="button"
             class="tg-profile-action"
-            :title="$t('messenger.sendMessage')"
+            :title="$t('messenger.message')"
             @click="$emit('message', profile)"
           >
             <svg class="tg-profile-action-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 3C6.5 3 2 6.58 2 11c0 2.43 1.37 4.61 3.5 6.03V21l3.75-2.25c.83.22 1.77.35 2.75.35 5.5 0 10-3.58 10-8s-4.5-8-10-8z"/>
             </svg>
-            <span class="tg-profile-action-label">{{ $t('messenger.sendMessage') }}</span>
+            <span class="tg-profile-action-label">{{ $t('messenger.message') }}</span>
           </button>
           <button
             type="button"
@@ -190,7 +190,7 @@
               <div
                 v-if="moreMenuOpen"
                 ref="moreMenu"
-                class="tg-menu tg-profile-more-menu"
+                class="tg-menu tg-menu--context tg-profile-more-menu select-none"
                 :style="moreMenuStyle"
                 @click.stop
               >
@@ -203,17 +203,7 @@
                     @click="onMenuAction(action.id)"
                   >
                     <span v-if="action.icon" class="tg-menu-item-glyph" aria-hidden="true">
-                      <svg
-                        class="tg-menu-item-icon"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.75"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path v-for="(d, di) in iconPaths(action.icon)" :key="di" :d="d" />
-                      </svg>
+                      <SolarIcon :name="action.icon" class="tg-menu-item-icon" />
                     </span>
                     <span class="tg-menu-item-label">{{ action.label }}</span>
                   </button>
@@ -245,7 +235,7 @@
                 :class="['tg-info-value tg-copyable', { 'is-copy-flash': usernameCopied }]"
                 :title="$t('messenger.tapToCopy')"
               >
-                <span dir="ltr">@{{ profile.username }}</span>
+                <span dir="ltr">{{ profile.username }}</span>
               </button>
             </div>
             <div class="tg-info-label">{{ $t('messenger.username') }}</div>
@@ -324,6 +314,7 @@ import MessengerToggle from './MessengerToggle.vue';
 import SharedMediaSection from './SharedMediaSection.vue';
 import MessengerSkeleton from './MessengerSkeleton.vue';
 import MediaViewerOverlay from './MediaViewerOverlay.vue';
+import SolarIcon from './SolarIcon.vue';
 import { bindCopyOnPress } from './clipboardPress';
 import { userProfileUrl, copyText } from './inviteLinks';
 import { peerDisplayName } from '@/utils/messengerPeerName';
@@ -340,6 +331,7 @@ export default {
     SharedMediaSection,
     MessengerSkeleton,
     MediaViewerOverlay,
+    SolarIcon,
   },
   props: {
     open: { type: Boolean, default: false },
@@ -399,28 +391,35 @@ export default {
       return !!this.contact?.id;
     },
     profileMenuActions() {
-      const items = [];
+      const normalItems = [];
+      const dangerItems = [];
       if (this.profile?.username) {
-        items.push({ id: 'copy-link', label: this.$t('messenger.copyLink'), icon: 'link' });
+        normalItems.push({ id: 'copy-link', label: this.$t('messenger.copyLink'), icon: 'link' });
       }
       if (this.isContact) {
-        items.push({ id: 'edit-contact', label: this.$t('messenger.editContact'), icon: 'edit' });
-        items.push({ id: 'delete-contact', label: this.$t('messenger.deleteContact'), icon: 'trash', danger: true });
+        normalItems.push({ id: 'edit-contact', label: this.$t('messenger.editContact'), icon: 'edit' });
       } else {
-        items.push({ id: 'add-contact', label: this.$t('messenger.addContact'), icon: 'userPlus' });
-      }
-      items.push({ divider: true });
-      if (this.isBlocked) {
-        items.push({ id: 'unblock', label: this.$t('messenger.unblock'), icon: 'check' });
-      } else {
-        items.push({ id: 'block', label: this.$t('messenger.block'), icon: 'block', danger: true });
+        normalItems.push({ id: 'add-contact', label: this.$t('messenger.addContact'), icon: 'userPlus' });
       }
       if (this.conversationId != null && !this.isSaved) {
-        items.push({ divider: true });
-        items.push({ id: 'clear-conversation', label: this.$t('messenger.clearConversation'), icon: 'eraser' });
-        items.push({ id: 'delete-conversation', label: this.$t('messenger.deleteConversation'), icon: 'trash', danger: true });
+        normalItems.push({ id: 'clear-conversation', label: this.$t('messenger.clearConversation'), icon: 'eraser' });
       }
-      return items;
+      if (this.isBlocked) {
+        normalItems.push({ id: 'unblock', label: this.$t('messenger.unblock'), icon: 'check' });
+      }
+      if (this.isContact) {
+        dangerItems.push({ id: 'delete-contact', label: this.$t('messenger.deleteContact'), icon: 'trash', danger: true });
+      }
+      if (!this.isBlocked) {
+        dangerItems.push({ id: 'block', label: this.$t('messenger.block'), icon: 'block', danger: true });
+      }
+      if (this.conversationId != null && !this.isSaved) {
+        dangerItems.push({ id: 'delete-conversation', label: this.$t('messenger.deleteConversation'), icon: 'trash', danger: true });
+      }
+      if (normalItems.length && dangerItems.length) {
+        return [...normalItems, { divider: true }, ...dangerItems];
+      }
+      return [...normalItems, ...dangerItems];
     },
     /** Photo viewer: save to gallery + OS share only (Telegram-like). */
     avatarViewerMenuActions() {

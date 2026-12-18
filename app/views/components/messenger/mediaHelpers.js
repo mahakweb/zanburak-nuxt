@@ -760,3 +760,17 @@ export async function sliceAudioBlob(blob, startSec, endSec, fileName = `voice_$
   }
 }
 
+/**
+ * Enter edge-to-edge immersive fullscreen on mobile viewports so the OS status
+ * bar hides and phone screenshots / media align 1:1 with the physical screen.
+ */
+export async function requestImmersiveFullscreen() {
+  // Never invoke browser Fullscreen API on documentElement (triggers OS "drag from top to exit" toast);
+  // overlays use fixed 100dvh edge-to-edge layout directly.
+  return false;
+}
+
+export async function exitImmersiveFullscreen() {
+  // noop — no browser fullscreen is requested.
+}
+

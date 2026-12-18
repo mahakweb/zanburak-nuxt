@@ -1,6 +1,6 @@
 <template>
   <div v-if="open" class="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-4 messenger-sheet-backdrop" @click.self="$emit('close')">
-    <div class="w-full max-w-md rounded-2xl messenger-sheet-panel !rounded-2xl shadow-xl p-5 space-y-4">
+    <div class="w-full max-w-md tg-confirm-panel !w-full !max-w-md rounded-3xl shadow-2xl p-5 space-y-4 border-0">
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="text-[14px] font-semibold text-gray-900 dark:text-gray-100">تأیید رمزنگاری</h3>
@@ -16,18 +16,18 @@
       <template v-else>
         <div
           v-if="changed"
-          class="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+          class="rounded-2xl border-0 bg-amber-500/15 dark:bg-amber-400/15 backdrop-blur-md px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200 leading-relaxed"
         >
           کلیدهای امنیتی مخاطب تغییر کرده است. قبل از ادامه، عدد زیر را دوباره با او مقایسه کنید.
         </div>
         <pre
-          class="font-mono text-[12.5px] leading-7 tracking-wider text-center bg-black/[0.04] dark:bg-black/30 rounded-xl p-4 text-gray-800 dark:text-gray-100 whitespace-pre-wrap"
+          class="font-mono text-[12.5px] leading-7 tracking-wider text-center bg-black/[0.05] dark:bg-white/[0.06] rounded-2xl p-4 text-[var(--tg-text)] whitespace-pre-wrap"
           dir="ltr"
         >{{ display }}</pre>
         <button
           v-if="changed && fingerprint"
           type="button"
-          class="w-full text-[13px] rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] py-2.5 font-medium transition"
+          class="w-full text-[13.5px] rounded-xl bg-transparent hover:bg-[rgba(var(--tg-blue-rgb,51,144,236),0.1)] text-[var(--tg-blue)] py-2.5 font-semibold transition"
           @click="confirmVerified"
         >
           مقایسه کردم — تأیید

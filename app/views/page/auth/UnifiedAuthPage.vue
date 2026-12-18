@@ -580,7 +580,7 @@
                     <input
                       dir="ltr"
                       v-model="identifier"
-                      v-no-autofill="'strong'"
+                      autocomplete="username"
                       type="text"
                       name="auth-identifier"
                       inputmode="email"
@@ -745,7 +745,7 @@
                       </button>
                       <input
                         v-model="password"
-                        v-no-autofill="'strong'"
+                        autocomplete="current-password"
                         ref="passwordInput"
                         name="auth-password"
                         :type="authPasswordVisibility ? 'text' : 'password'"
@@ -1655,7 +1655,7 @@
                       </button>
                       <input
                         v-model="password"
-                        v-no-autofill="'strong'"
+                        autocomplete="current-password"
                         ref="passwordInput"
                         name="auth-reset-password"
                         :type="forgotPasswordVisibility ? 'text' : 'password'"

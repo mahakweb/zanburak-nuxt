@@ -285,7 +285,6 @@ export default {
         || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       if (isTouch) return;
       if (event) event.stopPropagation();
-      if (typeof this.consumeChatAccessoryTap === 'function' && this.consumeChatAccessoryTap()) return;
       this.$emit('open-pack', {
         packId: this.meta.sticker_pack_id || null,
         stickerId: this.meta.sticker_id || null,

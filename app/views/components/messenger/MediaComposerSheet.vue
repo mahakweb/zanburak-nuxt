@@ -166,7 +166,7 @@
       v-if="captionEmojiOpen && isSheetType"
       mobile
       emoji-only
-      class="mt-2 rounded-2xl overflow-hidden"
+      class="mc-caption-emoji-dock mc-caption-emoji-dock--sheet mt-2 rounded-2xl overflow-hidden"
       :style="{ height: `${emojiPanelHeightPx}px` }"
       @select="insertCaptionEmoji"
       @backspace="backspaceCaption"
@@ -342,14 +342,18 @@
               <div class="text-[12px] text-white/55 mt-1">{{ formatBytes(activeSize || 0) }}</div>
             </div>
           </div>
-          <div v-else-if="activeType === 'photo' && activePreviewUrl" class="mc-stage w-full h-full relative overflow-hidden">
+          <div
+            v-else-if="activeType === 'photo' && activePreviewUrl"
+            class="mc-stage w-full h-full relative overflow-hidden"
+            :class="{ 'mc-stage--crop': cropMode }"
+          >
             <vue-cropper
               v-if="!paintMode && !filterMode && cropMode"
               ref="cropper"
               :key="`photo-${activeItemId}-${cropperKey}`"
               :src="activeCropperSrc"
               :aspect-ratio="aspectRatioValue"
-              :view-mode="1"
+              :view-mode="0"
               :drag-mode="'move'"
               :auto-crop-area="1"
               :background="false"
@@ -363,6 +367,7 @@
               :zoomable="true"
               :zoom-on-touch="true"
               :zoom-on-wheel="true"
+              :check-orientation="false"
               :ready="onCropperReady"
               :container-style="{ width: '100%', height: '100%', touchAction: 'none' }"
               :img-style="{ display: 'block', maxWidth: '100%' }"
@@ -838,8 +843,8 @@
                   :dir="captionDir"
                   :placeholder="$t('messenger.captionPlaceholder')"
                   class="custom-scrollbar flex-1 min-w-0 resize-none bg-transparent border-0 py-1 text-[14px] leading-[1.35] text-white placeholder:text-white/65 focus:outline-none max-h-[88px]"
-                  enterkeyhint="send"
-                  @keydown.enter.exact="!isMobileViewport && ($event.preventDefault(), onSendBtnClick())"
+                  :enterkeyhint="isMobileViewport ? 'done' : 'send'"
+                  @keydown.enter.exact="isMobileViewport ? ($event.preventDefault(), confirmCaptionEdit()) : ($event.preventDefault(), onSendBtnClick())"
                   @focus="onCaptionFocus"
                   @blur="onCaptionBlur"
                   @input="autoGrowCaption"
@@ -849,10 +854,9 @@
                 v-if="(keyboardOpen || captionEmojiOpen) && isMobileViewport"
                 type="button"
                 class="w-10 h-10 rounded-full bg-[var(--tg-blue,#3390ec)] text-[var(--tg-on-accent,#fff)] flex items-center justify-center shadow-lg active:scale-95 transition flex-shrink-0"
-                :disabled="busy || !canSend"
-                :aria-label="$t('messenger.send')"
+                :aria-label="$t('messenger.done') || 'تایید'"
                 @pointerdown.prevent
-                @click="onSendBtnClick"
+                @click="confirmCaptionEdit"
               >
                 <SolarIcon name="checkBold" class="w-[18px] h-[18px]" />
               </button>
@@ -936,7 +940,7 @@
               v-if="captionEmojiOpen && isFullscreenType"
               mobile
               emoji-only
-              class="mt-2.5 rounded-2xl overflow-hidden shadow-2xl"
+              class="mc-caption-emoji-dock mc-caption-emoji-dock--fs mt-2.5 rounded-2xl overflow-hidden shadow-2xl"
               :style="{ height: `${emojiPanelHeightPx}px` }"
               @select="insertCaptionEmoji"
               @backspace="backspaceCaption"
@@ -955,29 +959,29 @@
         class="fixed inset-0 z-[2000000060] flex items-end sm:items-center justify-center bg-black/55 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
         @click.self="onAskGroupClose"
       >
-        <div class="w-full max-w-sm rounded-2xl bg-[#1c1c1e] text-white shadow-2xl p-4 ring-1 ring-white/10">
-          <h3 class="text-[15px] font-bold text-center">{{ $t('messenger.mediaSendModeTitle') }}</h3>
-          <p class="mt-1.5 text-[13px] text-white/55 text-center leading-relaxed">
+        <div class="w-full max-w-sm rounded-3xl tg-confirm-panel !w-full !max-w-sm text-[var(--tg-text)] shadow-2xl p-5 border-0">
+          <h3 class="text-[16px] font-bold text-center">{{ $t('messenger.mediaSendModeTitle') }}</h3>
+          <p class="mt-1.5 text-[13px] text-[var(--tg-text-secondary)] text-center leading-relaxed">
             {{ $t('messenger.mediaSendModeHint', { count: selectedCount }) }}
           </p>
-          <div class="mt-4 space-y-2">
+          <div class="mt-4 space-y-1.5">
             <button
               type="button"
-              class="w-full h-11 rounded-xl text-[14px] font-semibold bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] transition"
+              class="w-full h-11 rounded-xl text-[14px] font-semibold bg-transparent hover:bg-[rgba(var(--tg-blue-rgb,51,144,236),0.1)] text-[var(--tg-blue)] transition"
               @click="onGroupModePicked('album')"
             >
               {{ $t('messenger.mediaSendAsAlbum') }}
             </button>
             <button
               type="button"
-              class="w-full h-11 rounded-xl text-[14px] font-semibold bg-white/10 hover:bg-white/14 transition"
+              class="w-full h-11 rounded-xl text-[14px] font-semibold bg-transparent hover:bg-[rgba(var(--tg-blue-rgb,51,144,236),0.1)] text-[var(--tg-blue)] transition"
               @click="onGroupModePicked('separate')"
             >
               {{ $t('messenger.mediaSendSeparately') }}
             </button>
             <button
               type="button"
-              class="w-full h-10 rounded-xl text-[13px] font-medium text-white/45 hover:text-white/70 transition"
+              class="w-full h-10 rounded-xl text-[13px] font-medium bg-transparent hover:bg-black/[0.06] dark:hover:bg-white/[0.07] text-[var(--tg-text-secondary)] transition"
               @click="onAskGroupClose"
             >
               {{ $t('messenger.cancel') }}
@@ -1157,6 +1161,7 @@ export default {
       return Math.max(0, Math.min(100, (this.sheetAudioCurrent / total) * 100));
     },
     keyboardOpen() {
+      if (this.isMobileViewport) return !!this.captionFocused;
       return this.keyboardInset > 80 || this.captionFocused;
     },
     fsViewportStyle() {
@@ -1443,6 +1448,12 @@ export default {
         // the user explicitly taps the field (Telegram mobile behavior).
         this.bindVisualViewport();
         this.captionFocused = false;
+        this.captionEmojiOpen = false;
+        this.blurCaptionInputs();
+        this.$nextTick(() => {
+          this.captionFocused = false;
+          this.blurCaptionInputs();
+        });
         this.cropMode = false;
         this.mobileStripOpen = false;
         this.chromeHidden = false;
@@ -1583,6 +1594,12 @@ export default {
       if (this.keyboardInset > 100) {
         this.lastKeyboardHeight = this.keyboardInset;
       }
+    },
+    confirmCaptionEdit() {
+      this.saveActiveDraft();
+      this.captionEmojiOpen = false;
+      this.captionFocused = false;
+      this.blurCaptionInputs();
     },
     onCaptionFocus() {
       this.captionFocused = true;
@@ -2055,12 +2072,16 @@ export default {
           el.onerror = reject;
           el.src = src;
         });
+        const natW = img.naturalWidth || img.width || 1;
+        const natH = img.naturalHeight || img.height || 1;
+        const maxPreviewEdge = 1440;
+        const scale = Math.max(natW, natH) > maxPreviewEdge ? (maxPreviewEdge / Math.max(natW, natH)) : 1;
         const c = document.createElement('canvas');
-        c.width = img.naturalWidth || img.width || 1;
-        c.height = img.naturalHeight || img.height || 1;
-        c.getContext('2d').drawImage(img, 0, 0);
+        c.width = Math.max(1, Math.round(natW * scale));
+        c.height = Math.max(1, Math.round(natH * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         const out = applyPaintToCanvas(c, this.paintState) || c;
-        const blob = await new Promise((resolve) => out.toBlob((b) => resolve(b), 'image/png'));
+        const blob = await new Promise((resolve) => out.toBlob((b) => resolve(b), 'image/jpeg', 0.90));
         return blob ? URL.createObjectURL(blob) : '';
       };
       try {
@@ -2199,14 +2220,25 @@ export default {
         if (item && getCanvas) {
           try {
             const snap = getCanvas({
-              maxWidth: 1600,
-              maxHeight: 1600,
+              maxWidth: 1440,
+              maxHeight: 1440,
               imageSmoothingEnabled: true,
               imageSmoothingQuality: 'high',
             });
             if (snap) {
               item.croppedCanvas = snap;
-              try { item.croppedPreviewUrl = snap.toDataURL('image/jpeg', 0.92); } catch (e) { /* noop */ }
+              const prevCroppedUrl = item.croppedPreviewUrl;
+              const blob = await new Promise((resolve) => {
+                try { snap.toBlob((b) => resolve(b), 'image/jpeg', 0.90); } catch (e) { resolve(null); }
+              });
+              if (blob) {
+                item.croppedPreviewUrl = URL.createObjectURL(blob);
+                if (prevCroppedUrl && prevCroppedUrl.startsWith('blob:')) {
+                  try { URL.revokeObjectURL(prevCroppedUrl); } catch (e) { /* noop */ }
+                }
+              } else {
+                try { item.croppedPreviewUrl = snap.toDataURL('image/jpeg', 0.90); } catch (e) { /* noop */ }
+              }
               if (paintHasEdits(this.paintState)) {
                 if (item.bakedPaintUrl) {
                   try { if (item.bakedPaintUrl.startsWith('blob:')) URL.revokeObjectURL(item.bakedPaintUrl); } catch (e) { /* noop */ }
@@ -2461,15 +2493,77 @@ export default {
       }
       if (this.activeItem?.draft) this.activeItem.draft.flipX = this.flipX;
     },
+    fitCropperRotatedToCenter(c, totalAngle, baseZoom = null, anchorCenter = null) {
+      if (!c) return;
+      try {
+        const prevCanvas = c.getCanvasData();
+        const prevCrop = c.getCropBoxData();
+        const img = c.getImageData();
+        if (!prevCanvas?.naturalWidth || !img?.naturalWidth || !img?.naturalHeight) return;
+
+        const z0 = baseZoom || (img.width / img.naturalWidth) || 1;
+        const cx = anchorCenter ? anchorCenter.x : (prevCrop.left + prevCrop.width / 2);
+        const cy = anchorCenter ? anchorCenter.y : (prevCrop.top + prevCrop.height / 2);
+
+        c.rotateTo(totalAngle);
+
+        const nextCanvas = c.getCanvasData();
+        const rad = (Number(totalAngle) * Math.PI) / 180;
+        const absCos = Math.abs(Math.cos(rad));
+        const absSin = Math.abs(Math.sin(rad));
+        const rw = prevCrop.width || nextCanvas.width;
+        const rh = prevCrop.height || nextCanvas.height;
+        const minCoverZoom = Math.max(
+          (rw * absCos + rh * absSin) / img.naturalWidth,
+          (rw * absSin + rh * absCos) / img.naturalHeight,
+        );
+        const targetZoom = Math.max(z0, minCoverZoom);
+        const nextW = nextCanvas.naturalWidth * targetZoom;
+        const nextH = nextCanvas.naturalHeight * targetZoom;
+
+        c.setCanvasData({
+          left: cx - nextW / 2,
+          top: cy - nextH / 2,
+          width: nextW,
+          height: nextH,
+        });
+      } catch (err) { /* noop */ }
+    },
     onRotateWheelDown(e) {
       const startX = e.clientX || 0;
       const startAngle = Number(this.fineAngle) || 0;
+      const c0 = this.getCropper();
+      let baseZoom = null;
+      let anchorCenter = null;
+      if (c0) {
+        try {
+          const cv = c0.getCanvasData();
+          const img = c0.getImageData();
+          const cb = c0.getCropBoxData();
+          if (cv?.naturalWidth && img?.naturalWidth) {
+            const curZoom = img.width / img.naturalWidth;
+            const prevRad = ((Number(this.rotation) + startAngle) * Math.PI) / 180;
+            const absCos = Math.abs(Math.cos(prevRad));
+            const absSin = Math.abs(Math.sin(prevRad));
+            const coverZoom = Math.max(
+              (cb.width * absCos + cb.height * absSin) / img.naturalWidth,
+              (cb.width * absSin + cb.height * absCos) / img.naturalHeight,
+            );
+            // Preserve user's intentional zoom if zoomed in beyond coverZoom, otherwise fit cleanly
+            baseZoom = curZoom > coverZoom * 1.03 ? curZoom : Math.min(curZoom, coverZoom);
+            anchorCenter = {
+              x: cb.left + cb.width / 2,
+              y: cb.top + cb.height / 2,
+            };
+          }
+        } catch (err) { /* noop */ }
+      }
       const applyAngle = (ang) => {
         const clamped = Math.max(-45, Math.min(45, Math.round(ang * 10) / 10));
         this.fineAngle = Math.abs(clamped) < 0.35 ? 0 : clamped;
         const c = this.getCropper();
         if (c) {
-          try { c.rotateTo(this.rotation + this.fineAngle); } catch (err) { /* noop */ }
+          this.fitCropperRotatedToCenter(c, this.rotation + this.fineAngle, baseZoom, anchorCenter);
         }
         if (this.activeItem?.draft) this.activeItem.draft.fineAngle = this.fineAngle;
       };
@@ -3078,10 +3172,14 @@ export default {
               el.onerror = reject;
               el.src = item.previewUrl;
             });
+            const natW = img.naturalWidth || img.width || 1;
+            const natH = img.naturalHeight || img.height || 1;
+            const maxEdge = Number(opts?.maxEdge) > 0 ? Number(opts.maxEdge) : Math.max(natW, natH);
+            const scale = Math.max(natW, natH) > maxEdge ? (maxEdge / Math.max(natW, natH)) : 1;
             paintBase = document.createElement('canvas');
-            paintBase.width = img.naturalWidth || img.width || 1;
-            paintBase.height = img.naturalHeight || img.height || 1;
-            paintBase.getContext('2d').drawImage(img, 0, 0);
+            paintBase.width = Math.max(1, Math.round(natW * scale));
+            paintBase.height = Math.max(1, Math.round(natH * scale));
+            paintBase.getContext('2d').drawImage(img, 0, 0, paintBase.width, paintBase.height);
           }
           if (paintBase) {
             baseSource = applyPaintToCanvas(paintBase, draft.paint) || paintBase;
@@ -3484,6 +3582,24 @@ export default {
     z-index: 30;
   }
 }
+.mc-caption-emoji-dock {
+  backdrop-filter: blur(32px) saturate(1.6);
+  -webkit-backdrop-filter: blur(32px) saturate(1.6);
+}
+.mc-caption-emoji-dock--fs {
+  background: rgba(14, 18, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+.mc-caption-emoji-dock--sheet {
+  background: rgba(248, 250, 252, 0.84);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.12);
+}
+.dark .mc-caption-emoji-dock--sheet {
+  background: rgba(14, 18, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
 .mc-quality-sheet {
   border-radius: 22px;
   border: none;
@@ -3849,40 +3965,86 @@ export default {
   border-color: var(--tg-blue, #3390ec);
   color: #fff;
 }
+.mc-stage.mc-stage--crop {
+  padding: 20px 16px;
+  box-sizing: border-box;
+}
 .mc-stage :deep(.cropper-container),
 .mc-stage :deep(.cropper-wrap-box),
 .mc-stage :deep(.cropper-canvas),
 .mc-stage :deep(.cropper-drag-box) {
   background: #000 !important;
 }
+.mc-stage :deep(.cropper-wrap-box) {
+  overflow: hidden !important;
+}
+.mc-stage :deep(.cropper-container),
+.mc-stage :deep(.cropper-crop-box) {
+  overflow: visible !important;
+}
 .mc-stage :deep(.cropper-view-box),
 .mc-stage :deep(.cropper-face) {
   border-radius: 2px;
 }
 .mc-stage :deep(.cropper-view-box) {
-  outline: 1.5px solid rgba(255, 255, 255, 0.92);
-  outline-color: rgba(255, 255, 255, 0.92);
+  outline: 1.5px solid rgba(255, 255, 255, 0.94);
+  outline-color: rgba(255, 255, 255, 0.94);
 }
 .mc-stage :deep(.cropper-line) {
-  background-color: rgba(255, 255, 255, 0.55);
+  background-color: rgba(255, 255, 255, 0.6);
 }
 .mc-stage :deep(.cropper-point) {
   background-color: #ffffff;
-  opacity: 0.95;
-  width: 7px;
-  height: 7px;
-  border-radius: 1px;
+  opacity: 0.98;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  z-index: 4;
+}
+.mc-stage :deep(.cropper-point::after) {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+.mc-stage :deep(.cropper-point.point-n),
+.mc-stage :deep(.cropper-point.point-s) {
+  width: 24px;
+  height: 6px;
+  margin-left: -12px;
+}
+.mc-stage :deep(.cropper-point.point-n) {
+  top: -3px;
+}
+.mc-stage :deep(.cropper-point.point-s) {
+  bottom: -3px;
+}
+.mc-stage :deep(.cropper-point.point-w),
+.mc-stage :deep(.cropper-point.point-e) {
+  width: 6px;
+  height: 24px;
+  margin-top: -12px;
+}
+.mc-stage :deep(.cropper-point.point-w) {
+  left: -3px;
+}
+.mc-stage :deep(.cropper-point.point-e) {
+  right: -3px;
 }
 .mc-stage :deep(.cropper-point.point-nw),
 .mc-stage :deep(.cropper-point.point-ne),
 .mc-stage :deep(.cropper-point.point-sw),
 .mc-stage :deep(.cropper-point.point-se) {
-  width: 11px;
-  height: 11px;
+  width: 16px;
+  height: 16px;
   background-color: #ffffff;
-  border-radius: 2px;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+  border-radius: 4px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
 }
+.mc-stage :deep(.cropper-point.point-nw) { left: -6px; top: -6px; }
+.mc-stage :deep(.cropper-point.point-ne) { right: -6px; top: -6px; }
+.mc-stage :deep(.cropper-point.point-sw) { left: -6px; bottom: -6px; }
+.mc-stage :deep(.cropper-point.point-se) { right: -6px; bottom: -6px; }
 .mc-rotate-wheel {
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
@@ -4190,7 +4352,7 @@ export default {
     background: rgba(255, 255, 255, 0.78);
     color: #111827;
   }
-  :global(.dark) .mc-fs {
+  .dark .mc-fs {
     background: rgba(24, 25, 30, 0.78);
     color: #ffffff;
   }

@@ -42,6 +42,16 @@ test('findFirstUnreadMessageId locates exact first unread via lastReadMessageId,
 
   // When unreadCount is 0, no divider
   assert.equal(findFirstUnreadMessageId(msgs, { unreadCount: 0, meId }), null);
+
+  // Messages already read locally before opening must be skipped even when unreadCount is stale
+  assert.equal(
+    findFirstUnreadMessageId(msgs, {
+      unreadCount: 4,
+      alreadyReadIds: [10, 12],
+      meId,
+    }),
+    13
+  );
 });
 
 test('shouldShowUnreadDivider omits divider when 1-2 unread messages fit cleanly inside one ChatArea viewport', () => {

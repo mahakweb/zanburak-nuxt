@@ -33,6 +33,7 @@ export function findFirstUnreadMessageId(
     lastReadMessageId = null,
     lastReadAtMs = null,
     hintFirstUnreadId = null,
+    alreadyReadIds = null,
     meId = null,
   } = {}
 ) {
@@ -40,7 +41,17 @@ export function findFirstUnreadMessageId(
   const count = Number(unreadCount) || 0;
   if (count <= 0) return null;
 
-  const incoming = messages.filter((m) => isCountableUnreadMessage(m, meId));
+  const readSet = new Set();
+  if (alreadyReadIds) {
+    for (const rid of alreadyReadIds) {
+      if (rid != null) {
+        readSet.add(String(rid));
+      }
+    }
+  }
+  const isAlreadyRead = (m) => !!(m && readSet.has(String(m.id)));
+
+  const incoming = messages.filter((m) => isCountableUnreadMessage(m, meId) && !isAlreadyRead(m));
   if (!incoming.length) return null;
 
   const cursorId = lastReadMessageId != null ? Number(lastReadMessageId) : 0;

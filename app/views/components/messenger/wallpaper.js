@@ -917,24 +917,44 @@ export function buildWallpaperPatternStyle(cfg, { forceDark = null } = {}) {
   let backgroundColor = 'transparent';
   let backgroundImage = 'none';
 
+  // Blend a subtle halo of the active accent color into the pattern doodle lines.
+  let accentHex = '';
+  if (typeof document !== 'undefined' && document.documentElement?.style) {
+    const v = document.documentElement.style.getPropertyValue('--tg-accent').trim();
+    if (/^#[0-9a-f]{3,6}$/i.test(v)) accentHex = v;
+  }
+
   if (c.darkMode) {
-    const fill = darkPatternFillImage(c);
+    const tinted = accentHex
+      ? {
+          ...c,
+          glow: mixHex(c.glow, accentHex, 0.30),
+          glow2: mixHex(c.glow2 || c.glow, accentHex, 0.22),
+          color: mixHex(c.color, accentHex, 0.20),
+        }
+      : c;
+    const fill = darkPatternFillImage(tinted);
     if (fill === 'none') {
-      backgroundColor = c.glow;
+      backgroundColor = tinted.glow;
     } else {
       backgroundImage = fill;
     }
   } else {
     const avgLuma = (luminance(c.color) + luminance(c.glow) + luminance(c.glow2 || c.color)) / 3;
     if (avgLuma > 0.84) {
-      backgroundColor = 'rgba(38, 56, 78, 0.78)';
+      backgroundColor = accentHex
+        ? mixHex('#26384e', accentHex, 0.26)
+        : 'rgba(38, 56, 78, 0.78)';
     } else {
       const rot = wrapDeg(c.rotation);
       const sunPos = orbitPoint(rot + 218, 42, 38);
+      const haloColor = accentHex ? mixHex('#ffffff', accentHex, 0.26) : '#ffffff';
+      const midHalo = accentHex ? mixHex('#f8fcff', accentHex, 0.20) : '#f8fcff';
+      const edgeHalo = accentHex ? mixHex('#eef5ff', accentHex, 0.18) : '#eef5ff';
       backgroundImage = c.light === 'solid'
         ? 'none'
-        : `radial-gradient(ellipse 95% 85% at ${sunPos}, rgba(255, 255, 255, 0.98) 0%, rgba(248, 252, 255, 0.82) 56%, rgba(238, 245, 255, 0.68) 100%)`;
-      backgroundColor = c.light === 'solid' ? 'rgba(255, 255, 255, 0.9)' : 'transparent';
+        : `radial-gradient(ellipse 95% 85% at ${sunPos}, ${haloColor} 0%, ${midHalo} 56%, ${edgeHalo} 100%)`;
+      backgroundColor = c.light === 'solid' ? haloColor : 'transparent';
     }
   }
 

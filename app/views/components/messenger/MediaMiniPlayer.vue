@@ -5,6 +5,8 @@
       class="media-mini-player"
       :class="overlay ? 'is-overlay' : 'is-docked'"
       dir="ltr"
+      @pointerdown.prevent
+      @mousedown.prevent
     >
       <div class="mini-controls">
         <button

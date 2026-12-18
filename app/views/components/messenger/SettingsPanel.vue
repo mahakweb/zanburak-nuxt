@@ -153,7 +153,7 @@
           <button
             v-for="opt in themeOptions"
             :key="opt.value"
-            @click="applyTheme(opt.value)"
+            @click="applyTheme(opt.value, $event)"
             :class="[
               'py-2 rounded-lg text-xs font-bold transition border-2',
               theme === opt.value ? 'border-[var(--tg-blue)] bg-[rgba(var(--tg-blue-rgb),0.1)] text-gray-800 dark:text-gray-100' : 'border-transparent bg-gray-100 dark:bg-white/5 text-gray-500',
@@ -245,6 +245,7 @@ import { toSingleLine, onHorizontalWheel } from './textHelpers';
 import { MESSENGER_SHEET_PANEL, MESSENGER_SHEET_BACKDROP } from './sheetStyles';
 import { avatarInitials } from './avatarInitials';
 import PrivacyRulePanel from './PrivacyRulePanel.vue';
+import { runThemeViewTransition } from '@/utils/themePreference';
 
 export default {
 		setup() { return { authStore: useAuthStore(), messengerStore: useMessengerStore() } },
@@ -404,20 +405,24 @@ export default {
         e.target.value = '';
       }
     },
-    applyTheme(value) {
-      this.theme = value;
-      if (value === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else if (value === 'light') {
-        document.documentElement.classList.remove('dark');
-      } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-      localStorage.setItem('theme', value);
-      document.documentElement.dispatchEvent(new Event('onChangeTheme'));
-      this.messengerStore.saveSettings({ theme: value });
+    applyTheme(value, e) {
+      const run = () => {
+        this.theme = value;
+        if (value === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else if (value === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+        localStorage.setItem('theme', value);
+        document.documentElement.dispatchEvent(new Event('onChangeTheme'));
+        this.messengerStore.saveSettings({ theme: value });
+      };
+      if (e) runThemeViewTransition(e, run);
+      else run();
     },
     applyLocale(lang) {
       this.currentLocale = lang.locale;

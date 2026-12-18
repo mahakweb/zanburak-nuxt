@@ -7,7 +7,7 @@ import { messengerOrigin, parseJoinTarget } from './inviteLinks';
  * Match http(s), www., app /messenger/join|@ paths, and bare domains
  * (e.g. example.com/path) when they appear alone or mixed with other text.
  */
-const URL_PATTERN = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|\/messenger\/(?:join\/[^\s<>"']+|@[^\s<>"']+)|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24})(?::\d{2,5})?(?:[\/?#][^\s<>"']*)?/gi;
+const URL_PATTERN = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|\/messenger\/(?:join\/[^\s<>"']+|@[^\s<>"']+)|@[a-zA-Z][a-zA-Z0-9_]{2,31}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,24})(?::\d{2,5})?(?:[\/?#][^\s<>"']*)?/gi;
 
 const TRAILING_PUNCT = /[.,;:!?،؛»"'…]+$/;
 
@@ -92,7 +92,7 @@ export function withLinkFlag(meta, body) {
 /** First detectable normalized href in body (for link previews), or ''. */
 export function extractFirstLink(body) {
   const parts = linkifyMessageBody(body);
-  const hit = parts.find((p) => p?.type === 'link' && p.href);
+  const hit = parts.find((p) => p?.type === 'link' && !p.isMention && p.href);
   return hit?.href || '';
 }
 
@@ -110,8 +110,28 @@ export function linkifyMessageBody(body) {
   while (m) {
     const full = m[0];
     const start = m.index;
-    // Do not linkify the domain part of an email address (e.g. user@example.com).
     const prevChar = start > 0 ? text[start - 1] : '';
+    if (full.startsWith('@')) {
+      const isValidMentionStart = !prevChar || !/[a-zA-Z0-9_.+-]/.test(prevChar);
+      if (start > last) {
+        parts.push({ type: 'text', text: text.slice(last, start) });
+      }
+      if (isValidMentionStart) {
+        parts.push({
+          type: 'link',
+          text: full,
+          href: `/messenger/${full}`,
+          isMention: true,
+          username: full.slice(1),
+        });
+      } else {
+        parts.push({ type: 'text', text: full });
+      }
+      last = start + full.length;
+      m = URL_PATTERN.exec(text);
+      continue;
+    }
+    // Do not linkify the domain part of an email address (e.g. user@example.com).
     const isEmailDomain = prevChar === '@' && !/^https?:\/\//i.test(full);
     const trimmed = trimTrailingPunct(full);
     const end = start + trimmed.length;
@@ -176,4 +196,35 @@ export function classifyMessageHref(href) {
   }
 
   return { kind: 'external', href: url.href };
+}
+
+/**
+ * Extract unique lowercase @usernames mentioned in a message body.
+ */
+export function extractMentionUsernames(body) {
+  const text = String(body ?? '');
+  if (!text || !text.includes('@')) return [];
+  const out = [];
+  const seen = new Set();
+  const re = /@[a-zA-Z][a-zA-Z0-9_]{2,31}/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const prev = m.index > 0 ? text[m.index - 1] : '';
+    if (prev && /[a-zA-Z0-9_.+-]/.test(prev)) continue;
+    const uname = m[0].slice(1).toLowerCase();
+    if (!seen.has(uname)) {
+      seen.add(uname);
+      out.push(uname);
+    }
+  }
+  return out;
+}
+
+/**
+ * True when `body` contains a valid @username mention of `username`.
+ */
+export function bodyMentionsUsername(body, username) {
+  const target = String(username || '').trim().replace(/^@/, '').toLowerCase();
+  if (!target) return false;
+  return extractMentionUsernames(body).includes(target);
 }

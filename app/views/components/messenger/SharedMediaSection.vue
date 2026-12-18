@@ -392,6 +392,7 @@ export default {
       videoUrls: {},
       /** messageId → decrypted/blob preview URL for grid tiles */
       previewUrls: {},
+      fullPreviewIds: {},
       hydrateToken: 0,
       tabDrag: { active: false, startX: 0, scrollLeft: 0, moved: false },
       viewer: { open: false, src: '', type: 'photo', message: null, items: [], index: 0 },
@@ -521,6 +522,7 @@ export default {
       this.failedCovers = {};
       this.frameCaptures = {};
       this.videoUrls = {};
+      this.fullPreviewIds = {};
       this.loadToken += 1;
       this.hydrateToken += 1;
       if (!this.conversationId || this.tab === 'members') return;
@@ -804,12 +806,30 @@ export default {
         }
       }
 
-      if (this.previewUrls[m.id]) return;
-      const local = meta.local_url || meta.local_cover || null;
-      if (local && (String(local).startsWith('blob:') || String(local).startsWith('data:'))) {
-        this.previewUrls = { ...this.previewUrls, [m.id]: local };
-        return;
+      if (!this.previewUrls[m.id]) {
+        const local = meta.local_url || meta.local_cover || null;
+        if (local && (String(local).startsWith('blob:') || String(local).startsWith('data:'))) {
+          this.previewUrls = { ...this.previewUrls, [m.id]: local };
+          this.fullPreviewIds = { ...this.fullPreviewIds, [m.id]: true };
+          return;
+        }
       }
+      // Prefer the full cached photo when already downloaded; only fall back to
+      // lightweight thumbnail when the full photo is not in cache yet.
+      if (m.type === 'photo' && !this.fullPreviewIds?.[m.id]) {
+        const fullRemote = meta.url || meta.cdn_url || null;
+        if (fullRemote && (!encrypted || (m._mediaKey && m._mediaIv))) {
+          try {
+            const cachedFull = await getCachedBlobUrl(fullRemote, m);
+            if (cachedFull) {
+              this.previewUrls = { ...this.previewUrls, [m.id]: cachedFull };
+              this.fullPreviewIds = { ...this.fullPreviewIds, [m.id]: true };
+              return;
+            }
+          } catch { /* fallback to thumb */ }
+        }
+      }
+      if (this.previewUrls[m.id]) return;
       // Only fetch lightweight thumbnails/covers for grid tiles — never auto-download
       // full photo/audio/document files when opening a profile.
       let remote = null;
@@ -1046,6 +1066,7 @@ export default {
     },
     mediaUrl(m) {
       if (!m?.id || this.failedVideos[m.id]) return '';
+      if (this.videoUrls[m.id]) return this.videoUrls[m.id];
       const resolved = this.resolvedSrc(m);
       if (resolved) return resolved;
       const raw = this.metaOf(m).url || '';

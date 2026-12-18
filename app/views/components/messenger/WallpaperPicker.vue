@@ -49,32 +49,11 @@
       <div v-if="pendingFile" class="wp-preview-badge">{{ $t('messenger.wallpaperLocalPreview') }}</div>
     </div>
 
-    <!-- Segmented mode control -->
-    <div class="wp-seg" role="tablist">
+    <!-- Upload custom background -->
+    <div class="wp-seg">
       <button
         type="button"
-        role="tab"
-        :aria-selected="showPatternTab"
-        :class="['wp-seg-btn', showPatternTab ? 'is-on' : '']"
-        @click="openPatternTab"
-      >{{ $t('messenger.bgTypePattern') }}</button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="draft.type === 'neon'"
-        :class="['wp-seg-btn', draft.type === 'neon' ? 'is-on' : '']"
-        @click="setNeon"
-      >{{ $t('messenger.bgTypeNeon') }}</button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="showImageTab"
-        :class="['wp-seg-btn', showImageTab ? 'is-on' : '']"
-        @click="openImageTab"
-      >{{ $t('messenger.bgTypeImage') }}</button>
-      <button
-        type="button"
-        class="wp-seg-btn"
+        class="wp-seg-btn is-on"
         :disabled="busy"
         @click="pickUpload"
       >
@@ -86,324 +65,69 @@
       <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFilePicked" />
     </div>
 
-    <!-- PATTERN (SVG doodles + tiling textures) -->
-    <template v-if="showPatternTab">
-      <p class="wp-label">{{ $t('messenger.pattern') }}</p>
-      <div class="wp-pattern-grid">
-        <button
-          v-for="p in patterns"
-          :key="p.id"
-          type="button"
-          :class="['wp-swatch', draft.type === 'pattern' && draft.pattern === p.id ? 'is-on' : '']"
-          :style="swatchStyle(p.id)"
-          :title="p.id === 'none' ? $t('messenger.pattern_none') : $t('messenger.pattern') + ' ' + p.n"
-          @click="set({ type: 'pattern', pattern: p.id })"
-        >
-          <span v-if="p.id === 'none'" class="wp-swatch-none">{{ $t('messenger.pattern_none') }}</span>
-          <span v-else class="wp-swatch-fill" :style="swatchPatternStyle(p.id)" />
-        </button>
-      </div>
-
-      <template v-if="patternTextures.length">
-        <p class="wp-label">{{ $t('messenger.patternTextures') }}</p>
-        <div class="wp-gallery wp-gallery--textures">
-          <button
-            v-for="img in patternTextures"
-            :key="'tex-' + img.id"
-            type="button"
-            :class="['wp-tile', draft.type === 'image' && draft.image === img.id ? 'is-on' : '']"
-            :style="{ backgroundImage: 'url(\'' + img.url + '\')', backgroundSize: (img.tile || 120) + 'px' }"
-            :title="img.id"
-            @click="selectPatternTexture(img)"
-          />
-        </div>
-      </template>
-
-      <template v-if="draft.type === 'pattern'">
-        <p class="wp-label">تم‌های آماده تلگرامی</p>
-        <div class="wp-neon-grid">
-          <button
-            v-for="tp in tgThemePresets"
-            :key="tp.id"
-            type="button"
-            :class="['wp-neon-swatch', isTgThemePreset(tp) ? 'is-on' : '']"
-            :style="tgThemeSwatchStyle(tp)"
-            :title="tp.label"
-            @click="applyTgThemePreset(tp)"
-          >
-            <span class="block text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/40 text-white truncate">{{ tp.label }}</span>
-          </button>
-        </div>
-
-        <div class="wp-slider-head wp-light-head">
-          <span>{{ $t('messenger.lightStyle') }}</span>
-          <button
-            v-if="currentLightRotate"
-            type="button"
-            class="wp-rotate"
-            :title="$t('messenger.lightRotate')"
-            @click="rotateLight"
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 018-8 8.2 8.2 0 017.4 5M20 4v5h-5M20 12a8 8 0 01-8 8 8.2 8.2 0 01-7.4-5M4 20v-5h5" />
-            </svg>
-          </button>
-        </div>
-        <div class="wp-light-grid" role="listbox">
-          <button
-            v-for="ls in lightStyles"
-            :key="ls.id"
-            type="button"
-            role="option"
-            :aria-selected="draft.light === ls.id"
-            :class="['wp-light', draft.light === ls.id ? 'is-on' : '']"
-            :style="lightChipStyle(ls.id)"
-            :title="$t('messenger.light_' + ls.id)"
-            @click="set({ light: ls.id })"
-          />
-        </div>
-        <p class="wp-hint">{{ $t('messenger.lightStyleHint') }}</p>
-
-        <p class="wp-label">{{ $t('messenger.lightColor') }}</p>
-        <div class="wp-colors">
-          <button
-            v-for="col in glowColors"
-            :key="'glow-' + col"
-            type="button"
-            :class="['wp-color', draft.glow === col ? 'is-on' : '']"
-            :style="{ backgroundColor: col }"
-            @click="set({ glow: col })"
-          />
-          <label class="wp-color wp-color--custom" :title="$t('messenger.customColor')">
-            <input type="color" :value="draft.glow" @input="set({ glow: $event.target.value })" />
-            <span>+</span>
-          </label>
-        </div>
-
-        <div class="wp-slider">
-          <div class="wp-slider-head">
-            <span>{{ $t('messenger.intensity') }}</span>
-            <strong>{{ draft.intensity }}%</strong>
-          </div>
-          <input
-            class="wp-range"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            :value="draft.intensity"
-            :style="rangeFill(draft.intensity, 100)"
-            @input="set({ intensity: Number($event.target.value) })"
-          />
-          <p class="wp-hint">{{ $t('messenger.patternIntensityHint') }}</p>
-        </div>
-
-        <div class="wp-slider">
-          <div class="wp-slider-head">
-            <span>{{ $t('messenger.patternScale') }}</span>
-            <strong>{{ draft.scale }}%</strong>
-          </div>
-          <input
-            class="wp-range"
-            type="range"
-            min="30"
-            max="200"
-            step="5"
-            :value="draft.scale"
-            :style="rangeFill(draft.scale - 30, 170)"
-            @input="set({ scale: Number($event.target.value) })"
-          />
-          <p class="wp-hint">{{ $t('messenger.patternScaleHint') }}</p>
-        </div>
-      </template>
-
-      <template v-else-if="isPatternTexture">
-        <div class="wp-slider">
-          <div class="wp-slider-head">
-            <span>{{ $t('messenger.wallpaperDim') }}</span>
-            <strong>{{ draft.dim }}%</strong>
-          </div>
-          <input
-            class="wp-range"
-            type="range"
-            min="0"
-            max="80"
-            step="1"
-            :value="draft.dim"
-            :style="rangeFill(draft.dim, 80)"
-            @input="set({ dim: Number($event.target.value) })"
-          />
-        </div>
-      </template>
-    </template>
-
-    <!-- NEON / AURORA -->
-    <template v-else-if="draft.type === 'neon'">
-      <p class="wp-label">{{ $t('messenger.neonPresets') }}</p>
-      <div class="wp-neon-grid">
-        <button
-          v-for="n in neonPresets"
-          :key="n.id"
-          type="button"
-          :class="['wp-neon-swatch', isNeonPreset(n) ? 'is-on' : '']"
-          :style="neonSwatchStyle(n)"
-          :title="n.id"
-          @click="applyNeonPreset(n)"
-        />
-      </div>
-
-      <p class="wp-label">{{ $t('messenger.color') }}</p>
-      <div class="wp-colors">
-        <button
-          v-for="col in colors"
-          :key="'base-' + col"
-          type="button"
-          :class="['wp-color', draft.color === col ? 'is-on' : '']"
-          :style="{ backgroundColor: col }"
-          @click="set({ color: col })"
-        />
-        <label class="wp-color wp-color--custom" :title="$t('messenger.customColor')">
-          <input type="color" :value="draft.color" @input="set({ color: $event.target.value })" />
-          <span>+</span>
-        </label>
-      </div>
-
-      <p class="wp-label">{{ $t('messenger.neonGlowColor') }}</p>
-      <div class="wp-colors">
-        <button
-          v-for="n in neonPresets"
-          :key="'glow-' + n.id"
-          type="button"
-          :class="['wp-color', draft.glow === n.glow ? 'is-on' : '']"
-          :style="{ backgroundColor: n.glow }"
-          @click="set({ glow: n.glow })"
-        />
-        <label class="wp-color wp-color--custom" :title="$t('messenger.customColor')">
-          <input type="color" :value="draft.glow" @input="set({ glow: $event.target.value })" />
-          <span>+</span>
-        </label>
-      </div>
-
-      <div class="wp-slider">
-        <div class="wp-slider-head">
-          <span>{{ $t('messenger.neonIntensity') }}</span>
-          <strong>{{ draft.intensity }}%</strong>
-        </div>
-        <input
-          class="wp-range"
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          :value="draft.intensity"
-          :style="rangeFill(draft.intensity, 100)"
-          @input="set({ intensity: Number($event.target.value) })"
-        />
-        <p class="wp-hint">{{ $t('messenger.neonIntensityHint') }}</p>
-      </div>
-
-      <div class="wp-slider">
-        <div class="wp-slider-head">
-          <span>{{ $t('messenger.neonScale') }}</span>
-          <strong>{{ draft.scale }}%</strong>
-        </div>
-        <input
-          class="wp-range"
-          type="range"
-          min="50"
-          max="200"
-          step="5"
-          :value="draft.scale"
-          :style="rangeFill(draft.scale - 50, 150)"
-          @input="set({ scale: Number($event.target.value) })"
-        />
-        <p class="wp-hint">{{ $t('messenger.neonScaleHint') }}</p>
-      </div>
-
-      <div class="wp-slider">
-        <div class="wp-slider-head">
-          <span>{{ $t('messenger.neonBlur') }}</span>
-          <strong>{{ draft.blur }}</strong>
-        </div>
-        <input
-          class="wp-range"
-          type="range"
-          min="8"
-          max="80"
-          step="1"
-          :value="draft.blur"
-          :style="rangeFill(draft.blur - 8, 72)"
-          @input="set({ blur: Number($event.target.value) })"
-        />
-        <p class="wp-hint">{{ $t('messenger.neonBlurHint') }}</p>
-      </div>
-    </template>
-
-    <!-- IMAGE / CUSTOM (photos + uploads — not tiling pattern textures) -->
-    <template v-else-if="showImageTab">
-      <template v-if="myWallpapers.length">
-        <p class="wp-label">{{ $t('messenger.myWallpapers') }}</p>
-        <div class="wp-gallery">
-          <div v-for="w in myWallpapers" :key="'mw-' + w.id" class="wp-tile-wrap">
-            <button
-              type="button"
-              :class="['wp-tile', isSelectedCustom(w) ? 'is-on' : '']"
-              :style="customWallpaperTileStyle(w)"
-              @click="selectCustom(w)"
-            />
-            <button type="button" class="wp-tile-x" :title="$t('messenger.delete')" @click.stop="removeWallpaper(w)">
-              <svg viewBox="0 0 24 24" fill="none"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-          </div>
-        </div>
-      </template>
-
-      <p class="wp-label">{{ $t('messenger.gallery') }}</p>
+    <!-- IMAGE / CUSTOM (photos + uploads) -->
+    <template v-if="myWallpapers.length">
+      <p class="wp-label">{{ $t('messenger.myWallpapers') }}</p>
       <div class="wp-gallery">
-        <button
-          v-for="img in images"
-          :key="img.id"
-          type="button"
-          :class="['wp-tile', draft.type === 'image' && draft.image === img.id ? 'is-on' : '']"
-          :style="{ backgroundImage: 'url(\'' + img.url + '\')' }"
-          :title="img.id"
-          @click="selectBundled(img)"
-        />
-      </div>
-
-      <div class="wp-slider">
-        <div class="wp-slider-head">
-          <span>{{ $t('messenger.wallpaperBlur') }}</span>
-          <strong>{{ draft.blur }}</strong>
+        <div v-for="w in myWallpapers" :key="'mw-' + w.id" class="wp-tile-wrap">
+          <button
+            type="button"
+            :class="['wp-tile', isSelectedCustom(w) ? 'is-on' : '']"
+            :style="customWallpaperTileStyle(w)"
+            @click="selectCustom(w)"
+          />
+          <button type="button" class="wp-tile-x" :title="$t('messenger.delete')" @click.stop="removeWallpaper(w)">
+            <svg viewBox="0 0 24 24" fill="none"><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
         </div>
-        <input
-          class="wp-range"
-          type="range"
-          min="0"
-          max="40"
-          step="1"
-          :value="draft.blur"
-          :style="rangeFill(draft.blur, 40)"
-          @input="set({ blur: Number($event.target.value) })"
-        />
-      </div>
-      <div class="wp-slider">
-        <div class="wp-slider-head">
-          <span>{{ $t('messenger.wallpaperDim') }}</span>
-          <strong>{{ draft.dim }}%</strong>
-        </div>
-        <input
-          class="wp-range"
-          type="range"
-          min="0"
-          max="80"
-          step="1"
-          :value="draft.dim"
-          :style="rangeFill(draft.dim, 80)"
-          @input="set({ dim: Number($event.target.value) })"
-        />
       </div>
     </template>
+
+    <p class="wp-label">{{ $t('messenger.gallery') }}</p>
+    <div class="wp-gallery">
+      <button
+        v-for="img in images"
+        :key="img.id"
+        type="button"
+        :class="['wp-tile', draft.type === 'image' && draft.image === img.id ? 'is-on' : '']"
+        :style="{ backgroundImage: 'url(\'' + img.url + '\')' }"
+        :title="img.id"
+        @click="selectBundled(img)"
+      />
+    </div>
+
+    <div class="wp-slider">
+      <div class="wp-slider-head">
+        <span>{{ $t('messenger.wallpaperBlur') }}</span>
+        <strong>{{ draft.blur }}</strong>
+      </div>
+      <input
+        class="wp-range"
+        type="range"
+        min="0"
+        max="40"
+        step="1"
+        :value="draft.blur"
+        :style="rangeFill(draft.blur, 40)"
+        @input="set({ blur: Number($event.target.value) })"
+      />
+    </div>
+    <div class="wp-slider">
+      <div class="wp-slider-head">
+        <span>{{ $t('messenger.wallpaperDim') }}</span>
+        <strong>{{ draft.dim }}%</strong>
+      </div>
+      <input
+        class="wp-range"
+        type="range"
+        min="0"
+        max="80"
+        step="1"
+        :value="draft.dim"
+        :style="rangeFill(draft.dim, 80)"
+        @input="set({ dim: Number($event.target.value) })"
+      />
+    </div>
 
     <!-- Actions -->
     <div class="wp-actions">

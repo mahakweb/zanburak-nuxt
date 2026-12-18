@@ -5,6 +5,7 @@
       'chat-frame flex flex-col h-full relative z-[1] bg-transparent w-full gap-0',
       conversation ? 'chat-frame--active' : '',
       (composerLift || showStickerSuggestOverlay) ? 'chat-frame--lift' : '',
+      (isMobileEmojiMode && !surfaceTransition && !pendingKeyboardInset) ? 'chat-frame--dock-animate' : '',
     ]"
     :style="rootLayoutStyle"
     @touchstart.passive="onPageTouchStart" @touchmove.passive="onPageTouchMove" @touchend="onPageTouchEnd"
@@ -13,6 +14,7 @@
     @dragleave.prevent="onChatDragLeave"
     @drop.prevent="onChatFilesDrop"
     @pointerdown.capture="onChatSurfacePointerDown"
+    @mousedown.capture="onChatSurfaceMouseDown"
     @pointermove.capture="onChatSurfacePointerMove"
     @pointerup.capture="onChatSurfacePointerUp"
     @pointercancel.capture="onChatSurfacePointerUp"
@@ -180,7 +182,7 @@
             data-msg-font="header"
             class="chat-chrome-panel absolute inset-0 flex items-center gap-2 px-3 chat-chrome bg-[#f4f4f5] dark:bg-[#0e1621]"
           >
-            <button @click="onHeaderBack"
+            <button v-if="!previewMode" @click="onHeaderBack"
               class="lg:hidden p-1.5 -ms-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500">
               <SolarIcon name="back" class="w-5 h-5 rtl:rotate-180" />
             </button>
@@ -188,8 +190,8 @@
               role="button"
               tabindex="0"
               class="flex items-center gap-3 flex-1 min-w-0 text-start cursor-pointer"
-              @click="$emit('open-profile', isCommunity || isSaved ? conversation : partner)"
-              @keydown.enter.prevent="$emit('open-profile', isCommunity || isSaved ? conversation : partner)"
+              @click="previewMode ? $emit('open-preview-chat') : $emit('open-profile', isCommunity || isSaved ? conversation : partner)"
+              @keydown.enter.prevent="previewMode ? $emit('open-preview-chat') : $emit('open-profile', isCommunity || isSaved ? conversation : partner)"
             >
               <MessengerAvatar :user="partner" size="sm" :saved="isSaved" :online="showPeerOnlineDot" />
               <div class="flex-1 min-w-0">
@@ -261,7 +263,7 @@
               </div>
             </div>
             <!-- Desktop: separate voice & video call buttons -->
-            <div v-if="canPlaceAudioCall || canPlaceVideoCall" class="hidden sm:flex items-center">
+            <div v-if="!previewMode && (canPlaceAudioCall || canPlaceVideoCall)" class="hidden sm:flex items-center">
               <button
                 v-if="canPlaceAudioCall"
                 type="button"
@@ -285,6 +287,7 @@
             </div>
 
             <button
+              v-if="!previewMode"
               type="button"
               class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500"
               :title="$t('messenger.search')"
@@ -292,8 +295,8 @@
             >
               <SolarIcon name="search" class="w-5 h-5" />
             </button>
-            <div ref="headerMenuWrap" class="relative">
-              <button ref="headerMenuBtn" type="button" @click.stop="toggleHeaderMenu"
+            <div v-if="!previewMode" ref="headerMenuWrap" class="relative">
+              <button ref="headerMenuBtn" type="button" @pointerdown.stop.prevent @touchstart.stop @click.stop.prevent="toggleHeaderMenu"
                 class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500">
                 <SolarIcon name="moreDotsVertical" class="w-5 h-5" />
               </button>
@@ -302,6 +305,7 @@
                   ref="headerMenuPanel"
                   class="tg-menu fixed"
                   :style="headerMenuStyle"
+                  @pointerdown.stop
                   @click.stop>
                 <button v-if="canPlaceAudioCall" type="button" @click="headerAction('call-audio')" class="tg-menu-item">
                   <span class="tg-menu-item-glyph" aria-hidden="true">
@@ -718,7 +722,7 @@
         </div>
       </div>
       <div
-        v-else-if="canSend"
+        v-else-if="!previewMode && canSend"
         :class="['composer-bar chat-chrome flex-shrink-0 bg-[#f4f4f5] dark:bg-[#0e1621] relative overflow-visible', chromeEdgeClassTop, { 'z-40': composerLift || composerFormatBarVisible || showStickerSuggestOverlay }]"
         >
           <div class="chat-column overflow-visible">
@@ -750,7 +754,12 @@
           </div>
 
           <!-- Forward bar -->
-          <div v-else-if="pendingForward && !editingMessage" class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5 relative">
+          <div
+            v-else-if="pendingForward && !editingMessage"
+            class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5 relative"
+            @pointerdown.prevent
+            @mousedown.prevent
+          >
             <div class="flex items-stretch gap-2 min-w-0 flex-1">
               <div ref="forwardMenuWrap" class="relative flex-shrink-0 self-center">
                 <button
@@ -793,14 +802,19 @@
             <button
               type="button"
               class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
-              @click="cancelPendingForward"
+              @click.stop="cancelPendingForward"
             >
               <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
 
           <!-- Edit bar (Telegram-style: supports adding/editing/replacing media) -->
-          <div v-else-if="editingMessage" class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5">
+          <div
+            v-else-if="editingMessage"
+            class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5"
+            @pointerdown.prevent
+            @mousedown.prevent
+          >
             <div class="flex items-center gap-2 min-w-0 flex-1">
               <!-- Text-only message: combined edit+attach button on start -->
               <button
@@ -867,14 +881,19 @@
               </button>
             </div>
 
-            <button @click="cancelEdit"
+            <button type="button" @click.stop="cancelEdit"
               class="p-1 rounded-full hover:bg-[rgba(var(--tg-blue-rgb),0.1)] dark:hover:bg-white/10 text-gray-500 flex-shrink-0">
               <SolarIcon name="close" class="w-4 h-4" />
             </button>
           </div>
 
           <!-- Live link preview bar (Telegram-style while typing/pasting/editing a URL) -->
-          <div v-if="composerLinkPreviewVisible" class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5 relative">
+          <div
+            v-if="composerLinkPreviewVisible"
+            class="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5 relative"
+            @pointerdown.prevent
+            @mousedown.prevent
+          >
             <div class="flex items-stretch gap-2 min-w-0 flex-1">
               <div ref="linkPreviewMenuWrap" class="relative flex-shrink-0 self-center">
                 <button
@@ -926,7 +945,7 @@
               type="button"
               class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-500 flex-shrink-0"
               :title="$t('messenger.removeLinkPreview')"
-              @click="suppressComposerLinkPreview"
+              @click.stop="suppressComposerLinkPreview"
             >
               <SolarIcon name="close" class="w-4 h-4" />
             </button>
@@ -938,6 +957,7 @@
           <div
             v-if="composerFormatBarVisible"
             class="composer-fmt-bar flex justify-center px-2 pt-1"
+            @pointerdown.prevent
             @mousedown.prevent
           >
             <button
@@ -1005,7 +1025,7 @@
             <button
               v-if="voiceRecording && voicePaused"
               type="button"
-              class="voice-rec-trash flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-red-500 hover:bg-red-500/10"
+              class="voice-rec-trash flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full text-gray-600 dark:text-white/90 hover:bg-black/5 dark:hover:bg-white/10 transition"
               :title="$t('messenger.cancel')"
               :aria-label="$t('messenger.cancel')"
               @click="cancelVoiceRecord"
@@ -1051,11 +1071,14 @@
                 ]"
               />
 
-              <!-- Locked + paused: fine trim waveform + play badge -->
+              <!-- Locked + paused: Telegram-style accent waveform pill + trim handles + center play/time badge -->
               <div
                 v-if="voiceRecording && voiceLocked && voicePaused"
-                class="voice-paused-panel relative flex-1 flex items-center min-w-0 h-10 mb-0.5 rounded-2xl"
+                class="voice-paused-panel relative flex-1 flex items-center min-w-0 h-[34px] mb-1 rounded-[12px]"
                 dir="ltr"
+                @touchstart.stop
+                @touchmove.stop
+                @touchend.stop
               >
                 <div class="voice-trim flex-1 min-w-0">
                   <div class="voice-trim-inner" @pointerdown.prevent="onVoiceTrimPointerDown">
@@ -1064,8 +1087,8 @@
                         v-for="(p, i) in voiceWaveBars"
                         :key="'vp'+i"
                         class="voice-trim-bar"
-                        :class="{ 'is-out': voiceBarOutsideTrim(i) }"
-                        :style="{ height: `${Math.round(18 + p * 82)}%` }"
+                        :class="{ 'is-out': voiceBarOutsideTrim(i), 'is-played': !voiceBarOutsideTrim(i) && voiceBarPlayed(i) }"
+                        :style="{ height: `${Math.round(14 + p * 86)}%` }"
                       />
                     </div>
                     <div
@@ -1082,7 +1105,6 @@
                       role="slider"
                       :aria-valuenow="Math.round(voiceTrimEnd)"
                     />
-                    <div class="voice-trim-playhead" :style="{ left: `${voicePlayheadPct}%` }" />
                   </div>
                 </div>
                 <button
@@ -1093,10 +1115,8 @@
                   @click.stop="toggleVoicePreviewPlayback"
                   @pointerdown.stop
                 >
-                  <span class="voice-preview-badge-orb">
-                    <SolarIcon v-if="voicePreviewPlaying" name="pause" class="w-2.5 h-2.5" />
-                    <SolarIcon v-else name="play" class="w-2.5 h-2.5 ms-px" />
-                  </span>
+                  <SolarIcon v-if="voicePreviewPlaying" name="pause" class="w-3.5 h-3.5 shrink-0" />
+                  <SolarIcon v-else name="play" class="w-3.5 h-3.5 shrink-0" />
                   <span class="voice-preview-badge-time tabular-nums">{{ voiceTrimDurationLabel }}</span>
                 </button>
               </div>
@@ -1403,30 +1423,35 @@
            Not in document flow — reserved via root paddingBottom so total height stays exact.
            Picker stays mounted (v-show) so the second tap is instant. -->
       <div
-        v-if="isMobileEmojiMode && conversation && canSend"
+        v-if="!previewMode && isMobileEmojiMode && conversation && canSend"
         class="emoji-keyboard-dock"
         :class="{
           'is-switching': pendingKeyboardInset && !emojiOpen,
           'is-closed': !mobileEmojiDockVisible,
-          'pointer-events-none': emojiDockGhostGuard,
+          'is-animate': !surfaceTransition && !pendingKeyboardInset,
         }"
-        :style="{ height: mobileEmojiDockVisible ? `${emojiPanelHeight}px` : '0px' }"
+        :style="{ height: mobileEmojiDockVisible ? `${mobileDockDisplayHeight}px` : '0px' }"
         :aria-hidden="!emojiOpen"
+        @pointerdown.stop
+        @click.stop
       >
-        <MessengerEmojiPicker
-          v-show="emojiOpen"
-          ref="emojiPicker"
-          mobile
-          class="emoji-dock-panel"
-          :initial-mode="lastEmojiPanelMode"
-          @mode-change="onEmojiPanelModeChange"
-          @select="onEmojiSelect"
-          @backspace="onEmojiBackspace"
-          @send-gif="onSendGifFromPanel"
-          @send-sticker="onSendStickerFromPanel"
-          @compose-stickers="openStickerComposer"
-          @edit-sticker="openStickerEditor"
-        />
+        <transition :name="surfaceTransition === 'to-keyboard' ? '' : 'emoji-slide'">
+          <MessengerEmojiPicker
+            v-show="emojiOpen"
+            ref="emojiPicker"
+            mobile
+            class="emoji-dock-panel"
+            :class="{ 'pointer-events-none': emojiDockGhostGuard }"
+            :initial-mode="lastEmojiPanelMode"
+            @mode-change="onEmojiPanelModeChange"
+            @select="onEmojiSelect"
+            @backspace="onEmojiBackspace"
+            @send-gif="onSendGifFromPanel"
+            @send-sticker="onSendStickerFromPanel"
+            @compose-stickers="openStickerComposer"
+            @edit-sticker="openStickerEditor"
+          />
+        </transition>
       </div>
 
       <!-- Pinned messages view — replaces chat content only (Telegram Web) -->
@@ -1853,7 +1878,7 @@ function readLastEmojiPanelMode() {
 
 function defaultEmojiPanelHeight() {
   if (typeof window === 'undefined') return DEFAULT_EMOJI_PANEL_HEIGHT;
-  return Math.round(Math.min(420, Math.max(260, window.innerHeight * 0.42)));
+  return Math.round(Math.min(285, Math.max(230, window.innerHeight * 0.30)));
 }
 
 // Telegram-style: a single message longer than this is sent as several
@@ -1900,6 +1925,8 @@ export default {
     profileOpen: { type: Boolean, default: false },
     /** Desktop emoji/sticker sidebar open (MessengerPage right rail). */
     emojiSidebarOpen: { type: Boolean, default: false },
+    /** Telegram-style chat peek preview (never marks read, hides composer). */
+    previewMode: { type: Boolean, default: false },
     connected: { type: Boolean, default: false },
     connectionState: { type: String, default: 'connecting' },
     connectionDisplayStatus: { type: String, default: '' },
@@ -1910,7 +1937,7 @@ export default {
       consumeChatAccessoryTap: () => this.consumeChatAccessoryTap(),
     };
   },
-  emits: ['send', 'send-media', 'edit', 'edit-media', 'request-delete', 'request-delete-selected', 'typing', 'clear', 'delete-conversation', 'mute', 'load-more', 'back', 'open-forward', 'confirm-forward', 'open-profile', 'open-chat-with-user', 'open-community', 'reveal-message', 'retry-message', 'delete-failed-message', 'cancel-upload', 'join-community', 'open-link', 'accessory-change', 'open-wallpaper', 'composer-lift', 'emoji-sidebar-change', 'sticker-packs-changed', 'jump-to-message', 'open-playlist'],
+  emits: ['send', 'send-media', 'edit', 'edit-media', 'request-delete', 'request-delete-selected', 'typing', 'clear', 'delete-conversation', 'mute', 'load-more', 'back', 'open-forward', 'confirm-forward', 'open-profile', 'open-chat-with-user', 'open-community', 'reveal-message', 'retry-message', 'delete-failed-message', 'cancel-upload', 'join-community', 'open-link', 'accessory-change', 'open-wallpaper', 'composer-lift', 'emoji-sidebar-change', 'sticker-packs-changed', 'jump-to-message', 'open-playlist', 'open-preview-chat'],
   data() {
     return {
       text: '',
@@ -1960,6 +1987,7 @@ export default {
       composerLinkTimer: null,
       inputMenu: { visible: false, x: 0, y: 0, mode: 'format' },
       inputSel: { start: 0, end: 0 },
+      inputMenuPage: 'main',
       clipCanPaste: false,
       composerFocused: false,
       /** Mobile: 'none' = caret without soft keyboard; 'text' = normal typing. */
@@ -2057,6 +2085,7 @@ export default {
       voicePreviewUrl: '',
       voicePeaks: [],
       voiceLivePeaks: [],
+      voiceAllPeaks: [],
       voiceInstantLevel: 0,
       voiceDurationSec: 0,
       voiceTrimStart: 0,
@@ -2071,6 +2100,7 @@ export default {
       emojiOpen: false,
       emojiDockGhostGuard: false,
       emojiPanelHeight: defaultEmojiPanelHeight(),
+      liveKbHeight: 0,
       lastEmojiPanelMode: readLastEmojiPanelMode(),
       lastKeyboardOffsetTop: 0,
       pendingKeyboardInset: false,
@@ -2182,8 +2212,8 @@ export default {
     voiceWaveBars() {
       if (this.voicePaused && this.voicePeaks.length) return this.voicePeaks;
       if (this.voiceLivePeaks.length) return this.voiceLivePeaks;
-      // Idle pulse bars while analyser warms up (Telegram-like).
-      return Array.from({ length: 36 }, (_, i) => 0.18 + ((i * 13) % 11) / 22);
+      if (this.voiceAllPeaks.length) return this.resampleVoicePeaks(this.voiceAllPeaks, 48);
+      return Array.from({ length: 48 }, () => 0.14);
     },
     /** 0..1 live mic energy for Telegram-style hold-button pulse scale. */
     voiceHoldLevel() {
@@ -2248,7 +2278,7 @@ export default {
       if (dockOn) {
         return {
           ...swipe,
-          paddingBottom: `${this.emojiPanelHeight}px`,
+          paddingBottom: `${this.mobileDockDisplayHeight}px`,
         };
       }
       return swipe;
@@ -2378,6 +2408,13 @@ export default {
     /** Keep dock height while swapping emoji ↔ keyboard so messages never jump. */
     mobileEmojiDockVisible() {
       return this.emojiOpen || this.pendingKeyboardInset;
+    },
+    mobileDockDisplayHeight() {
+      if (this.emojiOpen) return this.emojiPanelHeight;
+      if (this.pendingKeyboardInset) {
+        return Math.max(0, this.emojiPanelHeight - (this.liveKbHeight || 0));
+      }
+      return 0;
     },
     /** Mobile dock or desktop sidebar emoji panel is active. */
     emojiPanelActive() {
@@ -2835,12 +2872,29 @@ export default {
       return items;
     },
     inputFormatMenuItems() {
+      const hasSel = (this.inputSel?.end || 0) > (this.inputSel?.start || 0);
+      const hasText = String(this.text || '').length > 0;
+      if (this.inputMenuPage === 'more') {
+        return [
+          { label: this.$t('messenger.back'), icon: 'chevronUp', value: 'menu-back-main', keepOpen: true },
+          { divider: true },
+          { label: this.$t('messenger.formatBold'), icon: 'bold', value: 'fmt-bold', trailing: '**' },
+          { label: this.$t('messenger.formatItalic'), icon: 'italic', value: 'fmt-italic', trailing: '*' },
+          { label: this.$t('messenger.formatUnderline'), icon: 'underline', value: 'fmt-underline', trailing: '__' },
+          { label: this.$t('messenger.formatSuperscript'), icon: 'superscript', value: 'fmt-superscript', trailing: '^^' },
+          { label: this.$t('messenger.formatSubscript'), icon: 'subscript', value: 'fmt-subscript', trailing: ',,' },
+          { label: this.$t('messenger.formatMono'), icon: 'code', value: 'fmt-mono', trailing: '`' },
+          { label: this.$t('messenger.formatCode'), icon: 'code', value: 'fmt-code', trailing: '```' },
+          { label: this.$t('messenger.formatQuote'), icon: 'quote', value: 'fmt-quote', trailing: '>>..<<' },
+        ];
+      }
       return [
-        { label: this.$t('messenger.formatBold'), icon: 'bold', value: 'fmt-bold', trailing: '**' },
-        { label: this.$t('messenger.formatItalic'), icon: 'italic', value: 'fmt-italic', trailing: '*' },
-        { label: this.$t('messenger.formatUnderline'), icon: 'underline', value: 'fmt-underline', trailing: '__' },
-        { label: this.$t('messenger.formatSuperscript'), icon: 'superscript', value: 'fmt-superscript', trailing: '^^' },
-        { label: this.$t('messenger.formatSubscript'), icon: 'subscript', value: 'fmt-subscript', trailing: ',,' },
+        { label: this.$t('messenger.cut'), icon: 'scissors', value: 'edit-cut', disabled: !hasSel },
+        { label: this.$t('messenger.copy'), icon: 'copy', value: 'edit-copy', disabled: !hasSel },
+        { label: this.$t('messenger.paste'), icon: 'paste', value: 'edit-paste' },
+        { label: this.$t('messenger.selectAll'), icon: 'select', value: 'edit-select-all', disabled: !hasText },
+        { divider: true },
+        { label: this.$t('messenger.more'), icon: 'chevronDown', value: 'menu-more-format', trailing: 'Aa', keepOpen: true },
       ];
     },
     /** Empty → follow UI locale; while typing → first strong letter (Telegram). */
@@ -3058,15 +3112,18 @@ export default {
         this.scheduleComposerFocus({ openKeyboard: false });
       }
     },
-    showMenu(open) {
-      if (!open) this.scheduleComposerFocus({ openKeyboard: false });
+    showMenu() {
+      // Closing the header menu must not steal focus back to the bottom composer.
     },
     'msgMenu.visible'(open) {
-      // Opening the menu must never re-focus (that pops the soft keyboard).
+      // Opening or closing the menu must never steal focus or pop the soft keyboard
+      // unless Reply/Edit explicitly armed _preserveOpenKeyboardOnMenuClose.
       if (!open) {
         const keepKeyboard = !!this._preserveOpenKeyboardOnMenuClose;
         this._preserveOpenKeyboardOnMenuClose = false;
-        this.scheduleComposerFocus({ openKeyboard: keepKeyboard });
+        if (keepKeyboard) {
+          this.scheduleComposerFocus({ openKeyboard: true });
+        }
       }
     },
     'attachSheet.open'(open) {
@@ -3108,8 +3165,19 @@ export default {
   mounted() {
     document.addEventListener('click', this.onDocClick);
     document.addEventListener('pointerdown', this.onDocPointerDown, true);
+    document.addEventListener('selectionchange', this.onDocumentSelectionChange);
     this.bindDesktopSplitMq();
     this.loadEmojiPanelHeight();
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      navigator.permissions.query({ name: 'microphone' }).then((status) => {
+        this._micPermGranted = status?.state === 'granted';
+        if (status && typeof status.addEventListener === 'function') {
+          status.addEventListener('change', () => {
+            this._micPermGranted = status.state === 'granted';
+          });
+        }
+      }).catch(() => {});
+    }
     if (this.conversation) {
       this.onMessagesChange(this.messages || []);
       this.recordChannelViews(this.messages || []);
@@ -3142,6 +3210,7 @@ export default {
     // Keep media playing when leaving a chat view; MessengerPage stops on exit.
     document.removeEventListener('click', this.onDocClick);
     document.removeEventListener('pointerdown', this.onDocPointerDown, true);
+    document.removeEventListener('selectionchange', this.onDocumentSelectionChange);
     if (this._composerFocusTimers) {
       this._composerFocusTimers.forEach((id) => clearTimeout(id));
       this._composerFocusTimers = null;
@@ -3682,6 +3751,11 @@ export default {
     onComposerSelect() {
       this.snapshotInputSelection();
     },
+    onDocumentSelectionChange() {
+      const el = this.$refs.input;
+      if (!el || document.activeElement !== el) return;
+      this.snapshotInputSelection();
+    },
     openFormatMoreMenu() {
       this.snapshotInputSelection();
       if (this.inputSel.start === this.inputSel.end) return;
@@ -3696,18 +3770,59 @@ export default {
         x = window.innerWidth / 2;
         y = window.innerHeight * 0.7;
       }
+      this.inputMenuPage = 'main';
       this.inputMenu = { visible: true, x, y, mode: 'format' };
     },
     closeInputMenu() {
+      if (!this.inputMenu.visible) return;
       this.inputMenu.visible = false;
       this.scheduleComposerFocus({ openKeyboard: false });
     },
     async onInputMenuSelect(item) {
       if (!item || item.disabled) return;
       const value = item.value;
+      if (value === 'menu-more-format') {
+        this.inputMenuPage = 'more';
+        return;
+      }
+      if (value === 'menu-back-main') {
+        this.inputMenuPage = 'main';
+        return;
+      }
+      const val = String(this.text || '');
+      const s = Math.max(0, Math.min(val.length, this.inputSel?.start ?? 0));
+      const e = Math.max(s, Math.min(val.length, this.inputSel?.end ?? s));
       if (String(value).startsWith('fmt-')) {
         const kind = String(value).slice(4);
         this.applyComposerFormat(kind);
+      } else if (value === 'edit-copy') {
+        const selected = val.slice(s, e);
+        if (selected) await this.copyText(selected);
+        this.restoreInputSelection(s, e);
+      } else if (value === 'edit-cut') {
+        const selected = val.slice(s, e);
+        if (selected) {
+          await this.copyText(selected);
+          this.text = val.slice(0, s) + val.slice(e);
+          this.restoreInputSelection(s, s);
+          this.$nextTick(() => this.autoResize());
+          this.onTyping();
+        }
+      } else if (value === 'edit-paste') {
+        try {
+          const clip = typeof navigator !== 'undefined' && navigator.clipboard?.readText
+            ? await navigator.clipboard.readText()
+            : '';
+          if (clip) {
+            this.text = val.slice(0, s) + clip + val.slice(e);
+            const nextPos = s + clip.length;
+            this.restoreInputSelection(nextPos, nextPos);
+            this.$nextTick(() => this.autoResize());
+            this.onTyping();
+          }
+        } catch (err) { /* clipboard read permission denied */ }
+      } else if (value === 'edit-select-all') {
+        this.restoreInputSelection(0, val.length);
       }
       this.closeInputMenu();
     },
@@ -3821,9 +3936,10 @@ export default {
         return;
       }
       // Keyboard → panel opens in pointerdown so dismissing the soft keyboard
-      // does not swallow the tap. When the keyboard is already closed, open on
-      // click instead so the newly opened dock never receives the trailing click.
-      const kbActive = this.keyboardOpen || this.composerFocused;
+      // does not swallow the tap. When the keyboard is closed (even if input
+      // had focus with inputmode=none), open on click so the bar doesn't jump
+      // before pointerup.
+      const kbActive = this.keyboardOpen || this.isSoftKeyboardOpen();
       if (!kbActive || this.emojiOpen || this.surfaceTransition === 'to-keyboard') return;
       this._emojiToggleFromPointer = true;
       this.armEmojiDockGhostGuard();
@@ -4082,7 +4198,7 @@ export default {
       const { items, skippedLarge, skippedBlocked, truncated } = await classifyDroppedFiles(list, {
         forceFile: !!forceFile,
         maxPick: MEDIA_MAX_PICK,
-        probe: probeLocalFile,
+        probe: null,
       });
 
       // Gallery picker: keep only photo/video; video-only picker already filtered.
@@ -4119,6 +4235,12 @@ export default {
         };
       }
       if (!finalItems.length) return;
+
+      // Dismiss any open chat composer keyboard/emoji panel so the media
+      // preview never inherits focus or pops the keyboard on mobile open.
+      this.closeInputMenu();
+      this.blurComposer();
+      if (this.emojiOpen) this.closeEmojiPanel();
 
       const editCtx = optsEditId ? {
         initialCaption: optsInitialCaption != null ? optsInitialCaption : (this.text || ''),
@@ -4186,6 +4308,7 @@ export default {
           this.resetComposerLinkPreview();
           this.$nextTick(() => this.autoResize());
         }
+        this.hydratePickedMediaMeta(finalItems);
         return;
       }
 
@@ -4203,6 +4326,32 @@ export default {
         height: finalItems[0].height,
         items: finalItems,
       };
+      this.hydratePickedMediaMeta(finalItems);
+    },
+    async hydratePickedMediaMeta(items) {
+      if (!Array.isArray(items) || !items.length) return;
+      await Promise.all(items.map(async (it, idx) => {
+        if (!it?.file) return;
+        if (it.type !== 'photo' && it.type !== 'video' && it.type !== 'audio') return;
+        try {
+          const meta = await probeLocalFile(it.file, it.type);
+          if (!meta || !this.mediaCompose?.open) return;
+          if (meta.width != null) it.width = meta.width;
+          if (meta.height != null) it.height = meta.height;
+          if (meta.duration != null) it.duration = meta.duration;
+          const target = Array.isArray(this.mediaCompose.items) ? this.mediaCompose.items[idx] : null;
+          if (target && target.file === it.file) {
+            if (meta.width != null) target.width = meta.width;
+            if (meta.height != null) target.height = meta.height;
+            if (meta.duration != null) target.duration = meta.duration;
+          }
+          if (this.mediaCompose.file === it.file) {
+            if (meta.width != null) this.mediaCompose.width = meta.width;
+            if (meta.height != null) this.mediaCompose.height = meta.height;
+            if (meta.duration != null) this.mediaCompose.duration = meta.duration;
+          }
+        } catch (e) { /* noop */ }
+      }));
     },
     emptyMediaCompose() {
       return {
@@ -4315,7 +4464,6 @@ export default {
       list.forEach((id) => this.toggleSelect(id));
     },
     onOpenLightbox(payload) {
-      if (this.consumeChatAccessoryTap()) return;
       if (!payload) return;
       if (typeof payload === 'string') {
         this.mediaViewer = {
@@ -4777,6 +4925,18 @@ export default {
       if (prefetch && typeof prefetch.then !== 'function' && typeof prefetch.getTracks !== 'function') {
         prefetch = null;
       }
+      const token = (this._voiceSessionToken || 0) + 1;
+      this._voiceSessionToken = token;
+      // Show recording UI immediately so the user gets instant feedback while
+      // the audio hardware warms up in parallel.
+      this.voiceRecording = true;
+      this.voicePaused = false;
+      this.voiceAccumulatedMs = 0;
+      this.voiceAllPeaks = [];
+      this.voiceStartedAt = Date.now();
+      this.voiceElapsed = 0;
+      if (!this.voiceGesture) this.voiceLocked = true;
+      this.startVoiceTimer();
       try {
         const stream = prefetch
           ? (typeof prefetch.then === 'function' ? await prefetch : prefetch)
@@ -4784,6 +4944,17 @@ export default {
         if (!stream || typeof stream.getTracks !== 'function') {
           throw Object.assign(new Error('Invalid microphone stream'), { name: 'NotSupportedError' });
         }
+        // Cancelled or released before hardware stream resolved → stop tracks cleanly.
+        if (
+          token !== this._voiceSessionToken
+          || !this.voiceRecording
+          || (this.voiceGesture && !this.voicePointerActive && !this.voiceLocked)
+        ) {
+          stream.getTracks().forEach((t) => { try { t.stop(); } catch (err) { /* noop */ } });
+          if (token === this._voiceSessionToken) this.teardownVoice(true);
+          return;
+        }
+        this._micPermGranted = true;
         this.voiceStream = stream;
         let mime = '';
         if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime = 'audio/webm;codecs=opus';
@@ -4797,19 +4968,7 @@ export default {
           if (e.data && e.data.size) this.voiceChunks.push(e.data);
         };
         this.voiceRecorder = recorder;
-        this.voiceRecording = true;
-        this.voicePaused = false;
-        this.voiceAccumulatedMs = 0;
         this.voiceStartedAt = Date.now();
-        this.voiceElapsed = 0;
-        // Mic hold gesture: stay unlocked until swipe-up. Attach-sheet start locks immediately.
-        if (!this.voiceGesture) this.voiceLocked = true;
-        // Race: pointer already released before getUserMedia finished → discard tap.
-        if (this.voiceGesture && !this.voicePointerActive) {
-          this.teardownVoice(true);
-          return;
-        }
-        this.startVoiceTimer();
         this.startVoiceLiveWave();
         recorder.start(250);
         // Keep soft-keyboard up ONLY if it was actually open when recording started;
@@ -4897,13 +5056,16 @@ export default {
           this.voiceInstantLevel = prevLvl + (gated - prevLvl) * alpha;
 
           if (!this.voiceLivePeaks || this.voiceLivePeaks.length !== bars) {
-            this.voiceLivePeaks = Array.from({ length: bars }, (_, i) => 0.14 + ((i * 7) % 5) * 0.03);
+            this.voiceLivePeaks = Array.from({ length: bars }, () => 0.1);
           }
-          if (!lastShiftAt || (now - lastShiftAt) >= 65) {
+          if (!lastShiftAt || (now - lastShiftAt) >= 55) {
             lastShiftAt = now;
             const next = this.voiceLivePeaks.slice(1);
             next.push(level);
             this.voiceLivePeaks = next;
+            if (!this.voicePaused) {
+              this.voiceAllPeaks.push(gated);
+            }
           } else {
             const next = [...this.voiceLivePeaks];
             next[bars - 1] = Math.max(next[bars - 1] || 0.12, level);
@@ -4981,11 +5143,49 @@ export default {
       this.voiceTrimStart = 0;
       this.voiceTrimEnd = this.voiceDurationSec;
       this.voicePlayhead = 0;
-      try {
-        this.voicePeaks = await analyzeWaveform(this.voicePreviewUrl, 72);
-      } catch (e) {
-        this.voicePeaks = [];
+      const recordedBars = this.resampleVoicePeaks(this.voiceAllPeaks, 48);
+      if (recordedBars.length) {
+        this.voicePeaks = recordedBars;
       }
+      try {
+        const decoded = await analyzeWaveform(this.voicePreviewUrl, 48);
+        if (Array.isArray(decoded) && decoded.length) {
+          const minV = Math.min(...decoded);
+          const maxV = Math.max(...decoded);
+          if (maxV - minV > 0.06 || !recordedBars.length) {
+            this.voicePeaks = decoded;
+          }
+        }
+      } catch (e) {
+        if (!this.voicePeaks.length) {
+          this.voicePeaks = recordedBars;
+        }
+      }
+    },
+    resampleVoicePeaks(samples, count = 48) {
+      const list = Array.isArray(samples) ? samples : [];
+      if (!list.length) return [];
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const s = Math.floor((i * list.length) / count);
+        const e = Math.max(s + 1, Math.floor(((i + 1) * list.length) / count));
+        let peak = 0;
+        for (let k = s; k < e && k < list.length; k++) {
+          if (list[k] > peak) peak = list[k];
+        }
+        out.push(peak);
+      }
+      const maxPeak = Math.max(0.15, ...out);
+      return out.map((v) => {
+        const norm = v / maxPeak;
+        return Math.max(0.08, Math.min(1, norm ** 0.85));
+      });
+    },
+    voiceBarPlayed(i) {
+      if (!this.voicePreviewPlaying && this.voicePlayhead <= this.voiceTrimStart + 0.02) return false;
+      const n = this.voiceWaveBars.length || 1;
+      const barPct = ((i + 0.5) / n) * 100;
+      return barPct <= this.voicePlayheadPct;
     },
     clearVoicePreview() {
       this.stopVoicePreviewPlayback();
@@ -5137,11 +5337,23 @@ export default {
       } catch (err) { /* noop */ }
       this.bindVoiceMicListeners();
       if (this.voiceHoldTimer) clearTimeout(this.voiceHoldTimer);
+      // Pre-warm microphone stream immediately at pointerdown when permission
+      // is already granted so hardware init overlaps the brief hold threshold.
+      const prewarmedStream = this._micPermGranted ? getMicrophoneStream() : null;
       this.voiceHoldTimer = setTimeout(() => {
         this.voiceHoldTimer = null;
-        if (!this.voicePointerActive || this.voiceRecording) return;
-        this.beginVoiceFromGesture();
-      }, 160);
+        if (!this.voicePointerActive || this.voiceRecording) {
+          if (prewarmedStream) {
+            prewarmedStream.then((s) => s?.getTracks?.().forEach((t) => { try { t.stop(); } catch (err) { /* noop */ } })).catch(() => {});
+          }
+          return;
+        }
+        if (prewarmedStream) {
+          this.startVoiceRecord(prewarmedStream);
+        } else {
+          this.beginVoiceFromGesture();
+        }
+      }, this._micPermGranted ? 40 : 60);
     },
     bindVoiceMicListeners() {
       this.unbindVoiceMicListeners();
@@ -5234,13 +5446,19 @@ export default {
     },
     async stopVoiceRecordAndSend() {
       const payload = await this.finalizeVoiceBlob();
-      if (!payload) return;
+      if (!payload) {
+        this.teardownVoice(true);
+        return;
+      }
       this.pulseUploadActivity('voice');
       this.$emit('send-media', payload);
     },
     async stopVoiceRecord() {
       const payload = await this.finalizeVoiceBlob();
-      if (!payload) return;
+      if (!payload) {
+        this.teardownVoice(true);
+        return;
+      }
       this.pulseUploadActivity('voice');
       this.$emit('send-media', payload);
     },
@@ -5308,6 +5526,7 @@ export default {
       return true;
     },
     teardownVoice(keepSilent) {
+      this._voiceSessionToken = (this._voiceSessionToken || 0) + 1;
       this.unbindVoiceMicListeners();
       this.stopVoiceLiveWave();
       this.clearVoicePreview();
@@ -5555,23 +5774,30 @@ export default {
     },
     onReply(message) {
       this._preserveOpenKeyboardOnMenuClose = true;
+      this.msgMenu.visible = false;
       this.messengerStore.clearSelection();
       this.editingMessage = null;
       this.messengerStore.clearPendingForward();
       this.messengerStore.setReply(message);
-      this.focusInput(true);
+      if (this.emojiOpen && this.isMobileEmojiMode) {
+        this.beginPanelToKeyboardTransition();
+      }
+      // Focus synchronously inside the tap/swipe gesture so mobile OS opens the keyboard immediately.
+      this.keepComposerCaret({ keyboard: true });
       this.$nextTick(() => this.scheduleComposerFocus({ openKeyboard: true }));
     },
     cancelReply() {
+      const keepKeyboard = this.isSoftKeyboardOpen() || (this.keyboardOpen && !this.emojiOpen);
       this.messengerStore.setReply(null);
-      this.focusInput(false);
+      if (!this.emojiOpen) this.focusInput(keepKeyboard);
     },
     cancelEdit() {
+      const keepKeyboard = this.isSoftKeyboardOpen() || (this.keyboardOpen && !this.emojiOpen);
       this.editingMessage = null;
       this.text = '';
       this.resetComposerLinkPreview();
       this.$nextTick(() => this.autoResize());
-      this.focusInput(false);
+      if (!this.emojiOpen) this.focusInput(keepKeyboard);
     },
     onInput() {
       this.autoResize();
@@ -5642,10 +5868,11 @@ export default {
       this.pageSwipe = null;
       if (this.pageSwipeOut) return;
       if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
-      if (!this.conversation || this.selectionMode) return;
+      if (!this.conversation || this.selectionMode || this.voiceRecording) return;
       const target = e.target;
       if (target && target.closest && (
         target.closest('[data-mid]')
+        || target.closest('.voice-paused-panel, .voice-trim, .composer-bar, .emoji-keyboard-dock')
         || target.closest('button, a, input, textarea, [contenteditable="true"]')
       )) return;
       const t = e.touches && e.touches[0];
@@ -5873,7 +6100,17 @@ export default {
           if (fallbackToBottom) this.scrollToBottom();
           return;
         }
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const boxRect = box.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const targetTop = Math.max(
+          0,
+          Math.round(elRect.top - boxRect.top + box.scrollTop - Math.max(0, (box.clientHeight - elRect.height) / 2)),
+        );
+        if (typeof box.scrollTo === 'function') {
+          box.scrollTo({ top: targetTop, behavior: 'smooth' });
+        } else {
+          box.scrollTop = targetTop;
+        }
         el.style.animationDuration = `${duration}ms`;
         el.classList.remove('msg-flash');
         // Force reflow so re-adding the class restarts the animation.
@@ -6324,9 +6561,10 @@ export default {
     },
     loadEmojiPanelHeight() {
       try {
-        const stored = sessionStorage.getItem(EMOJI_KEYBOARD_HEIGHT_KEY);
+        const stored = (typeof localStorage !== 'undefined' ? localStorage.getItem(EMOJI_KEYBOARD_HEIGHT_KEY) : null)
+          || sessionStorage.getItem(EMOJI_KEYBOARD_HEIGHT_KEY);
         const n = stored ? parseInt(stored, 10) : NaN;
-        if (Number.isFinite(n) && n > 120 && n < 600) {
+        if (Number.isFinite(n) && n > 120 && n < 520) {
           this.emojiPanelHeight = n;
           return;
         }
@@ -6368,12 +6606,14 @@ export default {
       const offsetTop = Math.round(vv.offsetTop || 0);
       const refHeight = Math.max(window.innerHeight, this._baseVpHeight || 0);
       const kh = Math.round(refHeight - vv.height - offsetTop);
+      this.liveKbHeight = Math.max(0, Math.max(kh, Math.round(refHeight - vv.height)));
       this.keyboardOpen = kh > 80;
       if (kh > 120 && kh < refHeight * 0.75) {
         this.emojiPanelHeight = kh;
         this.lastKeyboardOffsetTop = offsetTop;
         try {
           sessionStorage.setItem(EMOJI_KEYBOARD_HEIGHT_KEY, String(kh));
+          if (typeof localStorage !== 'undefined') localStorage.setItem(EMOJI_KEYBOARD_HEIGHT_KEY, String(kh));
         } catch {
           /* noop */
         }
@@ -6410,6 +6650,7 @@ export default {
       const offsetTop = Math.round(vv.offsetTop || 0);
       const refHeight = Math.max(window.innerHeight, this._baseVpHeight || 0);
       const kh = Math.round(refHeight - vv.height - offsetTop);
+      this.liveKbHeight = Math.max(0, Math.max(kh, Math.round(refHeight - vv.height)));
       if (!(this.emojiOpen || this.pendingKeyboardInset)) {
         this.keyboardOpen = kh > 80;
       }
@@ -6425,31 +6666,61 @@ export default {
       }
 
       if (!this.pendingKeyboardInset) return;
-      // Wait until the keyboard has meaningfully risen AND the parent vvHeight
-      // already reflects the shrink before dropping the spacer.
-      const target = Math.min(Math.max(100, this.emojiPanelHeight * 0.65), 160);
-      if (kh >= target) {
-        this.clearInsetFallback();
-        this.lastKeyboardOffsetTop = offsetTop;
-        requestAnimationFrame(() => {
-          if (!this.pendingKeyboardInset) return;
+      // Wait until the keyboard reaches the dock height (or settles) before
+      // dropping the spacer so the input never jumps mid-animation and
+      // emojiPanelHeight is never overwritten with a mid-animation value.
+      const kbSpan = Math.max(kh, Math.round(refHeight - vv.height));
+      const fullTarget = Math.max(120, this.emojiPanelHeight - 4);
+      if (kbSpan >= fullTarget) {
+        this.finishKeyboardInsetTransition(kbSpan, offsetTop);
+        return;
+      }
+      if (kbSpan >= 120 && kbSpan >= (this._lastPendingKbSpan || 0)) {
+        this._lastPendingKbSpan = kbSpan;
+        if (this._kbInsetSettleTimer) clearTimeout(this._kbInsetSettleTimer);
+        const gen = this._composerSurfaceGen;
+        this._kbInsetSettleTimer = setTimeout(() => {
+          this._kbInsetSettleTimer = null;
+          if (gen !== this._composerSurfaceGen || !this.pendingKeyboardInset) return;
           const vv2 = window.visualViewport;
           if (!vv2) return;
           const ot2 = Math.round(vv2.offsetTop || 0);
           const ref2 = Math.max(window.innerHeight, this._baseVpHeight || 0);
-          const kh2 = Math.round(ref2 - vv2.height - ot2);
-          if (kh2 < target) return;
-          this.lastKeyboardOffsetTop = ot2;
-          this.keyboardOpen = true;
-          this.pendingKeyboardInset = false;
-          if (this.surfaceTransition === 'to-keyboard') {
-            this.surfaceTransition = null;
+          const kh2 = Math.max(Math.round(ref2 - vv2.height - ot2), Math.round(ref2 - vv2.height));
+          if (kh2 >= 120) {
+            this.finishKeyboardInsetTransition(kh2, ot2);
           }
-          this.clearInsetFallback();
-          this.emitAccessoryState();
-          this.pinScrollToBottomForKeyboard();
-        });
+        }, 140);
       }
+    },
+    finishKeyboardInsetTransition(kbSpan, offsetTop) {
+      this.clearInsetFallback();
+      this.lastKeyboardOffsetTop = offsetTop;
+      requestAnimationFrame(() => {
+        if (!this.pendingKeyboardInset) return;
+        const vv2 = window.visualViewport;
+        if (!vv2) return;
+        const ot2 = Math.round(vv2.offsetTop || 0);
+        const ref2 = Math.max(window.innerHeight, this._baseVpHeight || 0);
+        const kh2 = Math.max(Math.round(ref2 - vv2.height - ot2), Math.round(ref2 - vv2.height));
+        if (kh2 < 120) return;
+        if (kh2 >= this.emojiPanelHeight - 4 && kh2 < ref2 * 0.75) {
+          this.emojiPanelHeight = kh2;
+          try {
+            sessionStorage.setItem(EMOJI_KEYBOARD_HEIGHT_KEY, String(kh2));
+            if (typeof localStorage !== 'undefined') localStorage.setItem(EMOJI_KEYBOARD_HEIGHT_KEY, String(kh2));
+          } catch { /* noop */ }
+        }
+        this.lastKeyboardOffsetTop = ot2;
+        this.keyboardOpen = true;
+        this.pendingKeyboardInset = false;
+        if (this.surfaceTransition === 'to-keyboard') {
+          this.surfaceTransition = null;
+        }
+        this.clearInsetFallback();
+        this.emitAccessoryState();
+        this.pinScrollToBottomForKeyboard();
+      });
     },
     scheduleInsetFallback(gen) {
       this.clearInsetFallback();
@@ -6488,6 +6759,11 @@ export default {
         clearTimeout(this.insetFallbackTimer);
         this.insetFallbackTimer = null;
       }
+      if (this._kbInsetSettleTimer) {
+        clearTimeout(this._kbInsetSettleTimer);
+        this._kbInsetSettleTimer = null;
+      }
+      this._lastPendingKbSpan = 0;
     },
     positionEmojiPopover() {
       const btn = this.$refs.emojiBtn;
@@ -6574,6 +6850,10 @@ export default {
       this.pendingKeyboardInset = false;
       this.clearComposerSurfaceTransition();
       this.lastKeyboardOffsetTop = 0;
+      if (this.isMobileEmojiMode && !this.pendingKeyboardInset) {
+        this.blurComposer();
+        this.composerFocused = false;
+      }
       // Never clear composer text here — sticker suggest depends on it.
       this.emitAccessoryState();
       if (!this.isMobileEmojiMode) {
@@ -6614,25 +6894,33 @@ export default {
      */
     openComposerPanel() {
       if (!this.isMobileEmojiMode) return;
-      this.bumpComposerSurfaceGen();
+      const gen = this.bumpComposerSurfaceGen();
       this.clearComposerFocusTimers();
       this.snapshotInputSelection();
       this.ensureEmojiPanelHeight();
       const vv = window.visualViewport;
-      this.lastKeyboardOffsetTop = Math.round(vv?.offsetTop || 0);
-      this.surfaceTransition = 'to-panel';
-      // Lock accessory first so shell height doesn't jump, then show picker.
-      this.pendingKeyboardInset = true;
+      const offsetTopNow = Math.round(vv?.offsetTop || 0);
+      const refHeight = Math.max(window.innerHeight, this._baseVpHeight || 0);
+      const currentKh = vv ? Math.round(refHeight - vv.height - offsetTopNow) : 0;
+      const wasKbOpen = this.keyboardOpen || currentKh > 80;
+      this.lastKeyboardOffsetTop = offsetTopNow;
+      this.surfaceTransition = wasKbOpen ? 'to-panel' : null;
+      this.pendingKeyboardInset = false;
       this.composerInputMode = 'none';
       this.keyboardOpen = false;
       // Blur immediately so the soft keyboard starts dismissing in this gesture;
       // caret is restored with inputmode=none after the panel is up.
       this.blurComposer();
-      this.emitAccessoryState();
       this.emojiOpen = true;
-      this.pendingKeyboardInset = false;
-      this.surfaceTransition = null;
       this.emitAccessoryState();
+      if (wasKbOpen) {
+        setTimeout(() => {
+          if (this._composerSurfaceGen !== gen) return;
+          if (this.surfaceTransition === 'to-panel') {
+            this.surfaceTransition = null;
+          }
+        }, 300);
+      }
       this.$nextTick(() => {
         const picker = this.$refs.emojiPicker;
         if (picker && typeof picker.setMode === 'function') {
@@ -7273,7 +7561,9 @@ export default {
     },
     openMsgMenu({ event, message, albumMessageIds = null, albumMessages = null }) {
       // Keep keyboard / emoji / sticker panel open & input focused (Telegram-style).
-      this.closeInputMenu();
+      if (this.inputMenu.visible) {
+        this.inputMenu.visible = false;
+      }
       this.closeAllChatDropdowns();
       this.linkMenu.visible = false;
       const ids = Array.isArray(albumMessageIds) ? albumMessageIds.filter(Boolean) : null;
@@ -7291,6 +7581,7 @@ export default {
     onMsgMenuSelect(item) {
       const m = this.msgMenu.message;
       if (!m) return;
+      this.msgMenu.visible = false;
       const albumIds = this.msgMenu.albumMessageIds;
       const albumMessages = this.msgMenu.albumMessages;
       // Actions that hand focus back to the chat should close the pinned sheet.
@@ -7307,9 +7598,12 @@ export default {
         if (text) this.copyText(text);
       }
       else if (item.value === 'forward') {
-        this.$emit('open-forward', { messageIds: [m.id], dropAuthor: false });
+        const fwdIds = albumIds && albumIds.length > 1 ? albumIds : [m.id];
+        this.$emit('open-forward', { messageIds: fwdIds, dropAuthor: false });
       } else if (item.value === 'save') {
-        this.saveMessagesToSaved([m.id], [m]);
+        const saveIds = albumIds && albumIds.length > 1 ? albumIds : [m.id];
+        const saveMsgs = albumMessages && albumMessages.length > 1 ? albumMessages : [m];
+        this.saveMessagesToSaved(saveIds, saveMsgs);
       } else if (item.value === 'download') {
         this.downloadMessageMedia(m);
       } else if (item.value === 'add-gif') {
@@ -7351,8 +7645,6 @@ export default {
       }
       if (['reply', 'edit'].includes(item.value)) {
         this.scheduleComposerFocus({ openKeyboard: true });
-      } else if (!['select', 'forward', 'delete'].includes(item.value)) {
-        this.scheduleComposerFocus({ openKeyboard: false });
       }
     },
     async downloadMessageMedia(message) {
@@ -7453,9 +7745,9 @@ export default {
       this.clearComposerSurfaceTransition();
       this.composerInputMode = 'none';
       this.keyboardOpen = false;
+      this.composerFocused = false;
       this.blurComposer();
       this.emitAccessoryState();
-      this.$nextTick(() => this.keepComposerCaret({ keyboard: false }));
     },
     cancelPendingForward() {
       this.forwardMenuOpen = false;
@@ -7667,11 +7959,14 @@ export default {
       }
     },
     isCoarsePointer() {
-      // Touch devices (phones/tablets) where focusing the composer would pop the
+      // Touch devices / mobile viewports where focusing the composer would pop the
       // soft keyboard open unexpectedly.
-      return typeof window !== 'undefined'
-        && typeof window.matchMedia === 'function'
-        && window.matchMedia('(pointer: coarse)').matches;
+      if (typeof window === 'undefined') return false;
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+        return true;
+      }
+      if (this.isMobileEmojiMode) return true;
+      return typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
     },
     focusInput(force = false) {
       // force=true → user intends to type (reply/edit/send) → allow keyboard.
@@ -7701,9 +7996,17 @@ export default {
       }
     },
     scheduleComposerFocus({ openKeyboard = false } = {}) {
-      // Telegram-like: keep caret ready, but on mobile never pop the keyboard
-      // unless it was already open or the caller explicitly wants typing.
+      // Telegram-like: on mobile/touch, NEVER focus the composer unless the caller
+      // explicitly intends to type (`openKeyboard: true`) — otherwise closing a photo,
+      // context menu, selection mode, or scrolled bubble pops the keyboard and jumps.
       this.clearComposerFocusTimers();
+      const coarse = this.isCoarsePointer();
+      if (coarse && !openKeyboard) {
+        return;
+      }
+      if (!openKeyboard && !this.atBottom) {
+        return;
+      }
       const run = () => {
         if (this.voiceRecording || this.mediaCompose?.open || this.mediaViewer?.open) return;
         if (this.searchMode || this.selectionMode) return;
@@ -7714,14 +8017,9 @@ export default {
         const el = this.$refs.input;
         if (!el || typeof el.focus !== 'function') return;
 
-        const coarse = this.isCoarsePointer();
-        // Always use inputmode=none when we do not want the keyboard — even if
-        // the KB is still mid-close (otherwise it immediately reopens).
-        if (coarse && !openKeyboard) {
-          this.composerInputMode = 'none';
-        } else {
-          this.composerInputMode = 'text';
-        }
+        const nextMode = (coarse && !openKeyboard) ? 'none' : 'text';
+        this.composerInputMode = nextMode;
+        try { el.setAttribute('inputmode', nextMode); } catch (err) { /* noop */ }
 
         try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
         this.composerFocused = true;
@@ -7734,7 +8032,6 @@ export default {
     },
     onMsgMenuClose() {
       this.msgMenu.visible = false;
-      this.scheduleComposerFocus({ openKeyboard: false });
     },
     openEditMediaPicker() {
       if (!this.editingMessage) return;
@@ -7789,18 +8086,42 @@ export default {
       this.attachSheet = { open: false, editMediaMode: false };
       this.scheduleComposerFocus({ openKeyboard: false });
     },
+    onChatSurfaceMouseDown(e) {
+      const t = e?.target;
+      if (!t || typeof t.closest !== 'function') return;
+      if (t.closest('input, textarea, select, option, [contenteditable="true"]')) return;
+      if (this.keyboardOpen || this.isSoftKeyboardOpen()) {
+        if (this.isChatChromeTarget(t) || this.isMessageBubbleTarget(t)) {
+          if (e.cancelable) e.preventDefault();
+        }
+      }
+    },
     onChatSurfacePointerDown(e) {
       this._accScrollGesture = false;
-      if (this.isChatChromeTarget(e?.target) || this.isMessageBubbleTarget(e?.target)) {
+      this._accSurfaceArmed = false;
+      const t = e?.target;
+      if (this.isChatChromeTarget(t) || this.isMessageBubbleTarget(t)) {
         this._accPtr = null;
+        if (
+          t
+          && typeof t.closest === 'function'
+          && !t.closest('input, textarea, select, option, [contenteditable="true"]')
+          && t.closest('button, [role="button"], .media-menu-btn')
+          && (this.keyboardOpen || this.isSoftKeyboardOpen())
+          && e.cancelable
+        ) {
+          e.preventDefault();
+        }
         return;
       }
+      const hadAccessory = this.isComposerAccessoryOpen();
+      this._accSurfaceArmed = hadAccessory;
       this._accPtr = {
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
         moved: false,
-        hadAccessory: this.isComposerAccessoryOpen(),
+        hadAccessory,
       };
     },
     onChatSurfacePointerMove(e) {
@@ -7829,7 +8150,7 @@ export default {
     isChatChromeTarget(t) {
       if (!t || typeof t.closest !== 'function') return false;
       return !!t.closest(
-        '.composer-bar, .composer-sticker-suggest, .emoji-keyboard-dock, .ctx-menu-root, .tg-menu, .chat-chrome-slot, .chat-chrome-panel, input, textarea, [contenteditable="true"]',
+        'header, .chat-chrome, .chat-chrome-overlay-stack, .chat-pinned-bar, .chat-media-player-slot, .chat-scroll-fab, .composer-bar, .composer-sticker-suggest, .emoji-keyboard-dock, .ctx-menu-root, .tg-menu, .chat-chrome-slot, .chat-chrome-panel, button, a, label, select, [role="button"], [data-media-interactive], input, textarea, [contenteditable="true"]',
       );
     },
     isComposerAccessoryOpen() {
@@ -7867,13 +8188,15 @@ export default {
       return true;
     },
     onChatSurfaceClick(e) {
+      const armed = !!this._accSurfaceArmed;
+      this._accSurfaceArmed = false;
       if (this.isChatChromeTarget(e?.target)) return;
       if (this._lastChatScrollAt && Date.now() - this._lastChatScrollAt < 320) return;
       // Tapping a message bubble (to open its context menu or act on it) must NOT
       // dismiss the open keyboard / emoji / sticker panel; only empty-space taps do.
       if (this.msgMenu?.visible) return;
       if (this.isMessageBubbleTarget(e?.target)) return;
-      if (this.consumeChatAccessoryTap()) {
+      if (armed && this.consumeChatAccessoryTap()) {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
         return;
@@ -7884,7 +8207,7 @@ export default {
       if (this.showStickerSuggestOverlay) return;
       // On mobile, tapping empty chat area when no accessory is open must NOT
       // touch textarea focus (avoids accidental soft-keyboard popups).
-      if (!this.isCoarsePointer()) {
+      if (!this.isCoarsePointer() && this.atBottom) {
         this.scheduleComposerFocus({ openKeyboard: false });
       }
     },
@@ -7901,13 +8224,36 @@ export default {
       this.hasPendingIncomingUnread = false;
     },
     jumpToLatest() {
+      // If an unread divider is active below the current scroll position, jump
+      // to the first unread message first; otherwise jump to the bottom.
+      const el = this.$refs.scrollBox;
+      if (el && this.firstUnreadId != null && this.showNewBadge) {
+        const divEl = el.querySelector('[data-new-divider="1"]')
+          || el.querySelector(`[data-mid="${this.firstUnreadId}"]`);
+        if (divEl) {
+          const elRect = el.getBoundingClientRect();
+          const divRect = divEl.getBoundingClientRect();
+          const unreadTop = divRect.top - elRect.top + el.scrollTop;
+          const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+          const targetScrollTop = Math.max(0, Math.min(maxScrollTop, Math.round(unreadTop - 16)));
+          if (el.scrollTop < targetScrollTop - 24) {
+            this._unreadJumpGuardUntil = Date.now() + 320;
+            if (typeof el.scrollTo === 'function') {
+              el.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+            } else {
+              el.scrollTop = targetScrollTop;
+            }
+            return;
+          }
+        }
+      }
       // Do not touch composer focus — avoids soft-keyboard open/close jump.
       const hadUnread = this.showNewBadge || this.newCount > 0 || (this.conversation?.unread_count || 0) > 0;
       this.atBottom = true;
       this.scrolledUp = false;
       this.messengerStore?.setActiveAtBottom?.(true);
       this.clearNewBadge();
-      if (hadUnread && this.conversation?.id) {
+      if (hadUnread && this.conversation?.id && !this.previewMode) {
         this.messengerStore?.markConversationReadAction?.(this.conversation.id).catch(() => {});
       }
       this.$nextTick(() => this.scrollToBottom(true));
@@ -7949,7 +8295,7 @@ export default {
         const hadUnread = this.showNewBadge || this.newCount > 0 || this.hasPendingIncomingUnread || (this.conversation?.unread_count || 0) > 0;
         this.clearNewBadge();
         this.hasPendingIncomingUnread = false;
-        if ((!wasAtBottom || hadUnread) && hadUnread && this.conversation?.id) {
+        if (!this.previewMode && (!wasAtBottom || hadUnread) && hadUnread && this.conversation?.id) {
           this.messengerStore?.markConversationReadAction?.(this.conversation.id).catch(() => {});
         }
       }
@@ -7976,6 +8322,7 @@ export default {
         lastReadMessageId: anchor.lastReadMessageId,
         lastReadAtMs: anchor.lastReadAtMs,
         hintFirstUnreadId: anchor.hintFirstUnreadId,
+        alreadyReadIds: anchor.alreadyReadIds,
         meId: this.meId,
       });
 
@@ -7987,7 +8334,7 @@ export default {
         this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
         this.$nextTick(() => {
           this.scrollToBottom();
-          this.focusInput();
+          if (!this.previewMode) this.focusInput();
         });
         return;
       }
@@ -8000,7 +8347,7 @@ export default {
 
       const el = this.$refs.scrollBox;
       if (!el) {
-        this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
+        if (!this.previewMode) this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
         return;
       }
 
@@ -8011,9 +8358,9 @@ export default {
         this.atBottom = true;
         this.scrolledUp = false;
         this.messengerStore?.setActiveAtBottom?.(true);
-        this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
+        if (!this.previewMode) this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
         this.scrollToBottom();
-        this.focusInput();
+        if (!this.previewMode) this.focusInput();
         return;
       }
 
@@ -8050,9 +8397,9 @@ export default {
         this.scrolledUp = false;
         this.messengerStore?.setActiveAtBottom?.(true);
         this.scrollToBottom();
-        this.focusInput();
+        if (!this.previewMode) this.focusInput();
       }
-      this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
+      if (!this.previewMode) this.messengerStore?.consumeUnreadOpenAnchor?.(convId);
     },
     onMessagesChange(newMsgs) {
       const convId = this.conversation?.id || null;
@@ -8089,6 +8436,16 @@ export default {
         this.lastRealFirstId = newMsgs.find((m) => Number(m?.id) > 0)?.id ?? newFirstId;
         this.lastLastId = newLastId;
         this.lastLen = newLen;
+        if (this.previewMode && Number(this.conversation?.unread_count || 0) > 0) {
+          this.applyUnreadOpenJump(newMsgs, {
+            conversationId: convId,
+            unreadCount: Number(this.conversation.unread_count),
+            lastReadMessageId: this.conversation?.pivot?.last_read_message_id ?? null,
+            lastReadAtMs: this.conversation?.pivot?.last_read_at ? Date.parse(this.conversation.pivot.last_read_at) : null,
+            ready: true,
+          });
+          return;
+        }
         const anchor = this.messengerStore?.unreadOpenAnchor;
         const matchesAnchor = anchor && String(anchor.conversationId) === String(convId) && Number(anchor.unreadCount) > 0;
         if (matchesAnchor) {
@@ -8100,7 +8457,7 @@ export default {
         this.$nextTick(() => {
           this.scrollToBottom();
           this.scrolledUp = false;
-          this.focusInput();
+          if (!this.previewMode) this.focusInput();
         });
         return;
       }
@@ -8161,7 +8518,7 @@ export default {
           this.atBottom = true;
           this.pinningToBottom = true;
           this.messengerStore?.setActiveAtBottom?.(true);
-          if (convId && convId !== 'draft' && (incomingAdded.length || hadPending)) {
+          if (!this.previewMode && convId && convId !== 'draft' && (incomingAdded.length || hadPending)) {
             this.messengerStore?.markConversationReadIfViewing?.(convId);
           }
           this.$nextTick(() => {
@@ -9148,6 +9505,10 @@ export default {
   }
 }
 
+.chat-frame--dock-animate {
+  transition: padding-bottom 240ms var(--tg-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
 .emoji-keyboard-dock {
   position: absolute;
   left: 0;
@@ -9158,9 +9519,13 @@ export default {
   overflow: hidden;
   border-top: 1px solid rgba(0, 0, 0, 0.05);
   background: #fff;
-  /* Height locked to measured soft-keyboard height — avoid animating height on swap. */
-  will-change: transform;
+  /* Height locked to measured soft-keyboard height during keyboard swap. */
+  will-change: transform, height;
   transition: none;
+}
+
+.emoji-keyboard-dock.is-animate {
+  transition: height 240ms var(--tg-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .emoji-keyboard-dock :deep(.messenger-emoji-picker),
@@ -9182,13 +9547,6 @@ export default {
 
 .emoji-keyboard-dock.is-switching {
   pointer-events: none;
-  /* Empty spacer matching keyboard height while the soft keyboard rises */
-  background: transparent;
-  border-top-color: transparent;
-}
-
-.dark .emoji-keyboard-dock.is-switching {
-  background: transparent;
 }
 
 /* Telegram-like slide: emoji panel rises into the reserved keyboard band. */
@@ -9930,16 +10288,20 @@ export default {
   50% { transform: translateX(10px); opacity: 1; }
 }
 
+/* Fine Telegram-style accent waveform pill + flush trim end-caps + center play/time badge */
 .voice-paused-panel {
-  max-height: 40px;
-  background: transparent;
-  overflow: visible;
+  height: 34px;
+  max-height: 34px;
+  background: var(--tg-blue, #3390ec);
+  color: var(--tg-on-accent, #fff);
+  padding-inline: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.24);
 }
-
-/* Fine Telegram-style waveform + slim handles (bars fill edge-to-edge) */
 .voice-trim {
   position: relative;
-  height: 40px;
+  height: 34px;
   touch-action: none;
   user-select: none;
   padding-inline: 0;
@@ -9952,80 +10314,71 @@ export default {
 }
 .voice-trim-wave {
   position: absolute;
-  inset: 8px 0;
+  inset: 7px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0;
+  gap: 2px;
   pointer-events: none;
   z-index: 1;
 }
 .voice-trim-bar {
   flex: 1 1 0;
-  width: 0;
-  min-width: 2px;
-  max-width: 2.5px;
+  min-width: 1.5px;
+  max-width: 2.25px;
   align-self: center;
   border-radius: 99px;
-  background: var(--tg-blue, #3390ec);
-  opacity: 0.92;
-  min-height: 12%;
-  margin-inline: 0.75px;
-  transition: height 75ms ease-out;
+  background: rgba(255, 255, 255, 0.48);
+  min-height: 10%;
+  transition: height 75ms ease-out, background-color 100ms ease, opacity 120ms ease;
+}
+.voice-trim-bar.is-played {
+  background: rgba(255, 255, 255, 0.96);
 }
 .voice-trim-bar.is-out {
-  opacity: 0.18;
-  background: #8b98a5;
+  opacity: 0.24;
+  background: rgba(255, 255, 255, 0.35);
 }
 .voice-trim-handle {
   position: absolute;
-  top: 50%;
-  width: 2.5px;
-  height: 18px;
-  transform: translate(-50%, -50%);
-  border-radius: 99px;
-  background: #fff;
-  box-shadow:
-    0 0 0 1px rgba(var(--tg-blue-rgb, 51, 144, 236), 0.35),
-    0 1px 3px rgba(0, 0, 0, 0.18);
+  top: 0;
+  width: 16px;
+  height: 34px;
+  background: rgba(0, 0, 0, 0.28);
   cursor: ew-resize;
   z-index: 3;
   touch-action: none;
   border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.voice-trim-handle::after {
+  content: '';
+  width: 2.5px;
+  height: 14px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.96);
 }
 .voice-trim-handle::before {
   content: '';
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 50%;
-  width: 26px;
-  height: 34px;
-  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 36px;
+  transform: translateX(-50%);
 }
 .voice-trim-handle.start {
-  /* sit flush on the first bar */
+  transform: translateX(0);
+  border-radius: 12px 0 0 12px;
 }
 .voice-trim-handle.end {
-  /* sit flush on the last bar */
-}
-.voice-trim-playhead {
-  position: absolute;
-  top: 50%;
-  width: 1.5px;
-  height: 18px;
-  transform: translate(-50%, -50%);
-  border-radius: 1px;
-  background: #f59e0b;
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0.9;
-}
-.dark .voice-trim-handle {
-  background: #f3f6fa;
-  box-shadow: 0 0 0 1px rgba(var(--tg-blue-rgb, 106, 178, 242), 0.4), 0 1px 2px rgba(0, 0, 0, 0.35);
+  transform: translateX(-100%);
+  border-radius: 0 12px 12px 0;
 }
 
-/* Compact play + duration badge over the waveform */
+/* Compact play + duration badge centered over the waveform */
 .voice-preview-badge {
   position: absolute;
   left: 50%;
@@ -10036,12 +10389,13 @@ export default {
   align-items: center;
   gap: 5px;
   height: 24px;
-  padding: 0 8px 0 4px;
+  padding: 0 9px 0 7px;
   border: 0;
   border-radius: 999px;
-  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.94);
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   color: var(--tg-on-accent, #fff);
-  box-shadow: 0 2px 8px rgba(15, 35, 60, 0.22);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.12s ease, background-color 0.15s ease;
@@ -10049,20 +10403,10 @@ export default {
 .voice-preview-badge:active {
   transform: translate(-50%, -50%) scale(0.96);
 }
-.voice-preview-badge-orb {
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
 .voice-preview-badge-time {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
 

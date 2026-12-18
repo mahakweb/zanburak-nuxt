@@ -5,49 +5,49 @@
     role="dialog"
     aria-modal="true"
   >
-    <div class="absolute inset-0 bg-black/45" @click="onBackdrop" />
+    <div class="absolute inset-0 bg-black/38" @click="onBackdrop" />
     <div
-      class="relative w-full sm:max-w-md bg-white dark:bg-[#17212b] rounded-t-2xl sm:rounded-2xl shadow-2xl px-5 pt-5 pb-6"
+      class="relative w-full sm:max-w-md tg-confirm-panel !w-full sm:!max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl px-6 pt-5 pb-6 border-0"
       @click.stop
     >
       <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-black/10 dark:bg-white/15 sm:hidden" />
-      <h3 class="text-[17px] font-semibold text-gray-900 dark:text-gray-100 mb-1.5">
+      <h3 class="text-[16.5px] font-bold tracking-tight text-[var(--tg-text)] mb-1.5">
         {{ title }}
       </h3>
-      <p class="text-[13px] leading-5 text-gray-500 dark:text-gray-400 mb-4">
+      <p class="text-[13.5px] leading-relaxed text-[var(--tg-text-secondary)] mb-4">
         {{ hint }}
       </p>
 
-      <label class="block text-[12px] font-medium text-gray-500 dark:text-gray-400 mb-1">
+      <label class="block text-[12px] font-medium text-[var(--tg-text-secondary)] mb-1.5">
         {{ $t('messenger.e2eRecoveryPhrase') }}
       </label>
       <input
         v-model="phrase"
         type="password"
         autocomplete="new-password"
-        class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)]"
+        class="w-full h-11 px-3.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.08] border-0 text-[15px] text-[var(--tg-text)] focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)] transition"
         :placeholder="$t('messenger.e2eRecoveryPlaceholder')"
         @keydown.enter.prevent="submit"
       />
       <template v-if="mode === 'setup'">
-        <label class="block text-[12px] font-medium text-gray-500 dark:text-gray-400 mt-3 mb-1">
+        <label class="block text-[12px] font-medium text-[var(--tg-text-secondary)] mt-3 mb-1.5">
           {{ $t('messenger.e2eRecoveryConfirm') }}
         </label>
         <input
           v-model="confirm"
           type="password"
           autocomplete="new-password"
-          class="w-full h-11 px-3 rounded-xl bg-[#f4f4f5] dark:bg-white/5 border-0 text-[15px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)]"
+          class="w-full h-11 px-3.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.08] border-0 text-[15px] text-[var(--tg-text)] focus:outline-none focus:ring-2 focus:ring-[var(--tg-blue)] transition"
           :placeholder="$t('messenger.e2eRecoveryConfirmPlaceholder')"
           @keydown.enter.prevent="submit"
         />
       </template>
 
-      <p v-if="error" class="mt-2 text-[13px] text-red-500">{{ error }}</p>
+      <p v-if="error" class="mt-2.5 text-[13px] text-[var(--tg-red)]">{{ error }}</p>
 
       <button
         type="button"
-        class="mt-4 w-full h-11 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] text-[var(--tg-on-accent,#fff)] text-[15px] font-semibold disabled:opacity-60 transition"
+        class="mt-4 w-full h-11 rounded-xl bg-transparent hover:bg-[rgba(var(--tg-blue-rgb,51,144,236),0.1)] text-[var(--tg-blue)] text-[15px] font-semibold disabled:opacity-60 transition"
         :disabled="busy"
         @click="submit"
       >
@@ -55,7 +55,7 @@
       </button>
       <button
         type="button"
-        class="mt-2 w-full h-10 text-[14px] text-gray-500 dark:text-gray-400"
+        class="mt-1.5 w-full h-10 rounded-xl bg-transparent hover:bg-black/[0.06] dark:hover:bg-white/[0.07] text-[14px] font-medium text-[var(--tg-text-secondary)] transition"
         :disabled="busy"
         @click="skip"
       >

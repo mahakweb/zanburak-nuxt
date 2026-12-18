@@ -309,11 +309,32 @@
             <SolarIcon name="chevronRight" class="w-7 h-7" />
           </button>
 
-          <div
-            class="mv-frame"
-            :class="{ 'has-caption': !!caption, 'is-video': currentType === 'video' && !isAnimation, 'is-photo': currentType === 'photo' || isAnimation, 'is-zoomed': scale > 1.02 }"
-            :style="frameBoxStyle"
-          >
+          <div class="mv-carousel-track" :style="carouselTrackStyle">
+            <div v-if="hasPrevious && !profileMode" v-show="isSliding" class="mv-slide-adj mv-slide-adj--prev" aria-hidden="true">
+              <img
+                v-if="prevSlidePreview?.previewSrc"
+                :src="prevSlidePreview.previewSrc"
+                alt=""
+                class="mv-media select-none"
+                loading="eager"
+                decoding="async"
+                draggable="false"
+              />
+              <video
+                v-else-if="prevSlidePreview?.videoSrc"
+                :src="prevSlidePreview.videoSrc"
+                class="mv-media"
+                muted
+                playsinline
+                preload="metadata"
+              />
+            </div>
+
+            <div
+              class="mv-frame"
+              :class="{ 'has-caption': !!caption, 'is-video': currentType === 'video' && !isAnimation, 'is-photo': currentType === 'photo' || isAnimation, 'is-zoomed': scale > 1.02 }"
+              :style="frameBoxStyle"
+            >
             <!-- Photo -->
             <img
               v-if="currentType === 'photo' && displayPhotoSrc"
@@ -392,6 +413,27 @@
               v-if="currentSrc && isAnimation"
               class="absolute top-3 inset-inline-end-3 text-[11px] font-black tracking-wide px-2 py-0.5 rounded-md bg-black/55 z-10"
             >GIF</span>
+            </div>
+
+            <div v-if="hasNext && !profileMode" v-show="isSliding" class="mv-slide-adj mv-slide-adj--next" aria-hidden="true">
+              <img
+                v-if="nextSlidePreview?.previewSrc"
+                :src="nextSlidePreview.previewSrc"
+                alt=""
+                class="mv-media select-none"
+                loading="eager"
+                decoding="async"
+                draggable="false"
+              />
+              <video
+                v-else-if="nextSlidePreview?.videoSrc"
+                :src="nextSlidePreview.videoSrc"
+                class="mv-media"
+                muted
+                playsinline
+                preload="metadata"
+              />
+            </div>
           </div>
         </div>
 
@@ -531,6 +573,10 @@ export default {
       stageSize: { w: 0, h: 0 },
       dismissDragY: 0,
       dismissAxis: null,
+      slideDragX: 0,
+      slideAnimating: false,
+      slideSettleTimer: null,
+      slideTargetIndex: null,
     };
   },
   computed: {
@@ -606,6 +652,24 @@ export default {
     },
     hasNext() {
       return !!this.items?.length && this.activeIndex < this.items.length - 1;
+    },
+    isSliding() {
+      return Math.abs(this.slideDragX) > 0.5 || this.slideAnimating;
+    },
+    carouselTrackStyle() {
+      const x = this.slideDragX || 0;
+      return {
+        transform: `translate3d(${x}px, 0, 0)`,
+        transition: this.slideAnimating ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
+      };
+    },
+    prevSlidePreview() {
+      if (!this.hasPrevious) return null;
+      return this.previewDataForItem(this.items[this.activeIndex - 1]);
+    },
+    nextSlidePreview() {
+      if (!this.hasNext) return null;
+      return this.previewDataForItem(this.items[this.activeIndex + 1]);
     },
     isAnimation() {
       return !!(this.meta.animation || this.meta.silent);
@@ -789,6 +853,9 @@ export default {
         this.brokenThumbs = {};
         this.dismissDragY = 0;
         this.dismissAxis = null;
+        this.clearSlideSettle();
+        this.slideDragX = 0;
+        this.slideAnimating = false;
         this.playerState = { downloading: false, percent: 0, complete: false, playSrc: '' };
         this.$nextTick(() => {
           this.$refs.root?.focus?.({ preventScroll: true });
@@ -1284,6 +1351,7 @@ export default {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.target?.closest?.('button, a, .mv-nav, .mv-download, .mv-caption-wrap, .tg-chrome, .tg-center-btn, .tg-corner-dl, .mv-filmstrip, .mv-glass-menu, .mv-header')) return;
       this.stopInertia();
+      this.flushPendingSlide();
       this.pointers.set(e.pointerId, {
         id: e.pointerId,
         x: e.clientX,
@@ -1349,7 +1417,7 @@ export default {
         return;
       }
 
-      // Telegram-style vertical drag to dismiss when not zoomed.
+      // Telegram-style vertical drag to dismiss or horizontal carousel swipe when not zoomed.
       if (pts.length === 1 && this.scale <= 1.01 && !this.pinch) {
         const totalDx = e.clientX - p.startX;
         const totalDy = e.clientY - p.startY;
@@ -1359,6 +1427,14 @@ export default {
         }
         if (this.dismissAxis === 'y') {
           this.dismissDragY = Math.max(0, totalDy);
+          if (this.slideDragX !== 0) this.slideDragX = 0;
+        } else if (this.dismissAxis === 'x' && !this.profileMode && this.items.length > 1) {
+          this.slideAnimating = false;
+          if ((totalDx > 0 && !this.hasPrevious) || (totalDx < 0 && !this.hasNext)) {
+            this.slideDragX = totalDx * 0.24;
+          } else {
+            this.slideDragX = totalDx;
+          }
         }
       }
     },
@@ -1407,10 +1483,20 @@ export default {
           this.startInertia();
         }
 
-        // Swipe between gallery items when not zoomed.
-        if (this.scale <= 1.01 && axis !== 'y' && absX > SWIPE_THRESHOLD && absX > absY * 1.2) {
-          if (dx < 0) this.next();
-          else this.previous();
+        // Interactive slider release when swiping horizontally between gallery items.
+        if (this.scale <= 1.01 && (axis === 'x' || (absX > SWIPE_THRESHOLD && absX > absY * 1.2)) && !this.profileMode && this.items.length > 1) {
+          const elapsed = Math.max(16, now - (p.t || now));
+          const vx = dx / elapsed;
+          const stageW = this.stageSize.w || (typeof window !== 'undefined' ? window.innerWidth : 360) || 360;
+          const goNext = this.hasNext && (dx < -(stageW * 0.22) || (dx < -36 && vx < -0.35));
+          const goPrev = this.hasPrevious && (dx > (stageW * 0.22) || (dx > 36 && vx > 0.35));
+          if (goNext) {
+            this.animateSlideTo(this.activeIndex + 1, -(stageW + 20));
+          } else if (goPrev) {
+            this.animateSlideTo(this.activeIndex - 1, stageW + 20);
+          } else {
+            this.animateSlideTo(null, 0);
+          }
           return;
         }
 
@@ -1458,8 +1544,85 @@ export default {
         vEl.play().catch(() => {});
       });
     },
-    previous() { this.goTo(this.activeIndex - 1); },
-    next() { this.goTo(this.activeIndex + 1); },
+    clearSlideSettle() {
+      if (this.slideSettleTimer) {
+        clearTimeout(this.slideSettleTimer);
+        this.slideSettleTimer = null;
+      }
+      this.slideTargetIndex = null;
+    },
+    flushPendingSlide() {
+      if (!this.slideSettleTimer) return;
+      const target = this.slideTargetIndex;
+      this.clearSlideSettle();
+      this.slideAnimating = false;
+      this.slideDragX = 0;
+      if (target != null && target >= 0 && target < (this.items?.length || 0)) {
+        this.goTo(target);
+      }
+    },
+    animateSlideTo(targetIndex, targetX) {
+      this.clearSlideSettle();
+      this.slideTargetIndex = targetIndex;
+      this.slideAnimating = true;
+      this.slideDragX = targetX;
+      this.slideSettleTimer = setTimeout(() => {
+        this.slideSettleTimer = null;
+        const target = this.slideTargetIndex;
+        this.slideTargetIndex = null;
+        this.slideAnimating = false;
+        this.slideDragX = 0;
+        if (target != null && target >= 0 && target < (this.items?.length || 0)) {
+          this.goTo(target);
+        }
+      }, 260);
+    },
+    previewDataForItem(item) {
+      if (!item) return null;
+      const m = item.message || {};
+      const meta = m.meta || {};
+      const type = item.type || m.type || 'photo';
+      const isAnim = !!(meta.animation || meta.silent);
+      const videoUrl = item.src || meta.local_url || '';
+      const candidates = [
+        item.src,
+        meta.local_url,
+        item.thumb,
+        item.poster,
+        meta.thumb_url,
+        meta.cover_url,
+      ].filter(Boolean);
+      let previewSrc = '';
+      for (const c of candidates) {
+        const s = String(c);
+        if (!s || s.includes('/messenger/media/')) continue;
+        if (type === 'video' && s === String(videoUrl)) continue;
+        previewSrc = s;
+        break;
+      }
+      const videoSrc = !previewSrc && type === 'video' && videoUrl && !String(videoUrl).includes('/messenger/media/')
+        ? String(videoUrl)
+        : '';
+      return { type, isAnim, previewSrc, videoSrc };
+    },
+    previous() {
+      if (!this.hasPrevious) return;
+      if (this.scale <= 1.01 && !this.profileMode) {
+        const stageW = this.stageSize.w || (typeof window !== 'undefined' ? window.innerWidth : 360) || 360;
+        this.animateSlideTo(this.activeIndex - 1, stageW + 20);
+      } else {
+        this.goTo(this.activeIndex - 1);
+      }
+    },
+    next() {
+      if (!this.hasNext) return;
+      if (this.scale <= 1.01 && !this.profileMode) {
+        const stageW = this.stageSize.w || (typeof window !== 'undefined' ? window.innerWidth : 360) || 360;
+        this.animateSlideTo(this.activeIndex + 1, -(stageW + 20));
+      } else {
+        this.goTo(this.activeIndex + 1);
+      }
+    },
     /** Auto-fetch missing photo/video blobs (Telegram opens media immediately). */
     ensureCurrentMedia() {
       if (this.profileMode) return;
@@ -1670,6 +1833,29 @@ export default {
 }
 .mv-stage.is-zoomed {
   padding: 0;
+}
+.mv-carousel-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+.mv-slide-adj {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.mv-slide-adj--prev {
+  transform: translate3d(calc(-100% - 20px), 0, 0);
+}
+.mv-slide-adj--next {
+  transform: translate3d(calc(100% + 20px), 0, 0);
 }
 .mv-nav {
   position: absolute;
