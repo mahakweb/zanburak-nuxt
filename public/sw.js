@@ -89,6 +89,41 @@ async function verifyIncomingCallAlive(payload) {
   return second === true;
 }
 
+async function verifyMessageStillUnread(payload) {
+  const statusUrl = payload?.read_status_url;
+  if (!statusUrl) return true;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+  try {
+    const res = await fetch(statusUrl, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (json && json.already_read === true) return false;
+    }
+    // Fail-open on HTTP/network errors so real unread notifications are never
+    // replaced by Chrome's "This site has been updated in the background."
+    return true;
+  } catch (e) {
+    return true;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function closeMsgNotifications(cid) {
+  if (cid == null) return;
+  try {
+    const list = await self.registration.getNotifications({ tag: `zb-msg-${cid}` });
+    for (const n of list) {
+      try { n.close(); } catch (e) { /* noop */ }
+    }
+  } catch (e) { /* noop */ }
+}
+
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
@@ -192,6 +227,33 @@ self.addEventListener('push', (event) => {
   const targetUrl = payload.url || (cid != null ? `/messenger/${cid}` : '/messenger');
   const tag = cid != null ? `zb-msg-${cid}` : 'zb-msg-general';
   event.waitUntil((async () => {
+    try {
+      const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const activeMessengerFocused = windowClients.some(
+        (c) => c && c.focused && c.visibilityState === 'visible' && String(c.url || '').includes('/messenger')
+      );
+      if (activeMessengerFocused) return;
+    } catch (e) { /* proceed to showNotification */ }
+
+    // Verify with backend before displaying: suppresses pushes already read on
+    // another device (both live multi-device and offline-queued catch-up bursts).
+    const stillUnread = await verifyMessageStillUnread(payload);
+    if (!stillUnread) {
+      // Satisfy Chrome's userVisibleOnly requirement silently then immediately close
+      // so "This site has been updated in the background." never appears.
+      try {
+        await self.registration.showNotification(title, {
+          body: '',
+          tag,
+          silent: true,
+          renotify: false,
+          data: { url: targetUrl, conversationId: cid, silentDismiss: true },
+        });
+      } catch (e) { /* noop */ }
+      await closeMsgNotifications(cid);
+      return;
+    }
+
     try {
       const windowClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const activeMessengerFocused = windowClients.some(

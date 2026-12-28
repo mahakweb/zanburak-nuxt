@@ -122,6 +122,27 @@
           </div>
         </div>
         <span class="tg-time">{{ timeLabel }}</span>
+        <button
+          type="button"
+          class="tg-fs-btn"
+          :class="{ 'is-active': isFullscreen }"
+          :aria-label="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
+          @pointerdown.stop
+          @click.stop="toggleFullscreen"
+        >
+          <svg v-if="!isFullscreen" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 3 21 3 21 9" />
+            <polyline points="9 21 3 21 3 15" />
+            <line x1="21" y1="3" x2="14" y2="10" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+          <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 14 10 14 10 20" />
+            <polyline points="20 10 14 10 14 4" />
+            <line x1="14" y1="10" x2="21" y2="3" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+        </button>
       </div>
     </div>
   </div>
@@ -273,6 +294,7 @@ export default {
     }
     document.removeEventListener('fullscreenchange', this.onFsChange);
     document.removeEventListener('webkitfullscreenchange', this.onFsChange);
+    try { screen?.orientation?.unlock?.(); } catch (e) { /* noop */ }
     if (this.hideTimer) clearTimeout(this.hideTimer);
   },
   methods: {
@@ -672,17 +694,31 @@ export default {
     async toggleFullscreen() {
       const root = this.$refs.root;
       if (!root) return;
+      const isCoarse = typeof window !== 'undefined'
+        && window.matchMedia
+        && window.matchMedia('(pointer: coarse)').matches;
       try {
         if (!document.fullscreenElement && !document.webkitFullscreenElement) {
           if (root.requestFullscreen) await root.requestFullscreen();
           else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
           else if (this.$refs.video?.webkitEnterFullscreen) this.$refs.video.webkitEnterFullscreen();
-        } else if (document.exitFullscreen) await document.exitFullscreen();
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          if (isCoarse && typeof screen !== 'undefined' && screen.orientation?.lock) {
+            try { await screen.orientation.lock('landscape'); } catch (e) { /* noop */ }
+          }
+        } else {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          if (typeof screen !== 'undefined' && screen.orientation?.unlock) {
+            try { screen.orientation.unlock(); } catch (e) { /* noop */ }
+          }
+        }
       } catch (e) { /* noop */ }
     },
     onFsChange() {
       this.isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!this.isFullscreen && typeof screen !== 'undefined' && screen.orientation?.unlock) {
+        try { screen.orientation.unlock(); } catch (e) { /* noop */ }
+      }
     },
     onActivity() {
       this.showChrome = true;
@@ -903,6 +939,28 @@ export default {
   color: rgba(255, 255, 255, 0.88);
   font-variant-numeric: tabular-nums;
   direction: ltr;
+}
+.tg-fs-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.18);
+  color: var(--tg-blue, #3390ec);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.14s ease, transform 0.12s ease;
+}
+.tg-fs-btn:hover,
+.tg-fs-btn.is-active {
+  background: rgba(var(--tg-blue-rgb, 51, 144, 236), 0.3);
+}
+.tg-fs-btn:active {
+  transform: scale(0.9);
 }
 .tg-chrome-actions {
   display: flex;

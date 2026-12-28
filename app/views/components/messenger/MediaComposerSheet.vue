@@ -3229,7 +3229,7 @@ export default {
             end: draft.trimEnd || item.duration,
             mute: silent,
             playbackRate: speed,
-            fileName: item.fileName || 'video.webm',
+            fileName: item.fileName || 'video.mp4',
             videoBitsPerSecond: vOpts.videoBitsPerSecond,
             maxEdge: vOpts.maxEdge,
             onProgress: (p) => { this.exportPct = p; },

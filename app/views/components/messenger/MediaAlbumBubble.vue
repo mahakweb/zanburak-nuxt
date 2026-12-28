@@ -1,6 +1,7 @@
 <template>
   <div
     :data-mid="primaryId"
+    data-gutter-menu="1"
     :class="[
       'msg-row relative flex w-full',
       tight ? 'msg-row--tight' : 'msg-row--loose',
@@ -128,7 +129,7 @@
                   :views-label="viewsLabel"
                   :formatted-time="formattedTime"
                   :show-pending-clock="anyPending"
-                  :show-send-ticks="!anyFailed"
+                  :show-send-ticks="!anyFailed && !anyPending"
                   :show-failed="anyFailed"
                   :is-read="allRead"
                   :is-delivered="anyDelivered"
@@ -151,7 +152,7 @@
               :views-label="viewsLabel"
               :formatted-time="formattedTime"
               :show-pending-clock="anyPending"
-              :show-send-ticks="!anyFailed"
+              :show-send-ticks="!anyFailed && !anyPending"
               :show-failed="anyFailed"
               :is-read="allRead"
               :is-delivered="anyDelivered"

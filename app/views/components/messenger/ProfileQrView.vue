@@ -54,48 +54,43 @@
         <!-- Uppercase @USERNAME inside white card (tap to copy link) -->
         <button
           type="button"
+          lang="en"
           dir="ltr"
-          class="mt-4 max-w-full px-2 py-0.5 rounded-lg text-[19px] font-extrabold tracking-[0.06em] text-[var(--tg-blue)] hover:bg-[rgba(var(--tg-blue-rgb),0.08)] active:scale-[.98] transition truncate select-all"
+          class="qr-handle-text mt-4 max-w-full px-2.5 py-0.5 rounded-lg text-[19px] font-extrabold tracking-[0.07em] text-[var(--tg-blue)] hover:bg-[rgba(var(--tg-blue-rgb),0.08)] active:scale-[.98] transition truncate select-all"
           :title="profileUrl"
           @click="copyProfileUrl"
         >
           {{ formattedHandle }}
         </button>
-
-        <p v-if="copied" class="mt-1 text-[11.5px] font-semibold text-[var(--tg-blue)]">
-          {{ $t('messenger.linkCopied') }}
-        </p>
-        <p v-else class="mt-1 text-[11.5px] text-[#707579] text-center">
-          {{ $t('messenger.qrScanHint') }}
-        </p>
       </div>
 
-      <!-- Share QR Code button -->
-      <button
-        type="button"
-        class="mt-4 w-full h-12 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] active:scale-[.98] disabled:opacity-60 text-[var(--tg-on-accent,#fff)] text-[14.5px] font-bold shadow-[0_10px_24px_rgba(var(--tg-blue-rgb),0.3)] flex items-center justify-center gap-2 transition"
-        :disabled="sharing"
-        @click="shareQrImage"
-      >
-        <svg v-if="sharing" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a4 4 0 00-4 4H4z" />
-        </svg>
-        <SolarIcon v-else name="share" class="w-5 h-5" />
-        <span>{{ $t('messenger.shareQrCode') }}</span>
-      </button>
+      <!-- Compact side-by-side Share & Copy Link buttons -->
+      <div class="mt-4 w-full grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          class="h-11 px-3 rounded-2xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] active:scale-[.98] disabled:opacity-60 text-[var(--tg-on-accent,#fff)] text-[13.5px] font-bold shadow-[0_8px_20px_rgba(var(--tg-blue-rgb),0.28)] flex items-center justify-center gap-1.5 transition"
+          :disabled="sharing"
+          @click="shareQrImage"
+        >
+          <svg v-if="sharing" class="w-4 h-4 animate-spin flex-shrink-0" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a4 4 0 00-4 4H4z" />
+          </svg>
+          <SolarIcon v-else name="share" class="w-[18px] h-[18px] flex-shrink-0" />
+          <span class="truncate">{{ $t('messenger.share') }}</span>
+        </button>
 
-      <!-- Copy profile link button (distinct neutral surface style) -->
-      <button
-        type="button"
-        class="mt-2.5 w-full h-11 rounded-2xl bg-white dark:bg-[#17212b] hover:bg-gray-50 dark:hover:bg-[#1e2c3a] active:scale-[.98] text-gray-800 dark:text-gray-100 border border-black/[0.08] dark:border-white/10 shadow-sm text-[14px] font-semibold flex items-center justify-center gap-2 transition"
-        :title="profileUrl"
-        @click="copyProfileUrl"
-      >
-        <SolarIcon v-if="copied" name="check" class="w-5 h-5 text-[var(--tg-blue)]" />
-        <SolarIcon v-else name="copy" class="w-5 h-5 text-[#707579] dark:text-[#8b98a5]" />
-        <span>{{ copied ? $t('messenger.linkCopied') : $t('messenger.copyProfileLink') }}</span>
-      </button>
+        <button
+          type="button"
+          class="h-11 px-3 rounded-2xl bg-white dark:bg-[#17212b] hover:bg-gray-50 dark:hover:bg-[#1e2c3a] active:scale-[.98] text-gray-800 dark:text-gray-100 border border-black/[0.08] dark:border-white/10 shadow-sm text-[13.5px] font-semibold flex items-center justify-center gap-1.5 transition"
+          :title="profileUrl"
+          @click="copyProfileUrl"
+        >
+          <SolarIcon v-if="copied" name="check" class="w-[18px] h-[18px] flex-shrink-0 text-[var(--tg-blue)]" />
+          <SolarIcon v-else name="copy" class="w-[18px] h-[18px] flex-shrink-0 text-[#707579] dark:text-[#8b98a5]" />
+          <span class="truncate">{{ copied ? $t('messenger.linkCopied') : $t('messenger.copyLink') }}</span>
+        </button>
+      </div>
 
       <p v-if="shareFeedback" class="mt-2.5 text-[12px] font-semibold text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] text-center">
         {{ shareFeedback }}
@@ -113,7 +108,9 @@ import {
   resolveRenderableAssetUrl,
   isProtectedMessengerAssetUrl,
   resolveProtectedAssetUrl,
+  fetchAuthenticatedBlob,
 } from '@/crypto/messenger/mediaAuth';
+import config from '@/store/config';
 import { buildQrGeometry, ensureQrContrastColor } from '@/utils/roundedQr';
 
 const AVATAR_BG_PAIRS = [
@@ -137,14 +134,34 @@ function drawRoundedRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function loadImageUrl(url) {
+function loadImageUrl(url, useCors = true) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
+    if (useCors) img.crossOrigin = 'anonymous';
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') await img.decode();
+      } catch (e) { /* noop */ }
+      resolve(img);
+    };
     img.onerror = reject;
     img.src = url;
   });
+}
+
+function buildAssetUrlCandidates(rawUrl) {
+  const raw = String(rawUrl || '').trim();
+  if (!raw) return [];
+  if (/^(blob:|data:|https?:\/\/)/i.test(raw)) return [raw];
+  const out = [];
+  try {
+    const apiOrigin = new URL(config.apiBaseUrl, window.location.origin).origin;
+    out.push(new URL(raw.startsWith('/') ? raw : `/${raw}`, apiOrigin).toString());
+  } catch (e) { /* noop */ }
+  try {
+    out.push(new URL(raw, window.location.origin).toString());
+  } catch (e) { /* noop */ }
+  return [...new Set(out)];
 }
 
 async function loadImageSafe(rawUrl) {
@@ -154,46 +171,77 @@ async function loadImageSafe(rawUrl) {
     try {
       const blobUrl = await resolveProtectedAssetUrl(rawUrl);
       if (blobUrl) {
-        const img = await loadImageUrl(blobUrl);
+        const img = await loadImageUrl(blobUrl, false);
         return { img, cleanup: () => {} };
       }
     } catch (e) { /* fallback below */ }
   }
 
   const resolved = resolveRenderableAssetUrl(rawUrl) || rawUrl;
-  try {
-    const resp = await fetch(resolved, { mode: 'cors' });
-    if (resp.ok) {
-      const blob = await resp.blob();
-      const objUrl = URL.createObjectURL(blob);
-      try {
-        const img = await loadImageUrl(objUrl);
-        return { img, cleanup: () => URL.revokeObjectURL(objUrl) };
-      } catch (e) {
-        URL.revokeObjectURL(objUrl);
-      }
-    }
-  } catch (e) { /* fallback below */ }
+  const candidates = buildAssetUrlCandidates(resolved);
 
-  try {
-    const img = await loadImageUrl(resolved);
-    return { img, cleanup: () => {} };
-  } catch (e) { /* fallback to same-origin proxy */ }
-
-  try {
-    const abs = new URL(resolved, window.location.origin).toString();
-    const proxyResp = await fetch(`/api/qr-avatar?url=${encodeURIComponent(abs)}`);
-    if (proxyResp.ok) {
-      const blob = await proxyResp.blob();
-      const objUrl = URL.createObjectURL(blob);
+  for (const candidate of candidates) {
+    if (String(candidate).startsWith('blob:') || String(candidate).startsWith('data:')) {
       try {
-        const img = await loadImageUrl(objUrl);
-        return { img, cleanup: () => URL.revokeObjectURL(objUrl) };
-      } catch (e) {
-        URL.revokeObjectURL(objUrl);
-      }
+        const img = await loadImageUrl(candidate, false);
+        return { img, cleanup: () => {} };
+      } catch (e) { /* continue */ }
     }
-  } catch (e) { /* ignore */ }
+
+    try {
+      const resp = await fetch(candidate, { mode: 'cors', credentials: 'include' });
+      if (resp.ok) {
+        const blob = await resp.blob();
+        if (blob.size > 0) {
+          const objUrl = URL.createObjectURL(blob);
+          try {
+            const img = await loadImageUrl(objUrl, false);
+            return { img, cleanup: () => URL.revokeObjectURL(objUrl) };
+          } catch (e) {
+            URL.revokeObjectURL(objUrl);
+          }
+        }
+      }
+    } catch (e) { /* fallback below */ }
+
+    if (String(candidate).includes('/messenger/')) {
+      try {
+        const blob = await fetchAuthenticatedBlob(candidate);
+        if (blob instanceof Blob && blob.size > 0) {
+          const objUrl = URL.createObjectURL(blob);
+          try {
+            const img = await loadImageUrl(objUrl, false);
+            return { img, cleanup: () => URL.revokeObjectURL(objUrl) };
+          } catch (e) {
+            URL.revokeObjectURL(objUrl);
+          }
+        }
+      } catch (e) { /* fallback below */ }
+    }
+
+    try {
+      const img = await loadImageUrl(candidate, true);
+      return { img, cleanup: () => {} };
+    } catch (e) { /* fallback to same-origin proxy */ }
+
+    try {
+      const proxyResp = await fetch(`/api/qr-avatar?url=${encodeURIComponent(candidate)}`, {
+        credentials: 'same-origin',
+      });
+      if (proxyResp.ok) {
+        const blob = await proxyResp.blob();
+        if (blob.size > 0) {
+          const objUrl = URL.createObjectURL(blob);
+          try {
+            const img = await loadImageUrl(objUrl, false);
+            return { img, cleanup: () => URL.revokeObjectURL(objUrl) };
+          } catch (e) {
+            URL.revokeObjectURL(objUrl);
+          }
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
 
   return null;
 }
@@ -341,8 +389,9 @@ export default {
       ctx.fill();
       ctx.restore();
 
-      const loadedAvatar = this.userInfo?.profile_pic && !String(this.userInfo.profile_pic).includes('avatar/default')
-        ? await loadImageSafe(this.userInfo.profile_pic)
+      const avatarRaw = this.userInfo?.profile_pic || this.userInfo?.avatar || '';
+      const loadedAvatar = avatarRaw && !String(avatarRaw).includes('avatar/default')
+        ? await loadImageSafe(avatarRaw)
         : null;
 
       ctx.save();
@@ -427,7 +476,7 @@ export default {
 
       // 6. Uppercase @USERNAME below QR inside white card
       ctx.fillStyle = accent;
-      ctx.font = '800 56px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      ctx.font = '800 54px "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(this.formattedHandle, W / 2, qrY + qrSize + 92);
@@ -491,6 +540,12 @@ export default {
 <style scoped>
 .qr-page {
   min-height: 100%;
+}
+
+.qr-handle-text {
+  font-family: 'Inter', 'Plus Jakarta Sans', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-variant-numeric: lining-nums;
+  unicode-bidi: isolate;
 }
 
 .qr-center-badge {

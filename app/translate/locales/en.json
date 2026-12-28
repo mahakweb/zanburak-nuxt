@@ -1997,6 +1997,17 @@
   "messenger.notifBadge": "Unread count badge",
   "messenger.notifForChatsTitle": "Notifications for chats",
   "messenger.notifGeneralTitle": "General",
+  "messenger.inChatSoundsTitle": "In-Chat Sounds",
+  "messenger.inChatSoundsDesc": "Play sounds for incoming and outgoing messages while chatting",
+  "messenger.inChatSoundsToggle": "Enable in-chat sounds",
+  "messenger.inChatIncoming": "Incoming message sound",
+  "messenger.inChatOutgoing": "Outgoing message sound",
+  "messenger.inChatTest": "Test",
+  "messenger.soundModeTitle": "Sound Mode",
+  "messenger.soundModeSystem": "Sync with device silent mode",
+  "messenger.soundModeAlways": "Always on",
+  "messenger.soundModeOff": "Off",
+  "messenger.soundScopeTitle": "Play sounds in",
   "messenger.notifShowAlerts": "Show notifications",
   "messenger.notifMuted": "Muted",
   "messenger.notifNow": "now",
@@ -3644,5 +3655,6 @@
   "messenger.mobile": "Mobile",
   "messenger.retryConnection": "Retry connection",
   "messenger.unknownUser": "User",
-  "messenger.message": "Message"
+  "messenger.message": "Message",
+  "messenger.seenByCount": "{count} Seen"
 }

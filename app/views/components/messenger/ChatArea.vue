@@ -19,6 +19,7 @@
     @pointerup.capture="onChatSurfacePointerUp"
     @pointercancel.capture="onChatSurfacePointerUp"
     @click.capture="onChatSurfaceClick"
+    @contextmenu.capture="onChatSurfaceContextMenu"
   >
     <!-- Telegram-style drop overlay -->
     <div
@@ -652,7 +653,7 @@
       </div>
 
       <ContextMenu :visible="msgMenu.visible" :x="msgMenu.x" :y="msgMenu.y" :items="msgMenuItems"
-        icon-set="solar" @select="onMsgMenuSelect" @close="onMsgMenuClose" />
+        icon-set="solar" @select="onMsgMenuSelect" @close="onMsgMenuClose" @load-more-readers="loadMoreMessageReads" />
 
       <ContextMenu
         :visible="linkMenu.visible"
@@ -904,12 +905,13 @@
                   :aria-label="$t('messenger.linkPreviewSettings')"
                   @click.stop="toggleComposerLinkMenu"
                 >
-                  <SolarIcon name="link" class="w-5 h-5" />
+                  <SolarIcon name="link" class="w-[21px] h-[21px]" />
                   <span
-                    class="absolute top-0.5 end-0.5 w-[13px] h-[13px] rounded-full bg-[#f4f4f5] dark:bg-[#0e1621] flex items-center justify-center pointer-events-none"
+                    class="absolute top-1 end-1 flex items-center gap-[1.5px] pointer-events-none"
                     aria-hidden="true"
                   >
-                    <SolarIcon name="settings" class="w-[10px] h-[10px]" />
+                    <span class="w-[3px] h-[3px] rounded-full bg-current opacity-85" />
+                    <span class="w-[2px] h-[2px] rounded-full bg-current opacity-70" />
                   </span>
                 </button>
               </div>
@@ -1050,6 +1052,7 @@
                 name="messenger-composer"
                 :dir="composerDir"
                 :inputmode="composerInputMode"
+                :enterkeyhint="settings.enter_to_send ? 'send' : 'enter'"
                 :style="composerInputStyle"
                 :aria-hidden="voiceRecording ? 'true' : 'false'"
                 :tabindex="voiceRecording ? -1 : 0"
@@ -1796,7 +1799,7 @@ import {
   searchCachedMessages,
   mergeMessageSearchHits,
 } from './searchHelpers';
-import { recordMessageViews, searchMessages, getSharedMedia, initiateCall, endCall } from '@/services/messenger';
+import { recordMessageViews, searchMessages, getSharedMedia, initiateCall, endCall, getMessageReads } from '@/services/messenger';
 import { primeCallMedia, clearPrimedCallMedia } from './callMedia';
 import {
   parseCallLogData,
@@ -1973,6 +1976,7 @@ export default {
         && window.matchMedia('(min-width: 1024px)').matches,
       draftTimer: null,
       msgMenu: { visible: false, x: 0, y: 0, message: null, albumMessageIds: null, albumMessages: null },
+      msgReads: { loading: false, loadingMore: false, count: 0, readers: [], page: 1, hasMore: false, messageId: null },
       linkMenu: { visible: false, x: 0, y: 0, href: '', label: '', message: null },
       composerLinkPreview: {
         href: '',
@@ -2718,14 +2722,20 @@ export default {
       const m = this.msgMenu.message;
       if (!m) return [];
       // Local outbound (queued / sending / failed) — retry or cancel before server ack.
+      const albumMsgs = Array.isArray(this.msgMenu.albumMessages) ? this.msgMenu.albumMessages : [];
+      const albumHasPending = albumMsgs.some((x) => x && (
+        x.failed
+        || (!isServerId(x.id) && (x.pending || x.awaiting_server || x.send_status === 'queued' || x.send_status === 'sending'))
+      ));
       const isLocalId = !isServerId(m.id);
-      if (m.failed || isLocalId && (m.pending || m.awaiting_server || m.send_status === 'queued' || m.send_status === 'sending')) {
-        const albumFail = Array.isArray(this.msgMenu.albumMessages) && this.msgMenu.albumMessages.length > 1;
+      if (albumHasPending || m.failed || (isLocalId && (m.pending || m.awaiting_server || m.send_status === 'queued' || m.send_status === 'sending'))) {
+        const albumFail = albumMsgs.length > 1;
         const sticker = isStickerMessage(m);
         const media = isMediaType(m.type);
         const canCopy = !sticker && !media && !albumFail && (m.type === 'text' || m.type === 'location');
         const items = [];
-        if (m.failed || this.isStalePending(m)) {
+        const hasFailedItem = m.failed || this.isStalePending(m) || albumMsgs.some((x) => x?.failed || this.isStalePending(x));
+        if (hasFailedItem) {
           items.push({ label: this.$t('messenger.retry'), icon: 'retry', value: 'retry-failed' });
         }
         if (canCopy) {
@@ -2779,6 +2789,23 @@ export default {
       const canEditText = m.type === 'text';
 
       const items = [];
+      if (
+        this.conversation?.type === 'group'
+        && mine
+        && !isLocalId
+        && this.msgReads?.messageId === m.id
+        && this.msgReads.count > 0
+      ) {
+        items.push({
+          readReceipt: true,
+          count: this.msgReads.count,
+          readers: this.msgReads.readers,
+          hasMore: !!this.msgReads.hasMore,
+          loadingMore: !!this.msgReads.loadingMore,
+          label: this.$t('messenger.seenByCount', { count: this.msgReads.count }),
+        });
+        items.push({ divider: true });
+      }
       if (!this.isChannel) {
         items.push({ label: this.$t('messenger.reply'), icon: 'reply', value: 'reply' });
       }
@@ -2858,8 +2885,14 @@ export default {
         items.push({ label: deleteLabel, icon: 'trash', value: 'delete', danger: true });
       }
       // Info header: read receipt (my messages) + edited timestamp.
+      // In groups, when "seen by N" is shown, omit the duplicate "Read at ..." header (Telegram).
+      const hasGroupSeen = this.conversation?.type === 'group'
+        && mine
+        && !isLocalId
+        && this.msgReads?.messageId === m.id
+        && this.msgReads.count > 0;
       const info = [];
-      if (mine && m.read_at) {
+      if (mine && m.read_at && !hasGroupSeen) {
         info.push({ header: true, icon: 'doubleCheck', label: this.$t('messenger.readAt', { time: this.formatStamp(m.read_at) }) });
       }
       if (m.edited_at) {
@@ -4483,6 +4516,29 @@ export default {
       const selected = payload.message || null;
       // Stickers never open the media gallery.
       if (selected && isStickerMessage(selected)) return;
+      // Image sent as a document file opens as a standalone photo in the lightbox.
+      if (payload.single && payload.src) {
+        const galleryToken = (this.mediaViewer.galleryToken || 0) + 1;
+        this.mediaViewer = {
+          open: true,
+          src: payload.src,
+          type: payload.type || 'photo',
+          message: selected,
+          items: [{
+            src: payload.src,
+            type: payload.type || 'photo',
+            thumb: payload.thumb || selected?.meta?.cover_url || selected?.meta?.thumb_url || '',
+            message: selected,
+            downloaded: true,
+          }],
+          index: 0,
+          hasMoreOlder: false,
+          loadingGallery: false,
+          galleryBeforeId: null,
+          galleryToken,
+        };
+        return;
+      }
 
       // Every photo/video in this chat — both peers — oldest → newest (Telegram).
       // Stickers are excluded. Unloaded history is filled via shared-media API.
@@ -4744,7 +4800,7 @@ export default {
           const url = meta.url || meta.local_url;
           if (url) {
             try {
-              const cached = await getCachedBlobUrl(url);
+              const cached = await getCachedBlobUrl(url, m);
               if (cached) {
                 patch = { ...(patch || item), src: cached, downloaded: true };
                 changed = true;
@@ -4763,7 +4819,7 @@ export default {
                 thumb = cand;
                 break;
               }
-              const cachedThumb = await getCachedBlobUrl(cand);
+              const cachedThumb = await getCachedBlobUrl(cand, m);
               if (cachedThumb) {
                 thumb = cachedThumb;
                 break;
@@ -7560,6 +7616,7 @@ export default {
       }
     },
     openMsgMenu({ event, message, albumMessageIds = null, albumMessages = null }) {
+      if (this.previewMode) return;
       // Keep keyboard / emoji / sticker panel open & input focused (Telegram-style).
       if (this.inputMenu.visible) {
         this.inputMenu.visible = false;
@@ -7577,6 +7634,60 @@ export default {
         albumMessageIds: ids && ids.length > 1 ? ids : null,
         albumMessages: Array.isArray(albumMessages) && albumMessages.length > 1 ? albumMessages : null,
       };
+      const canFetchReads = this.conversation?.type === 'group'
+        && message
+        && Number(message.user_id) === Number(this.meId)
+        && isServerId(message.id);
+      if (canFetchReads) {
+        const mid = message.id;
+        this.msgReads = { loading: true, loadingMore: false, count: 0, readers: [], page: 1, hasMore: false, messageId: mid };
+        getMessageReads(mid, { page: 1, perPage: 20 }).then((res) => {
+          if (!this.msgMenu.visible || this.msgReads.messageId !== mid) return;
+          this.msgReads = {
+            loading: false,
+            loadingMore: false,
+            count: Number(res?.count) || 0,
+            readers: Array.isArray(res?.readers) ? res.readers : [],
+            page: Number(res?.page) || 1,
+            hasMore: !!res?.has_more,
+            messageId: mid,
+          };
+        }).catch(() => {
+          if (this.msgReads.messageId === mid) {
+            this.msgReads = { loading: false, loadingMore: false, count: 0, readers: [], page: 1, hasMore: false, messageId: mid };
+          }
+        });
+      } else {
+        this.msgReads = { loading: false, loadingMore: false, count: 0, readers: [], page: 1, hasMore: false, messageId: null };
+      }
+    },
+    async loadMoreMessageReads() {
+      const mid = this.msgReads?.messageId;
+      if (!mid || !this.msgMenu.visible || this.msgReads.loadingMore || !this.msgReads.hasMore) return;
+      const nextPage = (Number(this.msgReads.page) || 1) + 1;
+      this.msgReads = { ...this.msgReads, loadingMore: true };
+      try {
+        const res = await getMessageReads(mid, { page: nextPage, perPage: 20 });
+        if (!this.msgMenu.visible || this.msgReads.messageId !== mid) return;
+        const incoming = Array.isArray(res?.readers) ? res.readers : [];
+        const existingIds = new Set((this.msgReads.readers || []).map((r) => r?.id));
+        const merged = [
+          ...(this.msgReads.readers || []),
+          ...incoming.filter((r) => r && !existingIds.has(r.id)),
+        ];
+        this.msgReads = {
+          ...this.msgReads,
+          loadingMore: false,
+          count: Number(res?.count ?? this.msgReads.count) || merged.length,
+          readers: merged,
+          page: Number(res?.page) || nextPage,
+          hasMore: !!res?.has_more,
+        };
+      } catch (e) {
+        if (this.msgReads.messageId === mid) {
+          this.msgReads = { ...this.msgReads, loadingMore: false };
+        }
+      }
     },
     onMsgMenuSelect(item) {
       const m = this.msgMenu.message;
@@ -7636,9 +7747,21 @@ export default {
       }
       else if (item.value === 'delete-failed') {
         if (Array.isArray(albumMessages) && albumMessages.length > 1) {
+          const uploadedIds = [];
           albumMessages.forEach((msg) => {
-            if (msg?.client_id) this.$emit('delete-failed-message', msg);
+            if (msg && isServerId(msg.id)) {
+              uploadedIds.push(msg.id);
+            } else if (msg?.client_id) {
+              this.$emit('delete-failed-message', msg);
+            }
           });
+          if (uploadedIds.length && this.conversation?.id) {
+            this.messengerStore.bulkDeleteAction({
+              conversationId: this.conversation.id,
+              messageIds: uploadedIds,
+              scope: 'everyone',
+            }).catch(() => {});
+          }
         } else {
           this.$emit('delete-failed-message', m);
         }
@@ -7650,16 +7773,32 @@ export default {
     async downloadMessageMedia(message) {
       const url = message?.meta?.url || message?.meta?.local_url;
       if (!url) return;
-      const rawName = message?.meta?.name || message?.meta?.file_name || '';
-      const extFallback = {
-        photo: 'jpg',
-        video: 'mp4',
-        audio: 'mp3',
-        voice: 'ogg',
-      }[message?.type] || 'bin';
-      const fileName = rawName || `${message?.type || 'media'}-${message?.id || 'file'}.${extFallback}`;
+      const meta = message?.meta || {};
+      const rawName = String(meta.name || meta.original_name || meta.file_name || '').trim();
+      const mime = String(meta.mime || '').toLowerCase();
+      const mimeExt = mime.includes('mp4') ? 'mp4'
+        : mime.includes('matroska') || mime.includes('mkv') ? 'mkv'
+          : mime.includes('quicktime') ? 'mov'
+            : mime.includes('webm') ? 'webm'
+              : mime.includes('jpeg') || mime.includes('jpg') ? 'jpg'
+                : mime.includes('png') ? 'png'
+                  : mime.includes('webp') ? 'webp'
+                    : '';
+      const extFallback = String(meta.ext || '').replace(/^\./, '').toLowerCase()
+        || mimeExt
+        || {
+          photo: 'jpg',
+          video: 'mp4',
+          audio: 'mp3',
+          voice: 'ogg',
+        }[message?.type]
+        || 'bin';
+      const hasExt = rawName && /\.[a-z0-9]{2,6}$/i.test(rawName);
+      const fileName = rawName
+        ? (hasExt ? rawName : `${rawName}.${extFallback}`)
+        : `${message?.type || 'media'}-${message?.id || 'file'}.${extFallback}`;
       try {
-        await saveMediaToDevice(url, fileName);
+        await saveMediaToDevice(url, fileName, message);
       } catch (e) { /* noop */ }
     },
     toggleSelect(messageId) {
@@ -8086,66 +8225,62 @@ export default {
       this.attachSheet = { open: false, editMediaMode: false };
       this.scheduleComposerFocus({ openKeyboard: false });
     },
+    onChatSurfaceContextMenu(e) {
+      if (!this.previewMode) return;
+      if (e?.cancelable) e.preventDefault();
+      e?.stopPropagation?.();
+    },
     onChatSurfaceMouseDown(e) {
       const t = e?.target;
       if (!t || typeof t.closest !== 'function') return;
       if (t.closest('input, textarea, select, option, [contenteditable="true"]')) return;
       if (this.keyboardOpen || this.isSoftKeyboardOpen()) {
-        if (this.isChatChromeTarget(t) || this.isMessageBubbleTarget(t)) {
-          if (e.cancelable) e.preventDefault();
-        }
+        if (e.cancelable) e.preventDefault();
       }
     },
     onChatSurfacePointerDown(e) {
+      if (this.previewMode) {
+        this._peekTapPtr = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+        return;
+      }
       this._accScrollGesture = false;
       this._accSurfaceArmed = false;
+      this._accPtr = null;
       const t = e?.target;
-      if (this.isChatChromeTarget(t) || this.isMessageBubbleTarget(t)) {
-        this._accPtr = null;
-        if (
-          t
-          && typeof t.closest === 'function'
-          && !t.closest('input, textarea, select, option, [contenteditable="true"]')
-          && t.closest('button, [role="button"], .media-menu-btn')
-          && (this.keyboardOpen || this.isSoftKeyboardOpen())
-          && e.cancelable
-        ) {
-          e.preventDefault();
+      if (
+        (this.isChatChromeTarget(t) || this.isMessageBubbleTarget(t))
+        && t
+        && typeof t.closest === 'function'
+        && !t.closest('input, textarea, select, option, [contenteditable="true"]')
+        && (t.closest('button, [role="button"], .media-menu-btn') || this.isMessageBubbleTarget(t))
+        && (this.keyboardOpen || this.isSoftKeyboardOpen())
+        && e.cancelable
+      ) {
+        e.preventDefault();
+      }
+    },
+    onChatSurfacePointerMove(e) {
+      if (this.previewMode && this._peekTapPtr && this._peekTapPtr.id === e.pointerId) {
+        if (Math.abs(e.clientX - this._peekTapPtr.x) > 8 || Math.abs(e.clientY - this._peekTapPtr.y) > 8) {
+          this._peekTapPtr.moved = true;
         }
         return;
       }
-      const hadAccessory = this.isComposerAccessoryOpen();
-      this._accSurfaceArmed = hadAccessory;
-      this._accPtr = {
-        id: e.pointerId,
-        x: e.clientX,
-        y: e.clientY,
-        moved: false,
-        hadAccessory,
-      };
-    },
-    onChatSurfacePointerMove(e) {
       const g = this._accPtr;
       if (!g || g.id !== e.pointerId) return;
       if (Math.abs(e.clientX - g.x) > 8 || Math.abs(e.clientY - g.y) > 8) {
         g.moved = true;
       }
     },
-    onChatSurfacePointerUp(e) {
-      const g = this._accPtr;
+    onChatSurfacePointerUp() {
       this._accPtr = null;
-      if (!g || g.id !== e.pointerId) return;
-      if (g.moved || (this._lastChatScrollAt && Date.now() - this._lastChatScrollAt < 320)) {
-        this._accScrollGesture = true;
-        return;
-      }
-      if (!g.hadAccessory) return;
-      if (this.isChatChromeTarget(e?.target) || this.isMessageBubbleTarget(e?.target)) return;
-      this.consumeChatAccessoryTap();
     },
     isMessageBubbleTarget(t) {
       if (!t || typeof t.closest !== 'function') return false;
-      return !!t.closest('[data-msg-bubble], .msg-album, .sticker-msg');
+      if (t.closest('[data-msg-bubble], .msg-album, .sticker-msg, .msg-gutter-hit')) return true;
+      // Empty gutter beside media/sticker/voice/file/album opens the message context
+      // menu rather than acting as empty chat space — must NOT dismiss the keyboard.
+      return !!t.closest('.msg-row[data-gutter-menu="1"]');
     },
     isChatChromeTarget(t) {
       if (!t || typeof t.closest !== 'function') return false;
@@ -8172,35 +8307,26 @@ export default {
       this.dismissSoftKeyboard();
       this.suppressComposerUiClick(450);
     },
-    /** True when this gesture should only close KB/panel (Telegram first-tap). */
+    /** Tapping inside ChatArea never dismisses keyboard/panel (only Back does). */
     consumeChatAccessoryTap() {
-      if (this._accScrollGesture) {
-        this._accScrollGesture = false;
-        return false;
-      }
-      if (this._suppressMsgActionUntil && Date.now() < this._suppressMsgActionUntil) {
-        return true;
-      }
-      if (this._accPtr?.moved) return false;
-      if (!this.isComposerAccessoryOpen()) return false;
-      this.dismissComposerAccessoryFromChat();
-      this._suppressMsgActionUntil = Date.now() + 520;
-      return true;
+      return false;
     },
     onChatSurfaceClick(e) {
-      const armed = !!this._accSurfaceArmed;
+      if (this.previewMode) {
+        const moved = !!this._peekTapPtr?.moved;
+        this._peekTapPtr = null;
+        if (moved) return;
+        if (e?.target?.closest?.('.chat-scroll-fab')) return;
+        if (e?.cancelable) e.preventDefault();
+        e?.stopPropagation?.();
+        this.$emit('open-preview-chat');
+        return;
+      }
       this._accSurfaceArmed = false;
       if (this.isChatChromeTarget(e?.target)) return;
       if (this._lastChatScrollAt && Date.now() - this._lastChatScrollAt < 320) return;
-      // Tapping a message bubble (to open its context menu or act on it) must NOT
-      // dismiss the open keyboard / emoji / sticker panel; only empty-space taps do.
       if (this.msgMenu?.visible) return;
       if (this.isMessageBubbleTarget(e?.target)) return;
-      if (armed && this.consumeChatAccessoryTap()) {
-        if (e.cancelable) e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
       if (e?.target && typeof e.target.closest === 'function') {
         if (e.target.closest('button, a, label, select, [data-media-interactive]')) return;
       }

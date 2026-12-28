@@ -3479,5 +3479,6 @@
   "messenger.mobile": "Mobil",
   "messenger.retryConnection": "Bağlantıyı yeniden dene",
   "messenger.unknownUser": "Kullanıcı",
-  "messenger.message": "Mesaj"
+  "messenger.message": "Mesaj",
+  "messenger.seenByCount": "{count} kişi gördü"
 }

@@ -3479,5 +3479,6 @@
   "messenger.mobile": "الجوال",
   "messenger.retryConnection": "إعادة محاولة الاتصال",
   "messenger.unknownUser": "مستخدم",
-  "messenger.message": "رسالة"
+  "messenger.message": "رسالة",
+  "messenger.seenByCount": "شاهده {count}"
 }

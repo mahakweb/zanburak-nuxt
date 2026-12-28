@@ -226,7 +226,7 @@ export async function sendMediaMessage(conversationId, {
 
   const r = await axiosInstance.post(`/messenger/conversations/${conversationId}/media`, form, {
     onUploadProgress: reuseMediaId ? undefined : (onUploadProgress || undefined),
-    timeout: 300000,
+    timeout: 600000,
     signal: abortController?.signal,
     abortController: abortController || undefined,
     skipCancelOnNavigate: true,
@@ -572,6 +572,14 @@ export async function requestIdentityTransfer(deviceId) {
 export async function deleteMessage(messageId, scope = 'everyone') {
   const r = await axiosInstance.delete(`/messenger/messages/${messageId}`, {
     data: { scope },
+    skipCancelOnNavigate: true,
+  });
+  return r.data;
+}
+
+export async function getMessageReads(messageId, { page = 1, perPage = 20 } = {}) {
+  const r = await axiosInstance.get(`/messenger/messages/${messageId}/reads`, {
+    params: { page, per_page: perPage },
     skipCancelOnNavigate: true,
   });
   return r.data;

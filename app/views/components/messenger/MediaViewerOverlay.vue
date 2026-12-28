@@ -145,6 +145,7 @@
                 <div
                   v-if="moreMenuOpen"
                   class="mv-glass-menu absolute top-full mt-1.5 end-0 z-40 min-w-[204px] py-1.5"
+                  @pointerdown.stop
                   @click.stop
                 >
                   <button
@@ -750,7 +751,11 @@ export default {
       return parts.join(' · ');
     },
     downloadName() {
-      return this.meta.name || (this.currentType === 'video' ? 'video' : 'photo');
+      const raw = String(this.meta.name || this.meta.original_name || this.meta.file_name || '').trim();
+      const extFallback = String(this.meta.ext || '').replace(/^\./, '').toLowerCase()
+        || (this.currentType === 'video' ? 'mp4' : 'jpg');
+      if (!raw) return `${this.currentType === 'video' ? 'video' : 'photo'}.${extFallback}`;
+      return /\.[a-z0-9]{2,6}$/i.test(raw) ? raw : `${raw}.${extFallback}`;
     },
     mediaTransform() {
       const animating = !this.pinch && !this.pointers.size && !this.inertiaRaf;
@@ -1054,6 +1059,17 @@ export default {
     },
     onHeaderDownload() {
       if (this.currentType === 'video' && !this.isAnimation) {
+        const readySrc = (this.playerState?.complete && this.playerState?.playSrc) || this.currentSrc;
+        if (readySrc) {
+          const a = document.createElement('a');
+          a.href = readySrc;
+          a.download = this.downloadName;
+          a.rel = 'noopener';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          return;
+        }
         this.downloadTick += 1;
         return;
       }
@@ -1349,6 +1365,7 @@ export default {
     },
     onPointerDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (this.moreMenuOpen || this.profileMenuOpen || this.videoSettingsOpen) return;
       if (e.target?.closest?.('button, a, .mv-nav, .mv-download, .mv-caption-wrap, .tg-chrome, .tg-center-btn, .tg-corner-dl, .mv-filmstrip, .mv-glass-menu, .mv-header')) return;
       this.stopInertia();
       this.flushPendingSlide();

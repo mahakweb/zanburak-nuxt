@@ -20,6 +20,10 @@ const DEFAULT_CONTEXT_PREFS = { enabled: true, sound: true, preview: true };
 export function defaultNotificationPrefs() {
   return {
     sound: true,
+    inChatSounds: true,
+    inChatIncomingSound: true,
+    inChatOutgoingSound: true,
+    soundMode: 'system', // 'system' | 'always' | 'off'
     preview: true,
     badge: true,
     private: { ...DEFAULT_CONTEXT_PREFS },
@@ -32,6 +36,10 @@ export function normalizeNotificationPrefs(v) {
   const base = defaultNotificationPrefs();
   if (!v || typeof v !== 'object') return base;
   base.sound = v.sound !== false;
+  base.inChatSounds = v.inChatSounds !== false;
+  base.inChatIncomingSound = v.inChatIncomingSound !== false;
+  base.inChatOutgoingSound = v.inChatOutgoingSound !== false;
+  base.soundMode = ['system', 'always', 'off'].includes(v.soundMode) ? v.soundMode : 'system';
   base.preview = v.preview !== false;
   base.badge = v.badge !== false;
   for (const ctx of ['private', 'groups', 'channels']) {
@@ -153,10 +161,135 @@ export function resetNotificationCooldownState() {
   lastBrowserNotifAt = 0;
 }
 
+export function resolveInChatSoundPolicy(conv, msg, prefs = readNotificationPrefs(), { direction = 'incoming' } = {}) {
+  const normalized = normalizeNotificationPrefs(prefs);
+  if (normalized.soundMode === 'off') return false;
+  if (!normalized.inChatSounds) return false;
+  if (direction === 'incoming' && !normalized.inChatIncomingSound) return false;
+  if (direction === 'outgoing' && !normalized.inChatOutgoingSound) return false;
+  if (direction === 'incoming' && (msg?.meta?.silent || isConversationMuted(conv))) return false;
+  const t = String(conv?.type || 'private');
+  const ctx = t === 'group' ? 'groups' : (t === 'channel' ? 'channels' : 'private');
+  const ctxPrefs = normalized[ctx] || DEFAULT_CONTEXT_PREFS;
+  return ctxPrefs.sound !== false;
+}
+
+let lastInChatIncomingAt = 0;
+let lastInChatOutgoingAt = 0;
+const recentIncomingSoundKeys = new Map();
+const SOUND_DEDUPE_TTL_MS = 15000;
+
+function isDuplicateIncomingSound(msg) {
+  if (!msg || typeof msg !== 'object') return false;
+  const now = Date.now();
+  for (const [k, ts] of recentIncomingSoundKeys) {
+    if (now - ts > SOUND_DEDUPE_TTL_MS) recentIncomingSoundKeys.delete(k);
+  }
+  const keys = [];
+  if (msg.client_id) keys.push(`c:${msg.client_id}`);
+  if (msg.id != null && Number(msg.id) > 0) keys.push(`i:${msg.id}`);
+  if (!keys.length) return false;
+  if (keys.some((k) => recentIncomingSoundKeys.has(k))) return true;
+  keys.forEach((k) => recentIncomingSoundKeys.set(k, now));
+  return false;
+}
+
+function getRunningAudioCtx() {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  try {
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    if (audioCtx.state !== 'running' && !audioUnlocked) return null;
+    return audioCtx;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function playInChatIncomingSound({ conv = null, msg = null, force = false } = {}) {
+  if (typeof window === 'undefined') return false;
+  const prefs = readNotificationPrefs();
+  if (!force) {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
+    if (prefs.soundMode === 'system' && typeof navigator !== 'undefined' && navigator.audioSession?.type === 'ambient') {
+      return false;
+    }
+    if (!resolveInChatSoundPolicy(conv, msg, prefs, { direction: 'incoming' })) return false;
+    if (isDuplicateIncomingSound(msg)) return false;
+    const now = Date.now();
+    if (now - lastInChatIncomingAt < 180) return false;
+    lastInChatIncomingAt = now;
+  }
+  const ctx = getRunningAudioCtx();
+  if (!ctx) return false;
+  try {
+    const t0 = ctx.currentTime + 0.008;
+    const notes = [
+      { freq: 783.99, start: t0, dur: 0.075, peak: 0.24 },
+      { freq: 987.77, start: t0 + 0.06, dur: 0.11, peak: 0.28 },
+    ];
+    for (const n of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, n.start);
+      gain.gain.setValueAtTime(0.0001, n.start);
+      gain.gain.exponentialRampToValueAtTime(n.peak, n.start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, n.start + n.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(n.start);
+      osc.stop(n.start + n.dur + 0.02);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function playInChatOutgoingSound({ conv = null, msg = null, force = false } = {}) {
+  if (typeof window === 'undefined') return false;
+  const prefs = readNotificationPrefs();
+  if (!force) {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
+    if (prefs.soundMode === 'system' && typeof navigator !== 'undefined' && navigator.audioSession?.type === 'ambient') {
+      return false;
+    }
+    if (!resolveInChatSoundPolicy(conv, msg, prefs, { direction: 'outgoing' })) return false;
+    const now = Date.now();
+    if (now - lastInChatOutgoingAt < 120) return false;
+    lastInChatOutgoingAt = now;
+  }
+  const ctx = getRunningAudioCtx();
+  if (!ctx) return false;
+  try {
+    const t0 = ctx.currentTime + 0.005;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(480, t0);
+    osc.frequency.exponentialRampToValueAtTime(820, t0 + 0.055);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.26, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.105);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 export function playNotificationSound({ isAway = false, force = false } = {}) {
   if (typeof window === 'undefined') return false;
   const prefs = readNotificationPrefs();
-  if (!force && !prefs.sound) return false;
+  if (!force && (prefs.soundMode === 'off' || !prefs.sound)) return false;
   if (!force && !shouldPlayNotificationSound({ isAway })) return false;
 
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -171,8 +304,8 @@ export function playNotificationSound({ isAway = false, force = false } = {}) {
     const t0 = audioCtx.currentTime + 0.01;
     // Soft Telegram-style two-note chime (C6 -> E6)
     const notes = [
-      { freq: 1046.5, start: t0, dur: 0.09, peak: 0.09 },
-      { freq: 1318.5, start: t0 + 0.075, dur: 0.14, peak: 0.11 },
+      { freq: 1046.5, start: t0, dur: 0.09, peak: 0.24 },
+      { freq: 1318.5, start: t0 + 0.075, dur: 0.14, peak: 0.28 },
     ];
     for (const n of notes) {
       const osc = audioCtx.createOscillator();

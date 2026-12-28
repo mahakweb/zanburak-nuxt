@@ -55,7 +55,7 @@
             <SolarIcon v-else-if="kind === 'video'" name="videoLinear" class="w-3.5 h-3.5" />
             <SolarIcon v-else-if="kind === 'file'" name="fileLinear" class="w-3.5 h-3.5" />
           </span>
-          <span class="truncate">{{ titleText }}</span>
+          <span class="truncate" :class="embedded ? 'max-w-[200px] sm:max-w-[240px]' : ''">{{ titleText }}</span>
         </div>
         <div class="flex items-center gap-1 min-w-0">
           <span
@@ -77,7 +77,7 @@
           </span>
           <span
             class="truncate"
-            :class="embedded ? 'text-[13px] opacity-75' : 'text-xs text-gray-500 dark:text-gray-300'"
+            :class="embedded ? 'text-[13px] opacity-75 max-w-[220px] sm:max-w-[260px]' : 'text-xs text-gray-500 dark:text-gray-300'"
           >{{ bodyText }}</span>
         </div>
       </div>

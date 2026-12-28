@@ -1609,15 +1609,15 @@ html[dir="rtl"] .msg-fwd-icon,
   color: var(--tg-blue-out-fg-dark, #8ee88e);
 }
 
-/* Frosted dark capsule for bare media, location, sticker, and big emoji */
+/* Frosted glass capsule for bare media, location, sticker, and big emoji */
 .messenger-shell .msg-meta--overlay {
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.22);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
-  backdrop-filter: blur(16px) saturate(1.6);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.16);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   color: #ffffff;
   font-size: 9.5px;
 }

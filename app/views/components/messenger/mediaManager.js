@@ -613,7 +613,7 @@ async function runFullFetch(task, generation, { reportProgress, reportBuffering,
     }
 
     const totalHeader = Number(res.headers.get('content-length')) || 0;
-    let total = resumeFrom + totalHeader;
+    let total = totalHeader > 0 ? (resumeFrom + totalHeader) : (Number(message?.meta?.size) || 0);
     if (res.status === 206) {
       const cr = res.headers.get('content-range');
       const m = cr && /\/(\d+)\s*$/.exec(cr);

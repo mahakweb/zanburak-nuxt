@@ -707,8 +707,13 @@
                 </button>
               </template>
               <template v-else-if="ac.stage === 'found'">
-                <button type="button" class="tg-form-btn tg-form-btn--muted" @click="acReset">{{ $t('messenger.back') }}</button>
-                <button type="button" class="tg-form-btn tg-form-btn--primary tg-form-btn--grow" :disabled="ac.busy" @click="acConfirmAdd">{{ $t('messenger.saveContact') }}</button>
+                <button type="button" class="tg-form-btn tg-form-btn--muted" :disabled="ac.busy" @click="acReset">{{ $t('messenger.back') }}</button>
+                <button type="button" class="tg-form-btn tg-form-btn--primary tg-form-btn--grow" :disabled="ac.busy" @click="acConfirmAdd">
+                  <span class="inline-flex items-center justify-center gap-2">
+                    <svg v-if="ac.busy" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+                    {{ $t('messenger.saveContact') }}
+                  </span>
+                </button>
               </template>
               <template v-else-if="ac.stage === 'invite'">
                 <button type="button" class="tg-form-btn tg-form-btn--muted" @click="acReset">{{ $t('messenger.back') }}</button>
@@ -1443,6 +1448,22 @@
 
             <p class="menu-section-title mt-4">{{ $t('messenger.notifGeneralTitle') }}</p>
             <div class="menu-settings-group">
+              <button
+                type="button"
+                class="menu-settings-row menu-settings-row-btn w-full text-start"
+                @click="go('notifInChat')"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(16, 185, 129, 0.14); color: #10b981;">
+                    <SolarIcon name="volumeLoudBold" class="w-[15px] h-[15px]" />
+                  </span>
+                  <span class="flex flex-col min-w-0">
+                    <span>{{ $t('messenger.inChatSoundsTitle') }}</span>
+                    <span class="text-[11px] text-gray-400 truncate mt-0.5">{{ notif.inChatSounds !== false && notif.soundMode !== 'off' ? $t('messenger.on') : $t('messenger.off') }}</span>
+                  </span>
+                </span>
+                <svg class="w-4 h-4 shrink-0 opacity-40 rtl:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
               <div class="menu-settings-row">
                 <span class="flex items-center gap-3 min-w-0">
                   <span class="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0" style="background-color: rgba(245, 158, 11, 0.14); color: #f59e0b;">
@@ -1505,6 +1526,71 @@
             >
               {{ $t('messenger.browserPushDeniedHint') }}
             </div>
+          </section>
+
+          <!-- IN-CHAT SOUNDS SUB-PAGE -->
+          <section v-else-if="view === 'notifInChat'" class="pt-2 pb-5">
+            <p class="menu-section-title">{{ $t('messenger.inChatSoundsTitle') }}</p>
+            <div class="menu-settings-group">
+              <div class="menu-settings-row">
+                <span>{{ $t('messenger.inChatSoundsToggle') }}</span>
+                <MessengerToggle :model-value="notif.inChatSounds !== false" @update:modelValue="setNotif('inChatSounds', $event)" />
+              </div>
+              <div class="menu-settings-row">
+                <span class="flex items-center gap-2 min-w-0">
+                  <span>{{ $t('messenger.inChatIncoming') }}</span>
+                  <button
+                    type="button"
+                    class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-[rgba(var(--tg-blue-rgb),0.12)] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] hover:opacity-85 active:scale-95 transition"
+                    @click.stop="testInChatSound('incoming')"
+                  >{{ $t('messenger.inChatTest') }}</button>
+                </span>
+                <MessengerToggle :model-value="notif.inChatIncomingSound !== false" @update:modelValue="setNotif('inChatIncomingSound', $event)" />
+              </div>
+              <div class="menu-settings-row menu-settings-row-last">
+                <span class="flex items-center gap-2 min-w-0">
+                  <span>{{ $t('messenger.inChatOutgoing') }}</span>
+                  <button
+                    type="button"
+                    class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-[rgba(var(--tg-blue-rgb),0.12)] text-[var(--tg-blue)] dark:text-[var(--tg-blue-dark)] hover:opacity-85 active:scale-95 transition"
+                    @click.stop="testInChatSound('outgoing')"
+                  >{{ $t('messenger.inChatTest') }}</button>
+                </span>
+                <MessengerToggle :model-value="notif.inChatOutgoingSound !== false" @update:modelValue="setNotif('inChatOutgoingSound', $event)" />
+              </div>
+            </div>
+
+            <p class="menu-section-title mt-4">{{ $t('messenger.soundModeTitle') }}</p>
+            <div class="menu-settings-group">
+              <button
+                v-for="(mode, idx) in soundModeOptions()"
+                :key="mode.value"
+                type="button"
+                class="menu-settings-row menu-settings-row-btn w-full text-start"
+                :class="{ 'menu-settings-row-last': idx === soundModeOptions().length - 1 }"
+                @click="setSoundMode(mode.value)"
+              >
+                <span>{{ $t(mode.label) }}</span>
+                <SolarIcon v-if="(notif.soundMode || 'system') === mode.value" name="check" class="w-4 h-4 text-[var(--tg-blue)]" />
+              </button>
+            </div>
+
+            <p class="menu-section-title mt-4">{{ $t('messenger.soundScopeTitle') }}</p>
+            <div class="menu-settings-group">
+              <div class="menu-settings-row">
+                <span>{{ $t('messenger.autoDownloadPrivate') }}</span>
+                <MessengerToggle :model-value="notif.private?.sound !== false" @update:modelValue="setNotifScopeSound('private', $event)" />
+              </div>
+              <div class="menu-settings-row">
+                <span>{{ $t('messenger.autoDownloadGroups') }}</span>
+                <MessengerToggle :model-value="notif.groups?.sound !== false" @update:modelValue="setNotifScopeSound('groups', $event)" />
+              </div>
+              <div class="menu-settings-row menu-settings-row-last">
+                <span>{{ $t('messenger.autoDownloadChannels') }}</span>
+                <MessengerToggle :model-value="notif.channels?.sound !== false" @update:modelValue="setNotifScopeSound('channels', $event)" />
+              </div>
+            </div>
+            <p class="px-4 pt-2 text-[11px] text-gray-400 leading-relaxed">{{ $t('messenger.inChatSoundsDesc') }}</p>
           </section>
 
           <!-- Per-chat-type Notification settings -->
@@ -1984,6 +2070,8 @@ import {
   readNotificationPrefs,
   writeNotificationPrefs,
   playNotificationSound,
+  playInChatIncomingSound,
+  playInChatOutgoingSound,
   unlockNotificationAudio,
   subscribeWebPush,
 } from '@/utils/messengerNotifications';
@@ -2505,6 +2593,7 @@ export default {
         fonts: 'messenger.fonts',
         language: 'messenger.language',
         notifications: 'messenger.notifications',
+        notifInChat: 'messenger.inChatSoundsTitle',
         notifPrivate: 'messenger.autoDownloadPrivate',
         notifGroups: 'messenger.autoDownloadGroups',
         notifChannels: 'messenger.autoDownloadChannels',
@@ -3436,7 +3525,7 @@ export default {
         this.refreshStorageSummary();
         return true;
       }
-      if (['notifPrivate', 'notifGroups', 'notifChannels'].includes(this.view)) {
+      if (['notifPrivate', 'notifGroups', 'notifChannels', 'notifInChat'].includes(this.view)) {
         this.view = 'notifications';
         return true;
       }
@@ -3787,7 +3876,6 @@ export default {
           contactUserId: user.id,
           name: this.ac.customName.trim() || null,
         });
-        await this.messengerStore.fetchContacts();
         this.view = 'contacts';
         this.acReset();
       } catch (e) {
@@ -3952,6 +4040,32 @@ export default {
     resetAllFonts() {
       const dir = typeof document !== 'undefined' ? document.documentElement.dir : undefined;
       this.messengerStore.resetFontSlots(dir);
+    },
+    soundModeOptions() {
+      return [
+        { value: 'system', label: 'messenger.soundModeSystem' },
+        { value: 'always', label: 'messenger.soundModeAlways' },
+        { value: 'off', label: 'messenger.soundModeOff' },
+      ];
+    },
+    testInChatSound(dir) {
+      unlockNotificationAudio();
+      if (dir === 'outgoing') playInChatOutgoingSound({ force: true });
+      else playInChatIncomingSound({ force: true });
+    },
+    setSoundMode(mode) {
+      this.notif = writeNotificationPrefs({ ...this.notif, soundMode: mode });
+      if (mode !== 'off') {
+        unlockNotificationAudio();
+        playInChatIncomingSound({ force: true });
+      }
+    },
+    setNotifScopeSound(ctx, value) {
+      const curSlice = this.notif?.[ctx] || { enabled: true, sound: true, preview: true };
+      this.notif = writeNotificationPrefs({
+        ...this.notif,
+        [ctx]: { ...curSlice, sound: !!value },
+      });
     },
     saveNotif() {
       try { localStorage.setItem(NOTIF_KEY, JSON.stringify(this.notif)); } catch (e) { /* noop */ }

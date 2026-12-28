@@ -79,7 +79,10 @@
           :disabled="busy"
           class="flex-[1.2] h-11 rounded-xl bg-[var(--tg-blue)] hover:bg-[var(--tg-blue-hover)] disabled:opacity-50 text-[var(--tg-on-accent,#fff)] font-semibold text-[14px] transition active:scale-[.99]"
         >
-          {{ $t('messenger.saveContact') }}
+          <span class="inline-flex items-center justify-center gap-2">
+            <svg v-if="busy" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+            {{ $t('messenger.saveContact') }}
+          </span>
         </button>
       </div>
     </template>

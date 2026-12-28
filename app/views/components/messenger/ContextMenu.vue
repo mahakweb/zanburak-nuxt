@@ -5,6 +5,7 @@
         v-if="visible"
         class="ctx-menu-root fixed inset-0 z-[2000000200]"
         :class="{ 'ctx-menu-root--compact': isCompactViewport }"
+        @pointerdown.prevent
         @mousedown.prevent
         @click="onBackdropClick"
         @contextmenu.prevent="onBackdropContextMenu"
@@ -13,11 +14,72 @@
           ref="menu"
           class="tg-menu tg-menu--context ctx-menu-panel select-none"
           :style="menuBoxStyle"
+          @pointerdown.prevent
           @mousedown.prevent
           @click.stop
         >
-          <template v-for="(item, i) in items" :key="i">
+          <template v-if="expandedReceipt">
+            <button
+              type="button"
+              tabindex="-1"
+              class="tg-menu-item font-semibold"
+              @click.prevent.stop="closeReaders"
+            >
+              <span class="tg-menu-item-glyph" aria-hidden="true">
+                <SolarIcon name="back" class="tg-menu-item-icon rtl:rotate-180" />
+              </span>
+              <span class="tg-menu-item-label">{{ expandedReceipt.label }}</span>
+            </button>
+            <div class="tg-menu-divider" />
+            <div class="max-h-56 overflow-y-auto py-0.5" @scroll.passive="onReadersScroll">
+              <div
+                v-for="reader in expandedReceipt.readers"
+                :key="reader.id"
+                class="tg-menu-item cursor-default hover:bg-transparent"
+              >
+                <MessengerAvatar :user="reader" size="xs" class="!w-6 !h-6" />
+                <span class="tg-menu-item-label truncate">{{ reader.name }}</span>
+                <span
+                  v-if="reader.read_at"
+                  dir="auto"
+                  class="text-[11px] font-medium text-[var(--tg-text-secondary)] flex-shrink-0 tabular-nums"
+                >
+                  {{ formatReadTime(reader.read_at) }}
+                </span>
+              </div>
+              <div
+                v-if="expandedReceipt.loadingMore"
+                class="flex items-center justify-center py-2 text-[11px] text-[var(--tg-text-secondary)]"
+              >
+                <span class="inline-block w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              </div>
+            </div>
+          </template>
+          <template v-else v-for="(item, i) in items" :key="i">
             <div v-if="item.divider" class="tg-menu-divider" />
+
+            <button
+              v-else-if="item.readReceipt"
+              type="button"
+              tabindex="-1"
+              class="tg-menu-item"
+              @click.prevent.stop="openReaders(item)"
+            >
+              <span class="tg-menu-item-glyph" aria-hidden="true">
+                <SolarIcon name="doubleCheck" class="tg-menu-item-icon" />
+              </span>
+              <span class="tg-menu-item-label">{{ item.label }}</span>
+              <span v-if="item.readers?.length" class="flex items-center -space-x-1.5 rtl:space-x-reverse me-1 flex-shrink-0">
+                <MessengerAvatar
+                  v-for="r in item.readers.slice(0, 3)"
+                  :key="r.id"
+                  :user="r"
+                  size="xxs"
+                  class="rounded-full ring-2 ring-white dark:ring-[#1c2530]"
+                />
+              </span>
+              <SolarIcon name="chevronRight" class="tg-menu-item-chevron rtl:rotate-180 pointer-events-none" />
+            </button>
 
             <div
               v-else-if="item.header"
@@ -94,12 +156,13 @@
 import { useMessengerStore } from '@/stores/messenger'
 import { mapState } from 'pinia'
 import MessengerToggle from './MessengerToggle.vue';
+import MessengerAvatar from './MessengerAvatar.vue';
 import SolarIcon from './SolarIcon.vue';
 import { fontFamily, defaultFontId } from './appearance';
 import { ICONS } from './messengerIcons';
 
 export default {
-  components: { MessengerToggle, SolarIcon },
+  components: { MessengerToggle, MessengerAvatar, SolarIcon },
   props: {
     visible: { type: Boolean, default: false },
     x: { type: Number, default: 0 },
@@ -108,7 +171,7 @@ export default {
     preferAbove: { type: Boolean, default: false },
     iconSet: { type: String, default: 'default' },
   },
-  emits: ['close', 'select'],
+  emits: ['close', 'select', 'load-more-readers'],
   data() {
     return {
       pos: { x: 0, y: 0 },
@@ -116,10 +179,15 @@ export default {
       openedAt: 0,
       anchorX: 0,
       anchorY: 0,
+      readersExpanded: false,
     };
   },
   computed: {
     ...mapState(useMessengerStore, ['fontSlots']),
+    expandedReceipt() {
+      if (!this.readersExpanded) return null;
+      return (this.items || []).find((it) => it && it.readReceipt) || null;
+    },
     /** Teleported to body — inherit menu font from store, not shell CSS vars. */
     menuFontFamily() {
       return fontFamily(this.fontSlots?.menu || this.fontSlots?.message || defaultFontId());
@@ -156,6 +224,7 @@ export default {
     visible(val) {
       if (val) {
         this.openedAt = Date.now();
+        this.readersExpanded = false;
         this.anchorX = this.x;
         this.anchorY = this.y;
         this.pos = { x: this.x, y: this.y };
@@ -164,6 +233,7 @@ export default {
         window.addEventListener('keydown', this.onKey);
         this.bindViewport();
       } else {
+        this.readersExpanded = false;
         this.unbindListeners();
       }
     },
@@ -188,6 +258,38 @@ export default {
   methods: {
     iconPaths(name) {
       return ICONS[name] || [];
+    },
+    openReaders(item) {
+      if (!item?.readers?.length) return;
+      this.readersExpanded = true;
+      this.schedulePlace();
+    },
+    closeReaders() {
+      this.readersExpanded = false;
+      this.schedulePlace();
+    },
+    onReadersScroll(e) {
+      const el = e?.target;
+      const receipt = this.expandedReceipt;
+      if (!el || !receipt || !receipt.hasMore || receipt.loadingMore) return;
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 28) {
+        this.$emit('load-more-readers');
+      }
+    },
+    formatReadTime(iso) {
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        const lang = String(
+          this.$i18n?.locale
+          || (typeof document !== 'undefined' ? document.documentElement.lang : '')
+          || 'fa',
+        ).toLowerCase();
+        const locale = lang.startsWith('fa') ? 'fa-IR' : 'en-US';
+        return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: true });
+      } catch (e) {
+        return '';
+      }
     },
     schedulePlace() {
       this.$nextTick(() => {

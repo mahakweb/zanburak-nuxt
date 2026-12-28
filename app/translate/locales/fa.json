@@ -1997,6 +1997,17 @@
   "messenger.notifBadge": "نشان تعداد نخوانده",
   "messenger.notifForChatsTitle": "اعلان برای گفتگوها",
   "messenger.notifGeneralTitle": "تنظیمات عمومی اعلان",
+  "messenger.inChatSoundsTitle": "صداهای داخل چت",
+  "messenger.inChatSoundsDesc": "پخش صدا برای پیام‌های ورودی و خروجی هنگام گفتگو",
+  "messenger.inChatSoundsToggle": "فعال بودن صداهای داخل چت",
+  "messenger.inChatIncoming": "صدای پیام ورودی",
+  "messenger.inChatOutgoing": "صدای ارسال پیام",
+  "messenger.inChatTest": "تست",
+  "messenger.soundModeTitle": "حالت پخش صدا",
+  "messenger.soundModeSystem": "هماهنگ با سایلنت سیستم",
+  "messenger.soundModeAlways": "همیشه روشن",
+  "messenger.soundModeOff": "خاموش",
+  "messenger.soundScopeTitle": "پخش صدا در",
   "messenger.notifShowAlerts": "نمایش اعلان",
   "messenger.notifMuted": "بی‌صدا",
   "messenger.notifNow": "هم‌اکنون",
@@ -3644,5 +3655,6 @@
   "messenger.mobile": "موبایل",
   "messenger.retryConnection": "تلاش مجدد برای اتصال",
   "messenger.unknownUser": "کاربر",
-  "messenger.message": "پیام"
+  "messenger.message": "پیام",
+  "messenger.seenByCount": "{count} نفر دیده‌اند"
 }

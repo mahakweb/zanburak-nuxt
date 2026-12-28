@@ -1,5 +1,5 @@
 <template>
-  <div :data-mid="message.id" :class="[
+  <div :data-mid="message.id" :data-gutter-menu="gutterMenuEnabled ? '1' : null" :class="[
     'msg-row relative flex w-full',
     tight ? 'msg-row--tight' : 'msg-row--loose',
     isSingleEmojiOnly ? 'msg-row--big-emoji' : '',
@@ -262,6 +262,7 @@
             :is-mine="isMine"
             :show-menu-btn="showFileMenuBtn"
             @open-link="onMediaLink"
+            @open-lightbox="$emit('open-lightbox', $event)"
             @cancel-upload="$emit('cancel-upload', $event)"
             @open-menu="onMediaMenu"
           />
@@ -761,7 +762,10 @@ export default {
       const t = Date.parse(this.message.created_at || '');
       const now = this.pendingTick || Date.now();
       if (!Number.isFinite(t)) return true;
-      return (now - t) > 20000;
+      // Large media uploads can legitimately run >20s; don't paint a false red !
+      // while the upload is actively sending.
+      const limitMs = (this.isMedia && this.message?.send_status === 'sending') ? 360000 : 20000;
+      return (now - t) > limitMs;
     },
     /** Show the failed ! affordance for confirmed failures, failed send_status, or stale (>20s) pending rows. */
     showFailedAffordance() {
@@ -1873,6 +1877,11 @@ export default {
   font-family: var(--msg-font-message, inherit);
   word-break: break-word;
   overflow-wrap: anywhere;
+}
+.msg-body-link:not(.msg-mention) {
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  direction: ltr;
+  unicode-bidi: embed;
 }
 
 .dark .msg-body-link {

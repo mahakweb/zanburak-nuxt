@@ -135,7 +135,15 @@ class ProgressiveSession {
   }
 
   emitProgress() {
-    this.callbacks.onProgress?.(this.progressRatio());
+    const ratio = this.progressRatio();
+    const now = performance.now?.() || Date.now();
+    const pct = Math.round(ratio * 100);
+    if (ratio < 1 && this._lastEmitPct === pct && now - (this._lastEmitAt || 0) < 60) {
+      return;
+    }
+    this._lastEmitPct = pct;
+    this._lastEmitAt = now;
+    this.callbacks.onProgress?.(ratio);
   }
 
   revokeUrl() {
@@ -391,6 +399,8 @@ class ProgressiveSession {
       this.total = m ? Number(m[1]) : (resumeFrom + contentLength);
     } else if (contentLength) {
       this.total = contentLength;
+    } else if (!this.total) {
+      this.total = Number(this.message?.meta?.size) || 0;
     }
 
     const mime = res.headers.get('content-type') || this.mime;

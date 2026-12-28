@@ -128,6 +128,7 @@ export default {
     },
     sizeClass() {
       const map = {
+        xxs: 'w-5 h-5',
         xs: 'w-8 h-8',
         sm: 'w-10 h-10',
         md: 'w-11 h-11',
@@ -137,11 +138,11 @@ export default {
       return map[this.size] || map.md;
     },
     textClass() {
-      const map = { xs: 'text-[10px]', sm: 'text-xs', md: 'text-sm', lg: 'text-sm', xl: 'text-2xl' };
+      const map = { xxs: 'text-[8.5px]', xs: 'text-[10px]', sm: 'text-xs', md: 'text-sm', lg: 'text-sm', xl: 'text-2xl' };
       return map[this.size] || map.md;
     },
     iconClass() {
-      const map = { xs: 'w-4 h-4', sm: 'w-5 h-5', md: 'w-5 h-5', lg: 'w-6 h-6', xl: 'w-12 h-12' };
+      const map = { xxs: 'w-3 h-3', xs: 'w-4 h-4', sm: 'w-5 h-5', md: 'w-5 h-5', lg: 'w-6 h-6', xl: 'w-12 h-12' };
       return map[this.size] || map.md;
     },
   },

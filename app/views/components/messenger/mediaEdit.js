@@ -135,11 +135,13 @@ export async function exportFilteredImage(source, {
 
 function pickRecorderMime() {
   const candidates = [
+    'video/mp4;codecs=avc1,mp4a.40.2',
+    'video/mp4;codecs=avc1',
+    'video/mp4',
     'video/webm;codecs=vp9,opus',
     'video/webm;codecs=vp8,opus',
     'video/webm;codecs=vp8',
     'video/webm',
-    'video/mp4',
   ];
   for (const m of candidates) {
     if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) return m;
@@ -156,7 +158,7 @@ export function remuxVideoSegment(srcUrl, {
   end = null,
   mute = false,
   playbackRate = 1,
-  fileName = 'video.webm',
+  fileName = 'video.mp4',
   onProgress = null,
   videoBitsPerSecond = 2_500_000,
   maxEdge = null,

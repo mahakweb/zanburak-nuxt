@@ -68,7 +68,7 @@
             <span v-else-if="cell.durationLabel" class="album-badge">{{ cell.durationLabel }}</span>
 
             <span
-              v-if="!cell.uploading && !cell.downloading && (cell.downloaded || cell.poster || cell.videoSrc) && !cell.animation"
+              v-if="cell.downloaded && !cell.uploading && !cell.downloading && !cell.animation"
               class="album-play"
               aria-hidden="true"
             >
@@ -78,7 +78,7 @@
             </span>
           </template>
 
-          <div v-if="cell.uploading" class="album-overlay">
+          <div v-if="cell.uploading" class="album-overlay" data-media-interactive @click.stop>
             <UploadProgressRing
               size="xs"
               :percent="cell.uploadPercent"
@@ -87,7 +87,7 @@
               @cancel="$emit('cancel-upload', cell.message)"
             />
           </div>
-          <div v-else-if="cell.downloading" class="album-overlay" data-media-interactive>
+          <div v-else-if="cell.downloading" class="album-overlay" data-media-interactive @click.stop>
             <UploadProgressRing
               size="xs"
               :percent="cell.downloadPercent"
@@ -258,7 +258,7 @@ export default {
       handler(list) {
         (list || []).forEach((cell) => {
           if (cell.overflow) return;
-          if (cell.type === 'video' && !cell.poster && cell.videoSrc) {
+          if (cell.type === 'video' && cell.videoSrc && !this.posters[cell.id] && !cell.message?.meta?.cover_url) {
             this.ensurePoster(cell);
           }
         });
@@ -304,7 +304,9 @@ export default {
       if (!placeholder && !this.thumbBroken[id]) {
         const hydrated = this.thumbSrc[id] || null;
         if (type === 'photo' && downloaded) {
-          if (local && String(local).startsWith('blob:')) {
+          if (this.localSrc[id] && String(this.localSrc[id]).startsWith('blob:')) {
+            displayThumb = this.localSrc[id];
+          } else if (local && String(local).startsWith('blob:')) {
             displayThumb = local;
           } else if (mediaUrl && !requiresBlobPlayback(mediaUrl, m)) {
             displayThumb = mediaUrl;
@@ -327,9 +329,9 @@ export default {
       const poster = placeholder
         ? null
         : (this.posters[id]
+        || (isImageThumbUrl(meta.cover_url) && !requiresBlobPlayback(meta.cover_url, m) ? meta.cover_url : null)
         || this.thumbSrc[id]
         || (isImageThumbUrl(meta.thumb_url) && !requiresBlobPlayback(meta.thumb_url, m) ? meta.thumb_url : null)
-        || (isImageThumbUrl(meta.cover_url) && !requiresBlobPlayback(meta.cover_url, m) ? meta.cover_url : null)
         || null);
 
       const videoSrc = type === 'video'
@@ -360,7 +362,7 @@ export default {
         poster,
         videoSrc,
         src: mediaUrl || meta.url || null,
-        downloaded: downloaded || !!(this.isMine && (meta.local_url || meta.url)),
+        downloaded,
         uploading,
         uploadPercent: Number(m.upload_progress) || 0,
         downloading: !!this.downloading[id],
@@ -413,12 +415,12 @@ export default {
         this.thumbBusy = { ...this.thumbBusy, [id]: true };
         this.thumbLoading = { ...this.thumbLoading, [id]: true };
         try {
-          const cached = await getCachedBlobUrl(remote);
+          const cached = await getCachedBlobUrl(remote, m, true);
           if (cached) {
             this.thumbSrc = { ...this.thumbSrc, [id]: cached };
             continue;
           }
-          const { blobUrl } = await downloadMedia(remote, { message: m });
+          const { blobUrl } = await downloadMedia(remote, { message: m, isThumb: true });
           if (blobUrl) {
             this.thumbSrc = { ...this.thumbSrc, [id]: blobUrl };
           }
@@ -451,7 +453,7 @@ export default {
           if (obj) {
             this.localSrc = { ...this.localSrc, [id]: obj };
             this.ready = { ...this.ready, [id]: true };
-            if (!this.thumbSrc[id]) {
+            if (m.type === 'photo' || !this.thumbSrc[id]) {
               this.thumbSrc = { ...this.thumbSrc, [id]: obj };
             }
           }
@@ -503,7 +505,7 @@ export default {
       const id = String(message.id || message.client_id);
       if (this.downloading[id]) return;
       this.downloading = { ...this.downloading, [id]: true };
-      this.downloadPercent = { ...this.downloadPercent, [id]: 0 };
+      this.downloadPercent = { ...this.downloadPercent, [id]: 1 };
       const failed = { ...this.loadFailed };
       delete failed[id];
       this.loadFailed = failed;
@@ -512,8 +514,9 @@ export default {
       try {
         const res = await downloadMedia(url, {
           message,
-          progressive: message?.type === 'video',
-          preferSigned: true,
+          progressive: false,
+          preferSigned: false,
+          waitForComplete: true,
           onProgress: (ratio) => {
             if (this.downloadGen?.[id] !== gen) return;
             const pct = Math.max(1, Math.min(99, Math.round((Number(ratio) || 0) * 100)));
@@ -521,7 +524,7 @@ export default {
           },
         });
         if (this.downloadGen?.[id] !== gen) return;
-        const src = res?.blobUrl || (await getCachedBlobUrl(url));
+        const src = res?.blobUrl || (await getCachedBlobUrl(url, message));
         if (!src) throw new Error('download empty');
         this.localSrc = { ...this.localSrc, [id]: src };
         this.ready = { ...this.ready, [id]: true };
@@ -766,7 +769,10 @@ export default {
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgba(0, 0, 0, 0.5);
+  border: 0;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #fff;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -779,15 +785,16 @@ export default {
   width: 34px;
   height: 34px;
   border-radius: 999px;
+  border: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(15, 23, 42, 0.26);
   color: #fff;
   pointer-events: none;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px) saturate(1.3);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
   z-index: 2;
 }
 .album-overlay {
@@ -813,13 +820,16 @@ export default {
   width: 34px;
   height: 34px;
   margin: 0;
+  border: 0;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(15, 23, 42, 0.26);
   color: #fff;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(12px) saturate(1.3);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
   z-index: 3;
 }
 .album-dl--error {

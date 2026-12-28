@@ -653,13 +653,19 @@ export default {
     videoPosterSrc() {
       return this.hydratedThumb
         || this.thumbSrc
+        || (this.meta.cover_url && !requiresBlobPlayback(this.meta.cover_url, this.message)
+          ? this.meta.cover_url
+          : null)
         || this.meta.local_cover
         || null;
     },
     displaySrc() {
       // Only blob:/data:/local preview — never raw /messenger/media ciphertext.
       if (this.downloaded) {
-        const src = this.playSrc || this.thumbSrc;
+        const localBlob = this.meta.local_url && /^(blob:|data:)/.test(String(this.meta.local_url))
+          ? this.meta.local_url
+          : null;
+        const src = this.playSrc || localBlob;
         if (src && requiresBlobPlayback(src, this.message) && !String(src).startsWith('blob:')) {
           return null;
         }
@@ -810,6 +816,12 @@ export default {
         this.hydrateMedia();
       }
     },
+    'meta.cover_url'() {
+      this.hydrateThumbPreview();
+    },
+    'meta.thumb_url'() {
+      this.hydrateThumbPreview();
+    },
     message: {
       deep: true,
       immediate: true,
@@ -908,10 +920,12 @@ export default {
         if (s.downloading) {
           this.downloading = true;
           this.downloadPaused = false;
-          this.downloadPercent = s.percent || this.downloadPercent;
+          if (s.percent > 0 || s.progress > 0) {
+            this.downloadPercent = Math.max(1, Math.min(99, s.percent || Math.round((s.progress || 0) * 100)));
+          }
           this.streamBuffering = !!s.buffering;
           setMediaPlayerDownloadProgress(s.progress);
-          if (s.playSrc && !this.playSrc) {
+          if (s.playSrc && String(s.playSrc).startsWith('blob:') && !this.playSrc) {
             this.playSrc = s.playSrc;
           }
         } else if (s.paused) {
@@ -1148,21 +1162,22 @@ export default {
         return;
       }
 
-      // Locked recipient without auto-fetch: show local blur preview only.
+      // Locked recipient without auto-fetch (or cleared cache): show local blur preview only.
       if (local) {
         this.playSrc = local;
-      } else if (!this.playSrc) {
+      } else if (!this.playSrc || (needsBlob && !isMediaDownloaded(url, this.message))) {
         this.downloaded = false;
         this.playSrc = null;
       }
     },
     async hydrateThumbPreview() {
-      if (this.hydratedThumb) return;
       if (this.type !== 'photo' && this.type !== 'video') return;
       if (isEncryptedMediaMessage(this.message) && !(this.message?._mediaKey && this.message?._mediaIv)) {
         return;
       }
-      const thumb = this.meta.thumb_url || (this.type === 'video' ? this.meta.cover_url : null);
+      const thumb = (this.type === 'video' ? (this.meta.cover_url || this.meta.thumb_url) : this.meta.thumb_url) || null;
+      if (this.hydratedThumb && this._hydratedThumbKey === thumb) return;
+      this._hydratedThumbKey = thumb;
       if (!thumb) {
         // Fall back to cached frame poster keyed by durable media URL.
         const remote = this.durableRemoteUrl;
@@ -1180,12 +1195,12 @@ export default {
         return;
       }
       try {
-        const cached = await getCachedBlobUrl(thumb);
+        const cached = await getCachedBlobUrl(thumb, this.message, true);
         if (cached) {
           this.hydratedThumb = cached;
           return;
         }
-        const { blobUrl } = await downloadMedia(thumb, { message: this.message });
+        const { blobUrl } = await downloadMedia(thumb, { message: this.message, isThumb: true });
         if (blobUrl) this.hydratedThumb = blobUrl;
       } catch (e) { /* leave placeholder */ }
     },
@@ -1230,19 +1245,17 @@ export default {
       const gen = this.downloadGeneration;
       this.downloading = true;
       this.downloadPaused = false;
-      this.downloadPercent = 0;
+      this.downloadPercent = 1;
       this.loadFailed = false;
       this.streamBuffering = false;
-      const progressive = this.type === 'video';
       try {
-        const preferHls = this.type === 'video'
-          && !!(this.meta?.stream?.hls || this.meta?.hls_status === 'ready');
         const res = await downloadMedia(url, {
           message: this.message,
-          progressive,
-          preferHls,
-          preferSigned: this.type === 'video',
-          background: this.type === 'video',
+          progressive: false,
+          preferHls: false,
+          preferSigned: false,
+          background: false,
+          waitForComplete: true,
           onBuffering: (b) => {
             if (gen !== this.downloadGeneration) return;
             this.streamBuffering = !!b;
@@ -1703,14 +1716,15 @@ export default {
   border: 0;
   border-radius: 9999px;
   color: #fff;
-  background: rgba(15, 23, 42, 0.48);
-  backdrop-filter: blur(6px);
+  background: transparent;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .media-menu-btn:hover,
 .media-menu-btn:focus-visible {
-  background: rgba(15, 23, 42, 0.68);
+  background: transparent;
+  opacity: 0.85;
   outline: none;
 }
 .media-menu-btn--inline {
@@ -1719,11 +1733,13 @@ export default {
   align-self: center;
   margin-inline-start: 2px;
   color: rgba(15, 23, 42, 0.72);
-  background: rgba(15, 23, 42, 0.06);
+  background: transparent;
+  filter: none;
 }
 .dark .media-menu-btn--inline {
   color: rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.08);
+  background: transparent;
+  filter: none;
 }
 .media-duration-badge {
   position: absolute;
@@ -1765,11 +1781,14 @@ export default {
   z-index: 2;
   padding: 1px 6px;
   border-radius: 6px;
+  border: 0;
   font-size: 10px;
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #fff;
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   pointer-events: none;
 }
 .media-gif-badge + .media-size-badge,
@@ -1788,13 +1807,13 @@ export default {
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: rgba(28, 28, 30, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(12px) saturate(1.15);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  background: rgba(15, 23, 42, 0.26);
+  border: 0;
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
   z-index: 3;
   margin: 0;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
 }
 .media-dl-btn--error {
   background: rgba(185, 28, 28, 0.78);
@@ -1832,14 +1851,14 @@ export default {
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: rgba(28, 28, 30, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(12px) saturate(1.15);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  background: rgba(15, 23, 42, 0.26);
+  border: 0;
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
   pointer-events: none;
   z-index: 2;
   margin: 0;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
 }
 .media-corner-dl {
   position: absolute;
@@ -1853,17 +1872,17 @@ export default {
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: rgba(28, 28, 30, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(12px) saturate(1.15);
-  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  background: rgba(15, 23, 42, 0.26);
+  border: 0;
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
   z-index: 5;
   margin: 0;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 .media-corner-dl:hover {
-  background: rgba(28, 28, 30, 0.62);
+  background: rgba(15, 23, 42, 0.4);
 }
 .media-corner-dl--error {
   background: rgba(185, 28, 28, 0.82);
